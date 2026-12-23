@@ -15,6 +15,7 @@ import { esc, openModal } from './modal';
 import { loopCanvas } from './packs';
 import { cabinetButton, openCabinet } from './curios';
 import { galleryButton, openGallery, wondersFresh } from './wonders';
+import { zeichen } from './zeichen';
 
 let game: Game;
 let albumBtn: HTMLButtonElement | null = null;
@@ -64,8 +65,8 @@ export function updateCollectHud(g: Game) {
   if (pk) {
     if (ready && !badge) { badge = document.createElement('span'); badge.className = 'fzbadge'; badge.title = 'Karten können fusionieren'; pk.appendChild(badge); }
     if (badge) {
-      const t = ready ? `✦${ready}` : '';
-      if (badge.textContent !== t) badge.textContent = t;
+      const t = ready ? `${zeichen('funke')}${ready}` : '';
+      if (badge.dataset.t !== t) { badge.dataset.t = t; badge.innerHTML = t; }
       badge.hidden = !ready;
     }
   }
@@ -276,7 +277,7 @@ export function renderVitrine(body: HTMLElement, s: GameState, c?: AchCtx) {
         <div><b>${esc(a.name)}</b> <small>${esc(t.name)}${has ? ' · ' + new Date(s.ach[a.id]).toLocaleDateString('de-DE') : ''}</small><small>${esc(a.desc)}</small>
         ${has ? '' : `<span class="vbar"><i style="width:${Math.round(p * 100)}%"></i></span>`}</div></div>`;
     }).join('');
-    detail.innerHTML = `<div class="vdhead"><b>${esc(info?.name ?? cat)}</b><small>${list.filter(a => s.ach[a.id]).length} / ${list.length} geschafft</small><button class="vclose" title="Schließen">✕</button></div><div class="vrows">${rows}</div>`;
+    detail.innerHTML = `<div class="vdhead"><b>${esc(info?.name ?? cat)}</b><small>${list.filter(a => s.ach[a.id]).length} / ${list.length} geschafft</small><button class="vclose" title="Schließen">${zeichen('kreuz')}</button></div><div class="vrows">${rows}</div>`;
     detail.querySelectorAll<HTMLElement>('.vrow .ic').forEach(el => el.appendChild(el.dataset.got === '1' ? medalCanvas(Number(el.dataset.tier), 3) : pixelArt(MEDAL, null, 3)));
     detail.querySelector('.vclose')!.addEventListener('click', () => show(cat));
     (detail.querySelector('.vrow.focus') ?? detail).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
