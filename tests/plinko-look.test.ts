@@ -60,8 +60,15 @@ describe('Nagelbrett', () => {
     const g = game();
     g.st.storeCap = 0;
     g.storeBall(5, 0, 0, 'saphir');
-    g.balls[0].kind = '';
-    for (let i = 0; i < 400 && !g.pegs.some(p => p.lit > 0); i++) g.update(1 / 60);
+    const ball = g.balls[0];
+    ball.kind = '';
+    // Nur diese Kugel: Kugel-Quelle o. Ä. könnte sonst zuerst einen Nagel treffen
+    for (let i = 0; i < 400 && !g.pegs.some(p => p.lit > 0); i++) {
+      g.balls = g.balls.filter((b: Ball) => b === ball);
+      for (const p of g.pegs) p.lit = 0;
+      g.update(1 / 60);
+      g.balls = g.balls.filter((b: Ball) => b === ball);
+    }
     const p = g.pegs.find(q => q.lit > 0)!;
     expect(p).toBeTruthy();
     expect(p.hue).toBe(BALL_COLOR.saphir);
