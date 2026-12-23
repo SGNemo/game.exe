@@ -119,7 +119,7 @@ export const CURIOS: CurioDef[] = [
   // Pokémon: rot-weißer Fangball, wackelt dreimal
   { id: 'fangkugel', name: 'Rot-weiße Kugel', where: 'dig', minDepth: 120, color: '#ff5a5a', shout: 'wackel … wackel … klick!',
     hint: 'Eine Kugel, die wackelt. Zweifarbig.',
-    text: 'Eine rote Kugel mit weißen Tupfen und einem Holzstöpsel obendrauf. Sie wackelte dreimal, dann machte es „klick“. Drin war ein Glühwurm. Der Tierpfleger hat ihn freigelassen und {name} erklärt, dass man Tiere nicht in Kugeln steckt. Auch nicht, um sie zu sammeln.' },
+    text: 'Eine rot-weiße Kugel mit Pilztupfen und einem Knopf in der Mitte. Der Knopf ist ein Keks. Sie wackelte dreimal, dann machte es „klick“. Drin war ein Glühwurm. Der Tierpfleger hat ihn freigelassen und {name} erklärt, dass man Tiere nicht in Kugeln steckt. Auch nicht, um sie zu sammeln.' },
   // Tetris: das lange gerade Teil
   { id: 'viererstein', name: 'Langer Viererstein', where: 'dig', minDepth: 150, color: '#4ae0ff', shout: 'REIHE!',
     hint: 'Vier Blöcke in einer Reihe. Endlich.',
