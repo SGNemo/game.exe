@@ -3,6 +3,7 @@
 // Zahlen und Spiel-Logik bleiben unverändert: es werden nur mehr bzw. gröbere Schritte von game.update gerechnet.
 import * as P from '../data/progress';
 import { fmtTime } from '../format';
+import { DEMO } from '../data/demo';
 import { autoPlay } from '../world/autoplay';
 import { SCENARIOS, SCENARIO_BY_ID, scenarioPassed, scenarioReached } from '../data/scenarios';
 import { deserialize } from '../state';
@@ -120,6 +121,7 @@ export class DebugPanel {
 
 /** Test-Menü nur lokal (localhost) oder mit ?debug in der Adresse. */
 export function debugAllowed(): boolean {
+  if (DEMO) return false; // nie in der Demo, auch nicht mit ?debug
   const h = location.hostname;
   return h === 'localhost' || h === '127.0.0.1' || new URLSearchParams(location.search).has('debug');
 }

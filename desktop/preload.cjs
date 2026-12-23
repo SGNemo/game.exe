@@ -27,7 +27,7 @@ function mirrorSave() {
   } catch { /* Spiel startet mit dem Stand aus localStorage */ }
   let last = '';
   setInterval(() => {
-    const now = localStorage.getItem('kruemelbruch-save') || '';
+    const now = localStorage.getItem(process.argv.includes('--kb-demo') ? 'kruemelbruch-demo-save' : 'kruemelbruch-save') || '';
     if (!now || now === last) return;
     last = now;
     ipcRenderer.invoke('kb:stand', all()).then(mark).catch(() => {});

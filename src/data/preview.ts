@@ -1,6 +1,7 @@
 // Vorfreude (Runde 7): Was bringt das nächste Level, was wird als Nächstes freigeschaltet?
 // Nur Anzeige: hier wird nichts gekauft, gezählt oder verändert. Die Anzeige steht in src/ui/preview.ts.
 import { plannedCells, PORTAL_MIN_CELLS } from './portals';
+import { DEMO, DEMO_DEPTH, demoDone, demoHides } from './demo';
 import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { KLANG_AB, toKern } from './klang';
@@ -119,12 +120,14 @@ export function unlockSoon(s: GameState): UnlockSoon | null {
   for (const u of UNLOCKS) {
     if (isUnlocked(s, u.id)) continue;
     const need = UNLOCK_NEED[u.id];
-    if (!need) continue;
+    if (!need || demoHides(u.id)) continue;
     const n = need(s);
     if (u.id === 'monster') continue; // Überraschung: das erste Monster wird nicht angekündigt
     if (!best || n.prog > best.prog) best = { name: u.name, text: n.text, prog: n.prog, def: u };
   }
   if (best) return best;
+  if (DEMO) return demoDone(s) ? { name: 'Volles Spiel', text: 'Tiergarten, Kernbruch, Weltenbruch', prog: 1 }
+    : { name: 'Ziel der Demo', text: `noch ${DEMO_DEPTH - (s.run?.maxDepth || 0)} m`, prog: clamp((s.run?.maxDepth || 0) / DEMO_DEPTH) };
   const a = nextAutomation(s);
   if (!a) return null;
   const kd = kernDepth(s), d = s.run?.maxDepth || 0;

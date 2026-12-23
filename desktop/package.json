@@ -10,7 +10,8 @@
     "prepare-app": "node prepare.mjs",
     "start": "node prepare.mjs && electron .",
     "dist:win": "node prepare.mjs && electron-builder --win --publish never",
-    "dist:steam": "node prepare.mjs && electron-builder --config steam.config.cjs --win --publish never"
+    "dist:steam": "node prepare.mjs && electron-builder --config steam.config.cjs --win --publish never",
+    "dist:demo": "node prepare.mjs demo && electron-builder --config demo.config.cjs --win --publish never"
   },
   "devDependencies": {
     "electron": "^45.7.0",

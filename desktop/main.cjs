@@ -11,6 +11,8 @@ const { createStore } = require('./spielstand.cjs');
 
 // Steam-Fassung (desktop/steam.config.cjs): kein eingebauter Updater, dafür Spielstand auch als Datei (Steam Cloud).
 const STEAM = require('./package.json').kanal === 'steam';
+// Demo (desktop/demo.config.cjs): eigener Name, eigener Ordner, eigener Spielstand.
+const DEMO = !!require('./package.json').demo;
 const updates = STEAM ? null : require('./update.cjs');
 
 const SCHEME = 'app';
@@ -86,7 +88,7 @@ if (!app.requestSingleInstanceLock()) {
       minHeight: 540,
       show: false,
       backgroundColor: '#140c22',
-      title: 'Krümelbruch',
+      title: DEMO ? 'Krümelbruch Demo' : 'Krümelbruch',
       autoHideMenuBar: true,
       webPreferences: {
         contextIsolation: true,
@@ -94,7 +96,7 @@ if (!app.requestSingleInstanceLock()) {
         sandbox: true,
         spellcheck: false,
         preload: path.join(__dirname, 'preload.cjs'),
-        additionalArguments: STEAM ? ['--kb-steam'] : [],
+        additionalArguments: [...(STEAM ? ['--kb-steam'] : []), ...(DEMO ? ['--kb-demo'] : [])],
       },
     });
     Menu.setApplicationMenu(null);
@@ -162,7 +164,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('kb:update-page', () => updater.openPage());
   }
   if (STEAM) {
-    const store = createStore(app.getPath('appData'), app.getVersion());
+    const store = createStore(app.getPath('appData'), app.getVersion(), DEMO);
     ipcMain.on('kb:stand-start', (e, all, mark) => { e.returnValue = store.start(all, mark); });
     ipcMain.on('kb:stand-ende', (e, all) => { e.returnValue = store.write(all); });
     ipcMain.handle('kb:stand', (_e, all) => store.write(all));

@@ -1,6 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { DEMO } from '../data/demo';
 import { handLate } from '../data/hand';
 import { ORB_CROWD, ORB_R } from './crowd';
 import { CalmLane } from '../data/calmtoast';
@@ -370,7 +371,7 @@ export class Rewards {
     this.pulse = Math.max(0, this.pulse - dt * 3);
 
     // Ebene geschafft: Bonus-XP
-    const layers = s.totals.layers;
+    const layers = DEMO ? s.run.layers : s.totals.layers; // Demo: nachgewachsene Ebenen zählen nicht
     if (this.lastLayers >= 0 && layers > this.lastLayers) this.gainXp(xpNeed(s.xp.lvl) * 0.08 * this.xpMult());
     this.lastLayers = layers;
 
