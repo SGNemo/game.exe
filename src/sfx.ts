@@ -163,8 +163,10 @@ function startMusic() {
   const lp = a.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 3200;
-  musicBus.connect(lp);
-  caveFx(a, lp, master);
+  // Erzeugte Stücke laufen durch Tiefpass und Höhlen-Klang; fertige Songs gehen direkt auf den Musik-Bus,
+  // sie sind schon abgemischt und sollen im Spiel genauso klingen wie in der Hörprobe.
+  caveFx(a, lp, musicBus);
+  musicBus.connect(master);
   musicBus.gain.setTargetAtTime(musicTarget(), a.currentTime, 2);
   // Knistern wie von einer Platte: nur vereinzelte leise Knackser, kein Dauer-Rauschen.
   // Wunsch der Person (Runde 11): weniger Rauschen, daher standardmäßig aus (Schalter in den Einstellungen).
@@ -174,10 +176,10 @@ function startMusic() {
   crackle.buffer = buf; crackle.loop = true;
   crackleGain = a.createGain(); crackleGain.gain.value = crackleOn ? CRACKLE_MIX : 0;
   const clp = a.createBiquadFilter(); clp.type = 'lowpass'; clp.frequency.value = 2500;
-  crackle.connect(clp).connect(crackleGain).connect(musicBus);
+  crackle.connect(clp).connect(crackleGain).connect(lp);
   crackle.start();
   musicTimer = 1;
-  startTracks(a, musicBus);
+  startTracks(a, lp, musicBus);
 }
 
 /** Erste Nutzer-Geste: Ton und Musik starten (Browser erlauben vorher keinen Ton). */

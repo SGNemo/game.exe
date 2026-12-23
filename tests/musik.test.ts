@@ -1,5 +1,6 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEEP_M, MOOD_DEFAULT, TRACKS, bestScore, moodKey, pickTrack, trackScore, type MusicMood } from '../src/data/music';
+import { DEEP_M, MOOD_DEFAULT, TRACKS, bestScore, isSong, moodKey, SONG_GAP, songFits, stillFits, pickTrack, trackScore, type MusicMood } from '../src/data/music';
 import { CAVES, SIDE_CAVES } from '../src/world/scenery';
 import { SURFACE_BIOMES } from '../src/data/surface';
 
@@ -11,11 +12,12 @@ describe('Musik: Stücke und Ort', () => {
     expect(TRACKS.length).toBeGreaterThanOrEqual(24);
     expect(new Set(TRACKS.map(t => t.name)).size).toBe(TRACKS.length);
     for (const t of TRACKS) {
+      expect(t.tags.length).toBeGreaterThan(0);
+      if (isSong(t)) continue;
       expect(t.chords.length).toBeGreaterThanOrEqual(4);
       expect(t.scale.length).toBeGreaterThanOrEqual(6);
       expect(t.bpm).toBeGreaterThan(50); expect(t.bpm).toBeLessThan(95);
       for (const c of t.chords) for (const n of c) { expect(n).toBeGreaterThan(30); expect(n).toBeLessThan(90); }
-      expect(t.tags.length).toBeGreaterThan(0);
     }
   });
 
@@ -41,7 +43,7 @@ describe('Musik: Stücke und Ort', () => {
     const recent: number[] = [];
     for (let i = 0; i < 300; i++) {
       const n = pickTrack(cave('magma', 150), recent, true);
-      expect(recent.slice(-6)).not.toContain(n);
+      expect(recent.slice(isSong(TRACKS[n]) ? -SONG_GAP : -6)).not.toContain(n);
       recent.push(n);
     }
   });
@@ -114,5 +116,48 @@ describe('Runde 38: neue Stücke', () => {
     expect(TRACKS[best].tags).toContain('tiergarten');
     expect(moodKey(park)).toBe('tiergarten');
     for (const n of ['Basaltwiege', 'Herzschlummer', 'Sternenader-Lied', 'Kartenhaus', 'Pfötchen']) expect(TRACKS.some(t => t.name === n)).toBe(true);
+  });
+});
+
+describe('Fertige Songs der Person', () => {
+  const songs = TRACKS.filter(isSong);
+  it('jede Datei ist da, und jede Datei steht in der Liste', () => {
+    const files = readdirSync(new URL('../src/songs/', import.meta.url)).filter(f => f.endsWith('.webm')).sort();
+    expect(files).toEqual(songs.map(t => t.song + '.webm').sort());
+  });
+  it('Songs laufen an ihrem Ort am meisten, die späteren öfter, die alten Stücke bleiben dabei', () => {
+    const orte: [string[], MusicMood][] = [
+      [['Village Dawn', 'Tiny Village Morning', 'Warm Crust'], dorf('tal')], [['Village Dawn', 'Tiny Village Morning', 'Warm Crust'], dorf('winter', 0, 'schnee')],
+      [['Nightfall Over Town', 'Last Window', 'Starlit Slumber'], dorf('tal', 1)], [['Nightfall Over Town', 'Last Window', 'Starlit Slumber'], { ...dorf('winter', 1, 'schnee'), winter: true }],
+      [['Torchlight Hollow', 'Dusty Cassette', 'Lantern Dig'], cave('dirt', 3)], [['Torchlight Hollow', 'Dusty Cassette', 'Lantern Dig'], cave('stone', 28)],
+      [['Crystal Caverns', 'Crystal Wonder', 'Frosty Cave'], cave('eis', 65)],
+      [['Abyssal Hearth', 'Glowing Embers', 'Earth Chamber'], cave('magma', 140)], [['Abyssal Hearth', 'Glowing Embers', 'Earth Chamber'], cave('herz', 420)],
+      [['Tiny Tavern', 'Tiny Tavern 2', 'Royal Flush'], { ...cave('stone', 30), hall: true }],
+      [['Cozy Burrow'], { ...dorf('tal', 0.9), park: true }],
+    ];
+    let seed = 7;
+    const r = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (const [names, m] of orte) {
+      const recent: number[] = [], n = new Map<string, number>();
+      const N = 2000;
+      for (let i = 0; i < N; i++) { const k = pickTrack(m, recent, true, r); recent.push(k); n.set(TRACKS[k].name, (n.get(TRACKS[k].name) ?? 0) + 1); }
+      const share = names.reduce((a, x) => a + (n.get(x) ?? 0), 0) / N, wo = names[0] + ' ' + (m.cave ?? m.biome) + ' ' + share.toFixed(2);
+      expect(share, wo).toBeGreaterThan(names.length > 1 ? 0.45 : 0.2);
+      expect(share, wo).toBeLessThan(0.75);
+      for (const x of names.slice(1)) expect(n.get(x)!, wo).toBeGreaterThan(n.get(names[0])!);
+      // fremde Songs so gut wie nie
+      const fremd = songs.filter(t => !names.includes(t.name)).reduce((a, t) => a + (n.get(t.name) ?? 0), 0) / N;
+      expect(fremd, wo).toBeLessThan(0.03);
+    }
+  });
+  it('Tag und Nacht, Fest und Tiergarten: Songs nur, wo sie hingehören', () => {
+    const day = songs.find(t => t.song === 'village-dawn')!, night = songs.find(t => t.song === 'last-window')!;
+    expect(songFits(day, dorf('tal', 1))).toBe(false);
+    expect(songFits(night, dorf('tal', 0))).toBe(false);
+    expect(songFits(day, { ...dorf('tal', 0), fest: true })).toBe(false);
+    expect(songFits(night, { ...dorf('tal', 1), park: true })).toBe(false);
+    // ein laufender Tag-Song wird abends nicht abgeschnitten, unter der Erde schon
+    expect(stillFits(day, dorf('tal', 1), 0.4)).toBe(true);
+    expect(stillFits(day, cave('magma', 140), 0.4)).toBe(false);
   });
 });
