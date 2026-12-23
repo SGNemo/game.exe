@@ -18,7 +18,7 @@ const updates = STEAM ? null : require('./update.cjs');
 
 const SCHEME = 'app';
 const HOST = 'kruemel';
-const APP_DIR = path.join(__dirname, 'app');
+let appDir = path.join(__dirname, 'app'); // mitgeliefertes Spiel oder ein geladenes Paket (spielpaket.cjs)
 
 // Ton sofort erlauben: im Browser braucht Musik erst einen Klick, im Desktop-Spiel startet sie gleich im Hauptmenü.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -45,7 +45,12 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   let win = null;
-  const updater = updates && updates.createUpdater((st) => { if (win && !win.isDestroyed()) win.webContents.send('kb:update', st); });
+  const updater = updates && updates.createUpdater(
+    (st) => { if (win && !win.isDestroyed()) win.webContents.send('kb:update', st); },
+    // neues Spiel-Paket: Seite neu laden reicht (das Spiel speichert dabei wie beim Schließen)
+    (dir) => { appDir = dir; if (win && !win.isDestroyed()) win.loadURL(`${SCHEME}://${HOST}/`); },
+  );
+  if (updater) appDir = updater.gameDir() || appDir;
 
   app.on('second-instance', () => {
     if (!win) return;
@@ -159,7 +164,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('kb:is-fullscreen', () => (win ? win.isFullScreen() : false));
   ipcMain.handle('kb:quit', () => { if (win) win.close(); });
   if (updater) {
-    ipcMain.handle('kb:update-state', () => updater.state());
+    ipcMain.handle('kb:update-state', () => { updater.gameWorks(); return updater.state(); });
     ipcMain.handle('kb:update-install', () => updater.install());
     ipcMain.handle('kb:update-check', () => updater.check());
     ipcMain.handle('kb:update-page', () => updater.openPage());
@@ -177,8 +182,8 @@ if (!app.requestSingleInstanceLock()) {
       const url = new URL(req.url);
       let rel = decodeURIComponent(url.pathname);
       if (rel === '/' || rel === '') rel = '/index.html';
-      const file = path.normalize(path.join(APP_DIR, rel));
-      if (url.host !== HOST || !file.startsWith(APP_DIR + path.sep)) {
+      const file = path.normalize(path.join(appDir, rel));
+      if (url.host !== HOST || !file.startsWith(appDir + path.sep)) {
         return new Response('nicht gefunden', { status: 404 });
       }
       return net.fetch(pathToFileURL(file).toString());

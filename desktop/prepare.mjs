@@ -13,6 +13,8 @@ if (!existsSync(new URL('index.html', dist))) {
 rmSync(app, { recursive: true, force: true });
 cpSync(dist, app, { recursive: true });
 rmSync(new URL('_headers', app), { force: true }); // nur für Cloudflare
+const { adresse } = JSON.parse(readFileSync(new URL('./ablage.json', import.meta.url), 'utf8'));
+rmSync(new URL('.' + new URL(adresse).pathname, app), { recursive: true, force: true }); // Update-Paket für die Website
 rmSync(new URL('README.md', app), { force: true }); // Sprite-Übersicht, im Spiel unnötig
 
 const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));

@@ -28,6 +28,8 @@
       "main.cjs",
       "preload.cjs",
       "update.cjs",
+      "spielpaket.cjs",
+      "ablage.json",
       "spielstand.cjs",
       "app/**/*",
       "package.json"

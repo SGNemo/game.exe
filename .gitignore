@@ -9,3 +9,4 @@ tools/bot.gebaut-*.mjs
 tools/turbo-report.json
 tools/klarheit/
 dist-demo/
+dist-ablage/

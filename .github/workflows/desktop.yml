@@ -56,6 +56,7 @@ jobs:
             desktop/release/*.exe
             desktop/release/latest.yml
             desktop/release/*.blockmap
+          retention-days: 2 # steht dauerhaft im Release; Ablage kostet bei einem privaten Repo
           if-no-files-found: error
 
       # Steam-Fassung (Ordner ohne Updater, desktop/STEAM.md): nur von Hand oder bei einem Tag, landet nie im Release
