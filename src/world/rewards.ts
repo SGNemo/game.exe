@@ -1,6 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { ORB_CROWD, ORB_R } from './crowd';
 import { CalmLane } from '../data/calmtoast';
 import { boosted, CAPPED_SPECIALS } from '../data/specialcap';
 import { oreTxt } from '../coins';
@@ -234,6 +235,12 @@ export class Rewards {
     if (this.orbs.length >= MAX_ORBS) { this.pendingXp += xp; return; }
     // Runde 31: Blöcke außerhalb des Bildes schicken keine Kugeln quer durchs Dorf in den Himmel, die XP kommen direkt an
     if (!this.g.headless && !this.g.onScreen(x, y)) { this.pendingXp += xp; return; }
+    // Runde 53: im Gedränge nicht noch mehr Kugeln, eine der frischen nimmt die XP mit (nichts geht verloren)
+    if (!this.g.headless && this.g.crowdOn) {
+      let near = 0, last: Orb | null = null;
+      for (const o of this.orbs) if (o.t < 0.6 && Math.abs(o.x - x) < ORB_R && Math.abs(o.y - y) < ORB_R) { near++; last = o; }
+      if (last && near >= ORB_CROWD) { last.n += xp; last.big ||= big; return; }
+    }
     const n = big ? Math.min(6, 2 + Math.floor(xp / 10)) : 1;
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 50;
