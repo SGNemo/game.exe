@@ -3,6 +3,7 @@
  * Kurz vor dem Kern läuft in festem Takt eine warme Welle von unten durch das Feld. Was zwischen den aufgestellten
  * Klangsteinen liegt, bricht dabei. Ohne Grafik gleich, nur sofort ausgewertet; kein eigener Zufallswurf.
  */
+import { handLate } from '../data/hand';
 import { around, beatSec, inReach, klangCap, klangCells, klangNear, klangOpen, newKlang, SELF_SEC, selfShape, steine, toKern, type KlangState } from '../data/klang';
 import { drawSprite } from '../assets';
 import { duckMusic, sfx } from '../sfx';
@@ -78,7 +79,7 @@ export class Klang {
     const f = this.g.field;
     if (pts.length < 2) return [];
     const side = f.sideOf(f.at(pts[0].x, pts[0].y));
-    return klangCells(pts.map(p => [p.x, p.y] as const), klangCap(pts.length, self), (x, y) => { const i = f.at(x, y); return i >= 0 && f.isMinable(i) && f.sideOf(i) === side; });
+    return klangCells(pts.map(p => [p.x, p.y] as const), klangCap(pts.length, self, handLate(this.g.s.kern.count)), (x, y) => { const i = f.at(x, y); return i >= 0 && f.isMinable(i) && f.sideOf(i) === side; });
   }
   private place(i: number): 'ok' | 'weg' | 'weit' | 'nein' {
     const f = this.g.field, x = f.x(i), y = f.y(i);

@@ -5,6 +5,7 @@ import { loudCalls } from '../src/data/calmcalls';
 import { dazu, leer, RUNDE_AB, RUNDE_PAUSE, rundeReady, rundeText, rundeWeg, type Halt } from '../src/data/dorfrunde';
 import { ERRAND_HAND_SECS, ERRAND_ORE_SECS } from '../src/data/errands';
 import { GEODE_ARTEN, herzOf, KRISTALLE, lohn } from '../src/data/geode';
+import { HAND_LATE, handLate } from '../src/data/hand';
 import { klangCap } from '../src/data/klang';
 import { PU_HAND } from '../src/data/rewards';
 import { FLUT, KRAFT_HAND, kraftN } from '../src/data/weltregel';
@@ -25,6 +26,17 @@ describe('Runde 51: eigene Klicks lohnen sich', () => {
     expect(ERRAND_HAND_SECS).toBeGreaterThanOrEqual(1.5 * ERRAND_ORE_SECS);
     expect(afkMult(15 * 60)).toBe(1); // alle 15 Minuten reinschauen ist normales Nebenbei-Spielen
     expect(afkMult(60 * 60)).toBeLessThan(1);
+  });
+  it('Runde 54: ab dem 4. Kernbruch sind Handgriffe stärker, davor ist alles wie vorher', () => {
+    for (const k of [0, 1, 2, 3]) expect(handLate(k)).toBe(1);
+    for (const k of [4, 9]) expect(handLate(k)).toBe(HAND_LATE);
+    const w = newWurm(); w.eat.stein = 2;
+    expect(wurmLen(w, true, HAND_LATE)).toBeGreaterThan(wurmLen(w, true));
+    // von selbst bleibt es gleich
+    expect(wurmLen(w, false, HAND_LATE)).toBe(wurmLen(w));
+    expect(wurmSide(w, false, HAND_LATE)).toBe(wurmSide(w));
+    expect(klangCap(3, true, HAND_LATE)).toBe(klangCap(3, true));
+    expect(kraftN(20, false, HAND_LATE)).toBe(20);
   });
   it('Klangsteine, Grabwurm und Weltenkraft sind von Hand deutlich stärker', () => {
     for (const n of [2, 3, 4]) expect(klangCap(n, false)).toBeGreaterThanOrEqual(1.5 * klangCap(n, true));

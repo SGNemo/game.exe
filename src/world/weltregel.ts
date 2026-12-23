@@ -5,6 +5,7 @@
  * Rest mit. Merkt sich nichts im Spielstand außer dem Laden der Kraft (`s.welt.kraft`).
  */
 import { weltArt } from '../data/weltfx';
+import { handLate } from '../data/hand';
 import { FLUT, flutLevel, GLUT, GOLD, KLANG, kraftN, KRAFT_SEC, kraftReady, RANKE, regelOf, regelPow, stepKraft, WELT_CARD } from '../data/weltregel';
 import { trophyPow, weltBossWins } from '../data/weltboss';
 import { sfx, type SfxName } from '../sfx';
@@ -95,13 +96,13 @@ export class WeltRegelWelt {
     if (id === 'amethyst') {
       const f = g.field, all = [...this.klang].filter(i => f.isMinable(i)).sort(() => rnd() - 0.5);
       // von Hand: erst die Kristalle im Bild, dann freier Fels im Bild; sonst irgendwo im Feld
-      const want = kraftN(KLANG.kraft, byHand), list = (byHand ? all.filter(i => this.inSight(i)) : all).slice(0, want);
+      const want = kraftN(KLANG.kraft, byHand, handLate(g.s.kern.count)), list = (byHand ? all.filter(i => this.inSight(i)) : all).slice(0, want);
       if (list.length < want) list.push(...this.free(want - list.length, byHand));
       list.forEach((i, n) => this.ringAt(i, -Math.min(0.3, 5 / list.length) * n));
-    } else if (id === 'gold') for (const i of this.free(kraftN(GOLD.kraft, byHand), byHand)) this.toGold(i, 0);
+    } else if (id === 'gold') for (const i of this.free(kraftN(GOLD.kraft, byHand, handLate(g.s.kern.count)), byHand)) this.toGold(i, 0);
     else if (id === 'tuerkis') { this.flutT = 0; this.flutBig = true; this.flutHand = byHand; this.soaked = false; }
-    else if (id === 'rosen') for (const i of this.free(kraftN(RANKE.kraft, byHand), byHand)) this.vines.set(i, { t: 0, hit: 0 });
-    else if (id === 'glut') for (const i of this.free(kraftN(GLUT.kraft, byHand), byHand)) g.ignite(i, g.st.dmg * GLUT.kraftPower, null);
+    else if (id === 'rosen') for (const i of this.free(kraftN(RANKE.kraft, byHand, handLate(g.s.kern.count)), byHand)) this.vines.set(i, { t: 0, hit: 0 });
+    else if (id === 'glut') for (const i of this.free(kraftN(GLUT.kraft, byHand, handLate(g.s.kern.count)), byHand)) g.ignite(i, g.st.dmg * GLUT.kraftPower, null);
     if (!g.headless) {
       const col = weltArt(g.s)!.color;
       const ks = g.krumel.filter(k => k.y > 0);

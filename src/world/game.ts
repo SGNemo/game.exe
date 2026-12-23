@@ -112,6 +112,7 @@ import { ZONE_BY_ORE } from '../data/zones';
 import { blockHelp, blockLabel } from '../data/blockinfo';
 import { DigPlans, type DigPlan } from './digplans';
 import { Builder } from './build';
+import { handLate } from '../data/hand';
 import { EXP_START_WOOD, MARK_DMG } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
@@ -3107,7 +3108,7 @@ export class Game {
     const f = this.field;
     if (f.special[i] === 'tree') dmg /= this.st.build.treeHpMult;
     if (this.frozen.size && (this.frozen.has(i) || this.frozen.has(f.anchor(i)))) dmg *= this.st.frostMult;
-    if (f.marks.length && f.marks.includes(f.anchor(i))) dmg *= MARK_DMG;
+    if (f.marks.length && f.marks.includes(f.anchor(i))) dmg *= MARK_DMG * handLate(this.s.kern.count);
     if (f.damage(i, dmg)) {
       const fid = f.formOf(i);
       if (fid >= 0) this.breakForm(fid, i);

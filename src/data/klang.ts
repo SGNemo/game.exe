@@ -38,7 +38,7 @@ export const klangOpen = (s: GameState) => toKern(s) <= KLANG_AB;
 export const klangNear = (left: number) => Math.max(0, Math.min(1, 1 - left / KLANG_AB));
 export const steine = (left: number) => STEIN_AB.filter(m => left <= m).length;
 export const beatSec = (left: number) => BEAT_SEC - (BEAT_SEC - BEAT_MIN) * klangNear(left);
-export const klangCap = (n: number, self: boolean) => Math.round((KLANG_CAP[n] ?? 0) * (self ? SELF_SHARE : 1));
+export const klangCap = (n: number, self: boolean, late = 1) => Math.round((KLANG_CAP[n] ?? 0) * (self ? SELF_SHARE : late));
 
 /** Halbe Breite der Bahn zwischen zwei Steinen. */
 export const LINE_W = 1.4;

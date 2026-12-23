@@ -4,6 +4,7 @@
  * heraus und frisst eine schlängelnde Röhre durch den Stein. Läuft ohne Grafik gleich (dann gräbt er sofort von
  * selbst); alle Zeitgeber nehmen den Rest mit. Vor dem 2. Kernbruch passiert nichts, auch kein Zufallswurf.
  */
+import { handLate } from '../data/hand';
 import { canFeed, feed, FUTTER_BY_ID, meals, newWurm, stepSelfFeed, stepWurm, type Futter, wurmArt,  wurmLen, wurmOpen, wurmOre, wurmPath, wurmReady, wurmSide, type WurmState } from '../data/wurm';
 import { drawSprite } from '../assets';
 import { sfx } from '../sfx';
@@ -108,7 +109,7 @@ export class Wurm {
     let x0 = tx, x1 = tx;
     while (x0 > 0 && f.side(x0 - 1, ty) === side) x0--;
     while (x1 < f.cols - 1 && f.side(x1 + 1, ty) === side) x1++;
-    return { path: wurmPath(sx, sy, tx, ty, wurmLen(w, hand), { x0: Math.min(x0, sx), x1: Math.max(x1, sx), rows: f.rows }, w.digs + 1), side };
+    return { path: wurmPath(sx, sy, tx, ty, wurmLen(w, hand, handLate(this.g.s.kern.count)), { x0: Math.min(x0, sx), x1: Math.max(x1, sx), rows: f.rows }, w.digs + 1), side };
   }
 
   /** Losschicken. `target` = Zelle im Feld. */
@@ -162,7 +163,7 @@ export class Wurm {
       if (!g.headless && g.onScreen(cx, cy)) { g.chips(cx, cy, '#b08a70', 3); if (n % 8 < 2) sfx('break', 0.7); }
       this.bite(q, i);
       // breiter Gang: abwechselnd links und rechts, gleichmäßig über den Weg verteilt
-      const due = Math.min(wurmSide(w, q.hand), Math.ceil(n / end * wurmSide(w, q.hand)));
+      const due = Math.min(wurmSide(w, q.hand, handLate(g.s.kern.count)), Math.ceil(n / end * wurmSide(w, q.hand, handLate(g.s.kern.count))));
       const [bx, by] = q.path[Math.max(0, n - 2)], flat = Math.abs(px - bx) >= Math.abs(py - by);
       for (const d of q.sides % 2 ? [1, -1] : [-1, 1]) {
         if (q.sides >= due || g.field !== f || g.clearT >= 0) break;
