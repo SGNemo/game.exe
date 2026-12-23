@@ -1,6 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { handLate } from '../data/hand';
 import { ORB_CROWD, ORB_R } from './crowd';
 import { CalmLane } from '../data/calmtoast';
 import { boosted, CAPPED_SPECIALS } from '../data/specialcap';
@@ -313,12 +314,12 @@ export class Rewards {
   private collect(p: Power, by: Krumel | null) {
     const g = this.g, rs = g.st.rewards, def = POWER_BY_ID[p.kind];
     const strength = rs.puPower * (p.mega ? 2 : 1);
-    const dur = rs.puDur * (by ? 1 : PU_HAND);
+    const dur = rs.puDur * (by ? 1 : PU_HAND * handLate(g.s.kern.count));
     const a = this.active.get(p.kind);
     const value = powerValue(p.kind, strength);
     if (a) {
       // gleiches Powerup nochmal: verlängern (bis dreifache Dauer) und das stärkere behalten
-      a.t = Math.min(rs.puDur * 4, a.t + dur);
+      a.t = Math.max(a.t, Math.min(rs.puDur * 4 * (by ? 1 : handLate(g.s.kern.count)), a.t + dur));
       a.max = Math.max(a.max, a.t);
       a.value = Math.max(a.value, value);
       a.mega ||= p.mega;

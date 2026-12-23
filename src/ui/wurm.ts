@@ -1,5 +1,6 @@
 // Runde 48: Grabwurm in der Bedienung: Kasten neben dem Kugel-Knopf (Losschicken, Futter) und das Futter-Fenster.
 // Regeln in data/wurm.ts, Ablauf im Feld in world/wurm.ts.
+import { handLate } from '../data/hand';
 import { canFeed, FUTTER, mealCost, meals, WURM_MEALS, WURM_SEC, WURM_WAIT, wurmArt, wurmLen, wurmName, wurmOre, wurmReady, wurmSide, type Futter } from '../data/wurm';
 import { drawSprite, spriteCanvas } from '../assets';
 import { fmt } from '../format';
@@ -74,11 +75,12 @@ export function openWurm(game: Game) {
   const W = game.wurm;
   if (!W.on) return;
   W.aim = false;
+  const late = handLate(game.s.kern.count);
   const w = W.state, n = meals(w), eaten = FUTTER.flatMap(f => Array<string>(w.eat[f.id]).fill(ICO[f.id]));
   const num = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
   const p = openModal(`<h2>${wurmName(w)}</h2>
     <div class="wf-top"><div class="wf-pic"></div>
-      <div class="wf-stats"><span>Gang <b>${wurmLen(w, true)} Blöcke</b></span><span>Seiten <b>+${wurmSide(w, true)} Blöcke</b></span><span>Erz <b>×${num(wurmOre(w))}</b></span></div></div>
+      <div class="wf-stats"><span>Gang <b>${wurmLen(w, true, late)} Blöcke</b></span><span>Seiten <b>+${wurmSide(w, true, late)} Blöcke</b></span><span>Erz <b>×${num(wurmOre(w))}</b></span></div></div>
     <p>Futter macht ihn größer. Was er am meisten frisst, das wird er. Beim Kernbruch schlüpft ein neuer.</p>
     <div class="wf-meals" title="Mahlzeiten in diesem Lauf">${Array.from({ length: WURM_MEALS }, (_, i) => `<i>${eaten[i] ? `<span class="matico ${eaten[i]}"></span>` : ''}</i>`).join('')}<small>${n >= WURM_MEALS ? 'Er ist satt.' : `${n} von ${WURM_MEALS} Mahlzeiten`}</small></div>
     <div class="wf-food">${FUTTER.map(f => {

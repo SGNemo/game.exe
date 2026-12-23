@@ -65,10 +65,10 @@ export function wurmArt(w: WurmState): WurmArt {
 export const wurmName = (w: WurmState) => { const a = wurmArt(w); return a === 'jung' ? 'Jungwurm' : FUTTER_BY_ID[a].art; };
 
 /** Gang-Länge in Blöcken. */
-export const wurmLen = (w: WurmState, hand = false) => Math.round((32 + 4 * meals(w) + 10 * w.eat.zahnrad) * (hand ? WURM_HAND : 1));
+export const wurmLen = (w: WurmState, hand = false, late = 1) => Math.round((32 + 4 * meals(w) + 10 * w.eat.zahnrad) * (hand ? WURM_HAND * late : 1));
 /** Blöcke, die er zusätzlich links und rechts vom Gang frisst. Er schafft jeden normalen Block (gedeckelt ist nur die Zahl:
  *  mit Schaden als Vielfachem der Krümel fraß er in Bot-Läufen fast nie einen Block, weil die Härte zu steil wächst). */
-export const wurmSide = (w: WurmState, hand = false) => Math.round(14 * w.eat.stein * (hand ? WURM_HAND : 1));
+export const wurmSide = (w: WurmState, hand = false, late = 1) => Math.round(14 * w.eat.stein * (hand ? WURM_HAND * late : 1));
 /** Erz-Faktor der Blöcke, die er selbst frisst. */
 export const wurmOre = (w: WurmState) => 1 + 0.5 * w.eat.glibber;
 

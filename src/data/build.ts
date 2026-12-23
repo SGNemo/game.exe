@@ -1,6 +1,7 @@
 // Holz und Bauen: Bäume in Höhlen fällen, Leitern, Brücken und Trampoline bauen, Blöcke markieren.
 // Alle Upgrades mit Höchststufe (Balancing-Regel: keine unbegrenzten Multiplikatoren).
 import { fmt, pct } from '../format';
+import { HAND_LATE, HAND_LATE_AB } from './hand';
 import type { UpgradeDef } from './upgrades';
 
 export const BUILD_UPGRADES: UpgradeDef[] = [
@@ -17,7 +18,7 @@ export const BUILD_UPGRADES: UpgradeDef[] = [
   { id: 'zimmerei', name: 'Zimmerei', group: 'Bauen', baseCost: 900, growth: 2.6, max: 8, unlockOre: 400,
     effect: l => `Krümel bauen ${'×' + fmt(buildRate(l))} so oft und ${pct(1 - buildTimeMult(l))} schneller` },
   { id: 'markieren', name: 'Markier-Fähnchen', group: 'Bauen', baseCost: 300, growth: 3, max: 5, unlockOre: 150,
-    effect: l => `Klick markiert bis zu ${markCount(l)} Blöcke: ${pct(markShare(l))} der Krümel graben dorthin, sie brechen ×${fmt(MARK_DMG)} so schnell und geben Loot ×${fmt(markLoot(l))}` },
+    effect: l => `Klick markiert bis zu ${markCount(l)} Blöcke: ${pct(markShare(l))} der Krümel graben dorthin, sie brechen ×${fmt(MARK_DMG)} so schnell (ab dem ${HAND_LATE_AB}. Kernbruch ×${fmt(MARK_DMG * HAND_LATE)}) und geben Loot ×${fmt(markLoot(l))}` },
 ];
 
 export const LADDER_COST = 1;

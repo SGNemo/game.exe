@@ -57,7 +57,7 @@ export const regelOf = (id: string | undefined): WeltRegel | null => (id && WELT
 /** Runde 51: halb so oft, dafür doppelt so stark; selbst ausgelöst noch einmal KRAFT_HAND-mal so viel. */
 export const KRAFT_SEC = 480;
 export const KRAFT_HAND = 1.7;
-export const kraftN = (n: number, hand: boolean) => Math.round(n * (hand ? KRAFT_HAND : 1));
+export const kraftN = (n: number, hand: boolean, late = 1) => Math.round(n * (hand ? KRAFT_HAND * late : 1));
 export const KRAFT_WAIT = 60;
 
 export const KLANG = { share: 0.03, r: 3, dmg: 8, echo: 2.5, kraft: 20 };
