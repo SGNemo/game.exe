@@ -536,6 +536,7 @@ export class Ambience {
     g.geode.light(d);
     g.ding.light(d);
     g.gaeste.light(d);
+    g.klopf.light(d);
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.shownTorches()) {
       if (!vis(x, y, 60)) continue;

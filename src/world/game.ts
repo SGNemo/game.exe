@@ -94,6 +94,7 @@ import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { renderDecken } from './decken';
+import { Klopfstelle } from './klopf';
 import { DECKEN, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
@@ -2427,6 +2428,7 @@ export class Game {
 
   /** Schlanke Fassung: Decke durchbrochen? Geschenk, Feier und Hinweis (Fenster: ui/werkbank.ts). */
   deckenFest: number[] = [];
+  klopf = new Klopfstelle(this);
   private deckenTick() {
     const neu = deckenPruefen(this.s);
     if (!neu.length) return;
@@ -3997,7 +3999,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.klang.on && this.klang.takes()) { this.userActed(); return this.klang.click(x, y); }
-    if (this.geode.click(x, y) || this.gaeste.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
+    if (this.geode.click(x, y) || this.klopf.click(x, y) || this.gaeste.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
     if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
@@ -4046,7 +4048,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
     if (this.klang.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
-    if (this.geode.hover(x, y) || this.gaeste.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.geode.hover(x, y) || this.klopf.hover(x, y) || this.gaeste.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
@@ -4765,6 +4767,7 @@ export class Game {
     this.geode.update(dt);
     this.ding.update(dt);
     this.gaeste.update(dt);
+    this.klopf.update(dt);
     this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
@@ -5156,6 +5159,7 @@ export class Game {
     this.geode.renderFront(ctx);
     this.ding.renderFront(ctx);
     this.gaeste.renderFront(ctx);
+    this.klopf.render(ctx);
     this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);

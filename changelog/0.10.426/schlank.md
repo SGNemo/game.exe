@@ -10,3 +10,5 @@
 - Schlanke Fassung: Wie lange ein Lauf dauert, hängt kaum noch vom Glück ab. Eure Werkbank hämmert das Gestein mit der Zeit mürbe, und zwar umso schneller, je mehr Werkzeuge zur Schwäche passen
 - Schlanke Fassung: Die Werkbank zeigt, wie viele Plätze passen und wie lange es dauert. Auch die Schale des Ur-Krümels hat jetzt eine Schwäche
 - Schlanke Fassung: Der Ur-Krümel trägt einen langen Bart und buschige Brauen
+- Schlanke Fassung: Ab und zu leuchtet ein goldener Riss im Gestein. Ein Klick darauf spart euch eine Minute an der nächsten Steindecke
+- Schlanke Fassung: Die Werkbank ist kürzer beschrieben und zeigt bei jedem Werkzeug, ob es zur nächsten Decke passt

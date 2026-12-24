@@ -35,7 +35,7 @@ export const HINT_AFTER_SEC = 150;
 export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = false): Hint | null {
   if (!force && info.stallSec < HINT_AFTER_SEC && info.sinceBreak < HINT_AFTER_SEC / 2) return null;
   const h = baseHint(s, st, info);
-  if (h && SLIM && h.kind !== 'kern') h.sub = rissSatz(bankOf(s), deckenDurch(s.run.maxDepth));
+  if (h && SLIM && h.kind !== 'kern') h.sub = rissSatz(bankOf(s), deckenDurch(s.run.maxDepth)) + ' Ein Klick auf einen goldenen Riss im Gestein spart eine Minute.';
   if (h && info.breaker) h.sub = (h.kind === 'kern' ? 'Oder warten: ' : '') + breakerLine(info.breaker);
   return h;
 }

@@ -37,3 +37,4 @@
 #goal[data-ur] { grid-template-columns: auto 1fr auto; }
 #goal[data-ur] .bar, #goal[data-ur] small { grid-column: 1 / 3; }
 #goal .gur { grid-column: 3; grid-row: 1 / 4; }
+#panel .wbpasst { color: #9fe3a0; }

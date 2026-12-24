@@ -19,14 +19,16 @@ function deckeHtml(game: Game): string {
   const s = game.s, b = bankOf(s), k = deckenDurch(s.run.maxDepth);
   const ts = schwaechen(b, k), t = ts[0], m = deckeMult(b, k), fehlt = Math.max(0, deckenLage()[k] - 1 - s.run.maxDepth);
   const pass = passende(b, k), pl = plaetze(b.durch, b), weich = rissMult(b, k);
-  const vorarbeit = `<p>Vorarbeit: <strong class="${pass ? 'gut' : 'matt'}">${pass} von ${pl} ${pl === 1 ? 'Platz passt' : 'Plätzen passen'}</strong>. ${rissSatz(b, k)}${weich >= 1.1 ? ` Bisher ${malText(weich)}.` : ''}</p>`;
   const sorten = ts.map(x => `<em class="wbtag" style="--tc:${TAG_COLOR[x]}">${TAG_NAME[x]}</em>`).join(' und ');
-  if (k >= DECKEN.length) return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}"><i data-ur></i><b>Die Schale</b> <span class="dim">Alle Steindecken sind durchbrochen</span><p>Nur sie trennt euch noch vom Ur-Krümel. ${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${sorten}</p>${vorarbeit}</div>`;
+  const schw = `${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${sorten}`;
+  // zwei kurze Zeilen: was passt (= wie schnell es weich wird) und was dahinter wartet
+  const vorarbeit = `<p><strong class="${pass ? 'gut' : 'matt'}">${pass} von ${pl} ${pl === 1 ? 'Platz passt' : 'Plätzen passen'}.</strong> ${rissSatz(b, k)}${weich >= 1.1 || m > 1 ? ` <span class="dim">Jetzt: Gestein ${malText(weich)} weicher${m > 1 ? `, Decke noch ${malText(m)}` : ''}</span>` : ''}</p>`;
+  if (k >= DECKEN.length) return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}"><i data-ur></i><b>Die Schale</b> <span class="dim">Nur sie trennt euch noch vom Ur-Krümel</span><p>${schw}</p>${vorarbeit}</div>`;
   return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}">
     <i data-ur></i><b>${DECKE_NAME[t]}</b> <span class="dim">Steindecke ${k + 1} von ${DECKEN.length} · ${fehlt > 0 ? `noch ${Math.ceil(fehlt)} m` : 'ihr steht darauf'}</span>
-    <p>${DECKE_TIPP[t]} ${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${sorten}</p>
+    <p>${DECKE_TIPP[t]} ${schw}</p>
     ${vorarbeit}
-    <p>${s.kern.count ? 'Dahinter: <strong>weiches Gestein und 2 Gratis-Stufen</strong>' : `Dahinter: <strong>${HINTER[k][1]}</strong>`}. Eure Werkzeuge wirken auf sie <strong class="${m > 1 ? 'gut' : 'matt'}">${m > 1 ? malText(m) : 'normal, nichts passt'}</strong>.</p></div>`;
+    <p>Dahinter: <strong>${s.kern.count ? 'weiches Gestein und 2 Gratis-Stufen' : HINTER[k][1]}</strong></p></div>`;
 }
 
 function plaetzeHtml(game: Game): string {
@@ -50,10 +52,10 @@ function karteHtml(game: Game, w: WerkzeugDef): string {
   const jetzt = wirkung(w, e), dann = wirkung(w, e + 1), preis = stufenPreis(b);
   return `<div class="wbkarte${on ? ' an' : ''}" style="--tc:${TAG_COLOR[w.tag]}">
     <div class="wbkopf"><span class="bpic" data-ico="${w.icon}"></span><div><b>${w.name}</b><span><em class="wbtag">${TAG_NAME[w.tag]}</em> ${w.art} · Stufe&nbsp;${(b.lv[w.id] || 0) + 1}</span></div></div>
-    <p>${w.text}</p>
+    <p>${w.text}${schwaechen(b, deckenDurch(s.run.maxDepth)).includes(w.tag) ? ' <strong class="wbpasst">Passt!</strong>' : ''}</p>
     <ul>${jetzt.map(([n, v]) => { const z = dann.find(x => x[0] === n)?.[1]; return `<li>${n} <strong>${v}</strong>${z && z !== v ? ` <i>→ ${z}</i>` : ''}</li>`; }).join('')}</ul>
     <div class="wbbtn"><button data-eq="${w.id}">${on ? 'Ablegen' : voll && alt ? `Gegen ${alt.name} tauschen` : 'Einspannen'}</button>
-    <button data-up="${w.id}" class="primary"${b.frei > 0 || s.ore >= preis ? '' : ' disabled'}>${b.frei > 0 ? '+1 Stufe gratis' : `+1 Stufe für ${oreTxt(preis)}`}</button></div></div>`;
+    <button data-up="${w.id}"${on ? ' class="primary"' : ' title="Wirkt erst, wenn das Werkzeug eingespannt ist"'}${b.frei > 0 || s.ore >= preis ? '' : ' disabled'}>${b.frei > 0 ? '+1 Stufe gratis' : `+1 Stufe für ${oreTxt(preis)}`}</button></div></div>`;
 }
 
 export function openWerkbank(game: Game, neu = -1) {

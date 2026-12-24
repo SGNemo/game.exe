@@ -237,7 +237,7 @@ export function deckeMult(b: BankState | undefined, k: number): number {
 // Vorarbeit: Wer an einer Wand steht, hämmert sie mit der Zeit mürbe. Wie schnell, sagt allein die Werkbank (passende Werkzeuge),
 // nicht das Glück. Ohne sie hing die Dauer eines Laufs daran, wann ein großer Zufalls-Gewinn über die Wand half.
 /** Minuten je Verdopplung bei Tempo 1, je Abschnitt. */
-export const RISS_MIN = [2, 3, 4, 6, 9, 11, 12, 12];
+export const RISS_MIN = [2, 3, 4, 6, 9, 12, 14, 14];
 /** Tempo ohne und mit lauter passenden Werkzeugen (dazwischen gleichmäßig nach Anteil der Plätze). */
 export const RISS_TEMPO = [0.4, 2];
 /** Dieser Anteil der Vorarbeit bleibt nach einer Decke: wer lange stand, kommt danach leichter weiter. */
@@ -246,6 +246,15 @@ export const passende = (b: BankState, k: number) => { const t = schwaechen(b, k
 export const rissTempo = (b: BankState, k: number) => RISS_TEMPO[0] + (RISS_TEMPO[1] - RISS_TEMPO[0]) * Math.min(1, passende(b, k) / plaetze(b.durch, b));
 /** Minuten bis zur nächsten Verdopplung beim jetzigen Tempo. */
 export const rissMinuten = (b: BankState, k: number) => RISS_MIN[Math.min(k, RISS_MIN.length - 1)] / rissTempo(b, k);
+/** Weiche Stelle: alle so viele Sekunden zeigt sich eine im Gestein; ein Klick darauf bringt so viele Sekunden Vorarbeit auf einmal. Von selbst passiert nichts. */
+export const KLOPF_PAUSE = 180;
+export const KLOPF_SEK = 60;
+/** Stelle getroffen: Vorarbeit springt vor. Gibt die neue Wirkung gegenüber vorher zurück (z. B. 1,3 = 30 % weicher). */
+export function klopfen(s: GameState): number {
+  const b = bankOf(s), k = deckenDurch(s.run.maxDepth), alt = b.riss || 0;
+  rissStep(s, KLOPF_SEK);
+  return b.rissK === k ? pow(2, Math.max(0, (b.riss || 0) - alt)) : 1;
+}
 /** Gibt true zurück, wenn es spürbar leichter wurde (dann probieren die Krümel zu harte Blöcke noch einmal). */
 export function rissStep(s: GameState, dt: number): boolean {
   const b = bankOf(s), k = deckenDurch(s.run.maxDepth);
@@ -259,7 +268,7 @@ export const rissMult = (b: BankState | undefined, k: number) => (!b || b.rissK 
 /** Ein Satz zur Vorarbeit für Werkbank und Tipp-Kasten. */
 export function rissSatz(b: BankState, k: number): string {
   const m = Math.round(rissMinuten(b, k)), n = passende(b, k), pl = plaetze(b.durch, b);
-  return `In ${m} ${m === 1 ? 'Minute' : 'Minuten'} ist das Gestein doppelt so weich${n >= pl ? '' : n ? ', mit mehr passenden Werkzeugen schneller' : '. Mit passenden Werkzeugen geht es viel schneller'}.`;
+  return `${m === 1 ? 'Jede Minute' : `Alle ${m} Minuten`} wird das Gestein doppelt so weich${n >= pl ? '' : n ? ', mit mehr passenden Werkzeugen schneller' : ', mit passenden Werkzeugen viel schneller'}.`;
 }
 /** Wirkung der eingespannten Werkzeuge, im selben Format wie die Lauf-Boni des großen Spiels. */
 export function bankStats(b: BankState | undefined): BoonStats {

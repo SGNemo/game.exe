@@ -180,7 +180,9 @@ export const BUILD_TIPS_VER = 1;
  */
 export const MID_TIPS: TipDef[] = [
   ...(SLIM ? [{ id: 'm_werkbank', kind: 'neu', title: 'Die Werkbank', text: 'Unter euch liegt eine Steindecke. Spann das passende Werkzeug ein: Jede Decke hat eine Schwäche.',
-    where: 'Knopf „Werkbank“ oben', targets: ['#btn-boon'], when: (s: GameState) => bankOffen(s) } as TipDef] : []),
+    where: 'Knopf „Werkbank“ oben', targets: ['#btn-boon'], when: (s: GameState) => bankOffen(s) } as TipDef,
+    { id: 'm_klopf', kind: 'neu', title: 'Weiche Stellen', text: 'Siehst du einen goldenen Riss im Gestein? Klick darauf: Alles bis zur nächsten Steindecke wird weicher.',
+    where: 'Mine, im Gestein', targets: ['world:field'], when: (s: GameState) => bankOffen(s) && s.run.maxDepth >= 9 } as TipDef] : []),
   { id: 'm_stein', kind: 'neu', title: 'Stein gefunden', text: 'Stein fällt ab und zu beim Graben. Damit baust du Gebäude im Dorf.',
     where: 'Oben rechts bei den Materialien', targets: ['#mat-stein'], when: s => (s.mats?.stein || 0) > 0 },
   { id: 'm_wunder', kind: 'neu', title: 'Ein Wunder!', text: 'Wunder sind seltene Orte im Hintergrund. Jede Art macht dich etwas schneller.',

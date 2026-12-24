@@ -221,6 +221,7 @@ if (HAND) {
       }
       if (best >= 0) { G.build.toggleMark(best); s.totals.clicks++; }
     }
+    if (strat.hand) G.klopf?.triff(); // schlanke Fassung: weiche Stelle
     for (const p of G.rewards.powers) if (p.life > 0) G.rewards.click(p.x, p.y);
     for (const q of [...G.weather.stars]) if (q.land >= 0 && q.life > 0) G.weather.click(q.x, q.y);
     for (const m of G.monsters.awake().slice(0, 2)) G.monsters.click(m.x, m.y - (m.welt ? 8 : 0));

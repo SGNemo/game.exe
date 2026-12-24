@@ -119,6 +119,13 @@ describe('Schlanke Fassung', () => {
     const t = St.deserialize(St.serialize(gut))!;
     expect(t.run.bank).toEqual(b);
   });
+  it('weiche Stelle: ein Klick bringt genau so viel Vorarbeit wie die Zeit, mit passendem Werkzeug mehr', () => {
+    const mit = (eq: string[], klick: boolean) => { const s = St.newState(); s.run.maxDepth = 5; S.bankOf(s).eq = eq; S.rissStep(s, 0); if (klick) S.klopfen(s); else S.rissStep(s, S.KLOPF_SEK); return s.run.bank!.riss!; };
+    expect(mit(['hammer'], true)).toBeCloseTo(mit(['hammer'], false), 8);
+    expect(mit(['hammer'], true)).toBeGreaterThan(mit([], true));
+    const s = St.newState(); s.run.maxDepth = 5; S.rissStep(s, 0);
+    expect(S.klopfen(s)).toBeGreaterThan(1);
+  });
   it('in der Mine gibt es nur die Reiter Arbeiter und Feld', async () => {
     const P = await import('../src/data/places');
     const tabs = new Set(U.UPGRADES.filter(u => S.slimUpgrade(u.id)).map(u => P.placeOf(u, () => true).tab));
