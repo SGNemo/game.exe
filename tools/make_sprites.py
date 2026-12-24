@@ -2151,6 +2151,8 @@ def main():
     sprites_gaeste54.add_gaeste54(sheets)
     import sprites_urkruemel57  # Schlanke Fassung: der Ur-Krümel
     sprites_urkruemel57.add_urkruemel57(sheets)
+    import sprites_werkzeug57  # Schlanke Fassung: Werkzeug-Bilder, Werkbank-Holz, Schlafhöhle
+    sprites_werkzeug57.add_werkzeug57(sheets)
     import sprites_welten54  # Runde 54: Sporen mit Flaum und Rand, Eis als Reif statt Glas-Kästchen
     sprites_welten54.add_welten54(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
