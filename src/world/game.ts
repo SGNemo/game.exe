@@ -94,7 +94,7 @@ import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { renderDecken } from './decken';
-import { DECKEN, deckeMult, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { DECKEN, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -2440,8 +2440,12 @@ export class Game {
     this.confetti(0, y, 80);
     this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? '2 Gratis-Stufen · das Gestein darunter ist weich' : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
   }
-  /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (nur Steindecken). */
-  deckeHilft(i: number): number { if (!SLIM) return 1; const k = this.field.decke(i); return k < 0 ? 1 : deckeMult(this.s.run.bank, k); }
+  /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (Steindecken), dazu die Vorarbeit im ganzen Abschnitt. */
+  deckeHilft(i: number): number {
+    if (!SLIM) return 1;
+    const b = this.s.run.bank, k = this.field.decke(i);
+    return (k < 0 ? 1 : deckeMult(b, k)) * rissMult(b, deckenDurch(this.field.depth(i)));
+  }
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   tooHard(i: number, k: Krumel) {
     const f = this.field;
@@ -4401,7 +4405,7 @@ export class Game {
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
-    if (stepBreaker(this.breaker, dt, this.stallT, this.s.kern.count)) {
+    if (!SLIM && stepBreaker(this.breaker, dt, this.stallT, this.s.kern.count)) {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
@@ -4500,7 +4504,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT, this.s.kern.count) };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: SLIM ? null : breakerState(this.breaker, this.stallT, this.s.kern.count) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {
@@ -4789,7 +4793,7 @@ export class Game {
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
     for (const b of ready) this.explode(b.i, b.m, b.soft);
-    if (SLIM) this.deckenTick();
+    if (SLIM) { if (rissStep(this.s, dt)) this.forgetHard(); this.deckenTick(); }
     if (this.st.boon.storm > 0) { // Runde 46: Gewitter (Rest mitnehmen, damit auch dt = 0,2 s stimmt)
       this.stormT += dt * this.st.boon.storm / 60;
       while (this.stormT >= 1) { this.stormT -= 1; this.lightning(); }

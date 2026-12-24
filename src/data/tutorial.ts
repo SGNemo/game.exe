@@ -147,7 +147,7 @@ export const HURDLE_TIPS: TipDef[] = [
   { id: 'h_kern', kind: 'huerde', title: 'Kernbruch!', text: 'Du kannst neu starten: stärker und mit Kernsplittern. Karten und Funde bleiben.',
     where: 'Knopf „Kern“ oben', targets: ['#btn-kern'], when: s => (s.kern?.count || 0) > 0 || canKernbruch(s) },
   // Runde 43 (Wunsch der Person, Vorbild „It's Fine“): Wände klar erklären, wie sie brechen
-  { id: 'h_wand', kind: 'huerde', title: 'Eine Wand', text: 'Es geht nicht tiefer. Der Wand-Brecher lädt sich auf, der Kasten zeigt, wann er hilft.',
+  { id: 'h_wand', kind: 'huerde', title: 'Eine Wand', text: SLIM ? 'Es geht nicht tiefer. Eure Werkbank hämmert das Gestein mürbe: je mehr Werkzeuge zur Schwäche passen, desto schneller.' : 'Es geht nicht tiefer. Der Wand-Brecher lädt sich auf, der Kasten zeigt, wann er hilft.',
     where: 'Kasten „Warum geht\'s nicht weiter?“ unter dem Ziel', targets: ['#stuckhint', 'world:field'], when: s => (s.totals.walls || 0) >= 1 },
   { id: 'h_brecher', kind: 'huerde', title: 'Wand-Brecher!', text: 'Krümel ein paar Minuten ×2 stark. Hält die Wand, wird er stärker: ×3, ×5, ×8.',
     where: 'Im Feld', targets: ['world:field'], when: s => (s.totals.breaks || 0) >= 1 },

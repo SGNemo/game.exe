@@ -106,6 +106,19 @@ describe('Schlanke Fassung', () => {
     } finally { S.deckenLegen(0, 130); }
     expect(S.deckenLage()).toEqual(S.DECKEN);
   });
+  it('Vorarbeit: passende Werkzeuge machen das Gestein schneller mürbe, nach der Decke gilt sie für den Rest weiter', () => {
+    const lauf = (eq: string[]) => { const s = St.newState(); s.run.maxDepth = 5; S.bankOf(s).eq = eq; for (let i = 0; i < 600; i++) S.rissStep(s, 1); return s; };
+    const gut = lauf(['hammer']), leer = lauf([]);
+    expect(gut.run.bank!.riss!).toBeCloseTo(leer.run.bank!.riss! * S.RISS_TEMPO[1] / S.RISS_TEMPO[0], 4);
+    expect(leer.run.bank!.riss!).toBeGreaterThan(0); // steht nie ganz still
+    const b = gut.run.bank!, vorher = b.riss!;
+    expect(S.rissMult(b, 1)).toBe(1); // unter der nächsten Decke noch nicht
+    gut.run.maxDepth = 7; S.rissStep(gut, 0);
+    expect(b.riss).toBeCloseTo(vorher * S.RISS_BLEIBT, 6);
+    expect(S.rissMult(b, 0)).toBeGreaterThanOrEqual(2 ** vorher); // Reste der alten Decke werden nie wieder härter
+    const t = St.deserialize(St.serialize(gut))!;
+    expect(t.run.bank).toEqual(b);
+  });
   it('in der Mine gibt es nur die Reiter Arbeiter und Feld', async () => {
     const P = await import('../src/data/places');
     const tabs = new Set(U.UPGRADES.filter(u => S.slimUpgrade(u.id)).map(u => P.placeOf(u, () => true).tab));

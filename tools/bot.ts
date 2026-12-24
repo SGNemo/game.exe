@@ -316,7 +316,7 @@ function await_bank() {
     for (const w of da) if (b.eq.length < n) S.einspannen(s, w.id);
     while (b.frei > 0 || S.stufenPreis(b) <= s.ore) S.stufeKaufen(s, da[bankI++ % da.length].id);
   } else {
-    const k = S.deckenDurch(s.run.maxDepth), t = S.schwaeche(b.seed, Math.min(k, 6)), f = g.field;
+    const k = S.deckenDurch(s.run.maxDepth), t = S.schwaeche(b.seed, k), f = g.field;
     let band = 0, rest = 0;
     for (let i = 0; i < f.hp.length; i++) if (f.isAlive(i) && !f.solid[i]) { if (f.decke(i) >= 0) band++; else rest++; }
     const vorDecke = band > 0 && rest < band * 2;

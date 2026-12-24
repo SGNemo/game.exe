@@ -1,6 +1,6 @@
 // Schlanke Fassung: Fenster „Werkbank“, der Knopf im HUD (nutzt den Bonus-Knopf des großen Spiels) und die Ziel-Leiste.
 // Regeln und Zahlen in data/schlank.ts. Karten-Bilder aus ui/boons.ts, damit alles gleich aussieht.
-import { deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, PLAETZE_NACH, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
+import { passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, PLAETZE_NACH, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
 import { boonIcon } from './boons';
 import { hasAnim } from '../assets';
@@ -17,11 +17,15 @@ let raus = ''; // angeklickter Platz: wird beim Einspannen ersetzt
 
 function deckeHtml(game: Game): string {
   const s = game.s, b = bankOf(s), k = deckenDurch(s.run.maxDepth);
-  if (k >= DECKEN.length) return `<div class="wbdecke"><i data-ur></i><b>Alle Steindecken sind durchbrochen.</b><p>Nur noch die Schale trennt euch vom Ur-Krümel.</p></div>`;
   const ts = schwaechen(b, k), t = ts[0], m = deckeMult(b, k), fehlt = Math.max(0, deckenLage()[k] - 1 - s.run.maxDepth);
+  const pass = passende(b, k), pl = plaetze(b.durch, b), weich = rissMult(b, k);
+  const vorarbeit = `<p>Vorarbeit: <strong class="${pass ? 'gut' : 'matt'}">${pass} von ${pl} ${pl === 1 ? 'Platz passt' : 'Plätzen passen'}</strong>. ${rissSatz(b, k)}${weich >= 1.1 ? ` Bisher ${malText(weich)}.` : ''}</p>`;
+  const sorten = ts.map(x => `<em class="wbtag" style="--tc:${TAG_COLOR[x]}">${TAG_NAME[x]}</em>`).join(' und ');
+  if (k >= DECKEN.length) return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}"><i data-ur></i><b>Die Schale</b> <span class="dim">Alle Steindecken sind durchbrochen</span><p>Nur sie trennt euch noch vom Ur-Krümel. ${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${sorten}</p>${vorarbeit}</div>`;
   return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}">
     <i data-ur></i><b>${DECKE_NAME[t]}</b> <span class="dim">Steindecke ${k + 1} von ${DECKEN.length} · ${fehlt > 0 ? `noch ${Math.ceil(fehlt)} m` : 'ihr steht darauf'}</span>
-    <p>${DECKE_TIPP[t]} ${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${ts.map(x => `<em class="wbtag" style="--tc:${TAG_COLOR[x]}">${TAG_NAME[x]}</em>`).join(' und ')}</p>
+    <p>${DECKE_TIPP[t]} ${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${sorten}</p>
+    ${vorarbeit}
     <p>${s.kern.count ? 'Dahinter: <strong>weiches Gestein und 2 Gratis-Stufen</strong>' : `Dahinter: <strong>${HINTER[k][1]}</strong>`}. Eure Werkzeuge wirken auf sie <strong class="${m > 1 ? 'gut' : 'matt'}">${m > 1 ? malText(m) : 'normal, nichts passt'}</strong>.</p></div>`;
 }
 

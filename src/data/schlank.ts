@@ -71,7 +71,7 @@ export function deckeAt(depth: number): number {
 /** Direkt hinter einer Decke ist das Gestein so viel weicher; bis zur nächsten Decke steigt es wieder auf normal. */
 export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
-export const ABSCHNITT_HP = [3.5, 12, 14, 9, 10, 45, 50, 8];
+export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 600, 300];
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
 export const ABSCHNITT_SPAETER = [3.5, 6, 6, 8, 8, 10, 12, 8];
 export const DECKE_SPAETER = 0.5;
@@ -150,6 +150,10 @@ export interface BankState {
   schmelz: number;
   /** Saat für die Schwächen */
   seed: number;
+  /** Vorarbeit am Gestein bis zur nächsten Decke (Verdopplungen der Wirkung) und für welchen Abschnitt sie gilt */
+  riss?: number; rissK?: number;
+  /** Stand der Vorarbeit, als die letzte Decke brach: gilt weiter für den Rest darüber, sonst bliebe er zu hart */
+  rissAlt?: number;
   /** Geschenke des Ur-Krümels (Kopie aus s.kern.ur, gelten in jedem Lauf) */
   ur?: string[];
 }
@@ -230,6 +234,33 @@ export function deckeMult(b: BankState | undefined, k: number): number {
   for (const id of b.eq) if (t.includes(WERKZEUG_BY_ID[id]?.tag)) m += 1.2 + 0.25 * staerke(b, id);
   return m * (k < MUERB_BIS && hat(b, 'muerb') ? MUERB : 1);
 }
+// Vorarbeit: Wer an einer Wand steht, hämmert sie mit der Zeit mürbe. Wie schnell, sagt allein die Werkbank (passende Werkzeuge),
+// nicht das Glück. Ohne sie hing die Dauer eines Laufs daran, wann ein großer Zufalls-Gewinn über die Wand half.
+/** Minuten je Verdopplung bei Tempo 1, je Abschnitt. */
+export const RISS_MIN = [2, 3, 4, 6, 9, 11, 12, 12];
+/** Tempo ohne und mit lauter passenden Werkzeugen (dazwischen gleichmäßig nach Anteil der Plätze). */
+export const RISS_TEMPO = [0.4, 2];
+/** Dieser Anteil der Vorarbeit bleibt nach einer Decke: wer lange stand, kommt danach leichter weiter. */
+export const RISS_BLEIBT = 0.5;
+export const passende = (b: BankState, k: number) => { const t = schwaechen(b, k); return b.eq.filter(id => t.includes(WERKZEUG_BY_ID[id]?.tag)).length; };
+export const rissTempo = (b: BankState, k: number) => RISS_TEMPO[0] + (RISS_TEMPO[1] - RISS_TEMPO[0]) * Math.min(1, passende(b, k) / plaetze(b.durch, b));
+/** Minuten bis zur nächsten Verdopplung beim jetzigen Tempo. */
+export const rissMinuten = (b: BankState, k: number) => RISS_MIN[Math.min(k, RISS_MIN.length - 1)] / rissTempo(b, k);
+/** Gibt true zurück, wenn es spürbar leichter wurde (dann probieren die Krümel zu harte Blöcke noch einmal). */
+export function rissStep(s: GameState, dt: number): boolean {
+  const b = bankOf(s), k = deckenDurch(s.run.maxDepth);
+  if (b.rissK !== k) { b.rissAlt = b.riss || 0; b.riss = k ? b.rissAlt * RISS_BLEIBT : 0; b.rissK = k; }
+  const alt = b.riss || 0;
+  b.riss = Math.min(40, alt + dt / 60 / rissMinuten(b, k));
+  return Math.floor(b.riss * 3) > Math.floor(alt * 3);
+}
+/** So viel leichter geht das Gestein im Abschnitt k gerade (der aktuelle und was darüber noch steht). */
+export const rissMult = (b: BankState | undefined, k: number) => (!b || b.rissK === undefined || k > b.rissK ? 1 : pow(2, (b.riss || 0) + (k < b.rissK ? b.rissAlt || 0 : 0)));
+/** Ein Satz zur Vorarbeit für Werkbank und Tipp-Kasten. */
+export function rissSatz(b: BankState, k: number): string {
+  const m = Math.round(rissMinuten(b, k)), n = passende(b, k), pl = plaetze(b.durch, b);
+  return `In ${m} ${m === 1 ? 'Minute' : 'Minuten'} ist das Gestein doppelt so weich${n >= pl ? '' : n ? ', mit mehr passenden Werkzeugen schneller' : '. Mit passenden Werkzeugen geht es viel schneller'}.`;
+}
 /** Wirkung der eingespannten Werkzeuge, im selben Format wie die Lauf-Boni des großen Spiels. */
 export function bankStats(b: BankState | undefined): BoonStats {
   const st = { ...NO_BOONS };
@@ -269,7 +300,8 @@ export function fixBank(v: unknown): BankState | undefined {
   const lv: Record<string, number> = {};
   for (const [k, n] of Object.entries(o.lv || {})) if (WERKZEUG_BY_ID[k] && num(n)) lv[k] = num(n);
   const eq = [...new Set((Array.isArray(o.eq) ? o.eq : []).filter(id => WERKZEUG_BY_ID[id]))];
-  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur) };
+  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur),
+    ...(Number(o.riss) > 0 && { riss: Math.min(40, Number(o.riss)), rissK: num(o.rissK), rissAlt: Math.max(0, Math.min(40, Number(o.rissAlt) || 0)) }) };
 }
 
 // ---------------- Nach dem Kernbruch: der Ur-Krümel ----------------

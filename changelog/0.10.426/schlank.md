@@ -7,3 +7,6 @@
 - Die lange Strecke vor der vierten Steindecke ist kürzer.
 - Weniger Kram: In der Mine gibt es nur noch die Reiter Arbeiter und Feld. Fünf Upgrades, das Forscherhaus, Kuriositäten und Höhlen-Geschichten fallen dort weg.
 - Das große Spiel bleibt, wie es war.
+- Schlanke Fassung: Wie lange ein Lauf dauert, hängt kaum noch vom Glück ab. Eure Werkbank hämmert das Gestein mit der Zeit mürbe, und zwar umso schneller, je mehr Werkzeuge zur Schwäche passen
+- Schlanke Fassung: Die Werkbank zeigt, wie viele Plätze passen und wie lange es dauert. Auch die Schale des Ur-Krümels hat jetzt eine Schwäche
+- Schlanke Fassung: Der Ur-Krümel trägt einen langen Bart und buschige Brauen

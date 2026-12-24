@@ -12,12 +12,62 @@ from mal47 import OUT, Bild, hsh, ramp, streifen
 
 W, H = 72, 56
 KEKS = ramp("#4a2a1c", "#6e4024", "#96602f", "#bc8240", "#d9a558", "#ecc47a", "#f8dda2")
+BART = ramp("#4a4456", "#6f6878", "#9a93a0", "#c2bbc0", "#e0dad6", "#f4efe4")
 SCHOKO = ramp("#24121a", "#3c1f22", "#5a3028", "#7c4836")
 MUETZE = ramp("#24163e", "#38235c", "#523680", "#7050a2", "#9470c2", "#b894dc")
 WOLLE = ramp("#8c7a90", "#b8a4a8", "#dcc8bc", "#f4e6d0")
 FLICK = [ramp("#3a1c30", "#5e2c40", "#883e4c", "#ac5a58", "#ca7c68"), ramp("#16303a", "#1f4a50", "#2d6a66", "#458a7a", "#6aa890"),
          ramp("#4a3016", "#74501f", "#a0742c", "#c4983e", "#dcb860")]
 GLUT = ("#c8682a", "#f0a040", "#ffd878")
+
+
+def bart(b, cx, oben, lang, breit, weht=0):
+    """Vollbart aus einzelnen Strähnen: jede läuft von oben nach unten spitz zu, die Mitte ist am längsten."""
+    m = Bild(W, H)
+    for x in range(-breit, breit + 1):
+        u = abs(x) / breit
+        o = oben + (0 if u < .7 else -int((u - .7) * 22))        # an den Backen hinauf
+        zack = (0, 2, 3, 1)[(x + breit) % 4]
+        n = int(lang * (1 - u ** 1.7)) - zack + 3
+        for y in range(max(2, n)):
+            sx = cx + x + (weht if y > lang * .6 else 0) + (1 if y > lang * .75 and x < -2 else -1 if y > lang * .75 and x > 2 else 0)
+            i = 4 - int(u * 1.8) - (1 if x > breit * .35 else 0) - (1 if y > lang * .7 else 0)
+            s = (x * 2 + y // 3 + (1 if x > 0 else 0)) % 5       # Strähnen
+            if s == 0: i -= 2
+            elif s == 2: i += 1
+            if y == 0: i = min(5, i + 1)
+            m.px(sx, o + y, BART[max(0, min(5, i))])
+    # Krümel im Bart: er hat im Schlaf genascht
+    for x, y, c in ((-5, 7, KEKS[3]), (-4, 7, KEKS[4]), (4, 11, KEKS[2]), (5, 11, KEKS[4]), (1, 5, SCHOKO[2])):
+        if m.has(cx + x, oben + y): m.px(cx + x, oben + y, c)
+    m.umriss()
+    b.drauf(m, 0, 0)
+
+
+def schnauzer(b, cx, y, hoch=0):
+    """Zwei dicke Schwünge unter der Nase, die Spitzen drehen sich nach oben."""
+    m = Bild(W, H)
+    for s in (-1, 1):
+        for i in range(10):
+            yy = y + (0, 0, 0, 1, 1, 2, 2, 2, 1, 0)[i] - (hoch if i > 8 else 0)
+            for k in range((3, 4, 4, 4, 4, 3, 3, 2, 2, 1)[i]):
+                m.px(cx + s * i + (1 if s > 0 else 0), yy + k, BART[max(1, 5 - k - (1 if s > 0 and i > 5 else 0) - (1 if (i + k) % 4 == 3 else 0))])
+    m.umriss()
+    b.drauf(m, 0, 0)
+
+
+def brauen(b, ey, pose):
+    """Buschige Brauen: hängen im Schlaf, eine geht beim Blinzeln hoch."""
+    m = Bild(W, H)
+    for s, x0 in ((-1, 23), (1, 41)):
+        dy = {"schlaf": 0, "blinzel": -1 if s > 0 else 0, "wach": 0}[pose]
+        for i in range(9):
+            aussen = i if s > 0 else 8 - i
+            yy = ey - 5 + dy + (aussen // 3 if pose == "schlaf" else (1 if aussen in (0, 8) else 0))
+            for k in range(2 if aussen in (0, 8) else 3):
+                m.px(x0 + i, yy + k, BART[max(1, 5 - k - (1 if (i + k) % 3 == 2 else 0))])
+    m.umriss()
+    b.drauf(m, 0, 0)
 
 
 def ur(pose, atem=0):
@@ -63,11 +113,10 @@ def ur(pose, atem=0):
         b.rect(33, ey + 6, 38, ey + 6, d)
     else:
         for x in (25, 42):
-            b.rect(x + 1, ey - 3, x + 4, ey + 3, d); b.rect(x, ey - 2, x + 5, ey + 2, d)
-            b.rect(x + 1, ey - 2, x + 2, ey - 1, "#fff0c8"); b.px(x + 4, ey + 1, "#8a5a48")
+            b.rect(x + 1, ey, x + 4, ey + 3, d); b.rect(x, ey, x + 5, ey + 2, d)      # schwere Lider: halb offen
+            b.rect(x, ey - 1, x + 5, ey - 1, KEKS[1])
+            b.rect(x + 1, ey, x + 2, ey, "#fff0c8"); b.px(x + 4, ey + 2, "#c8843a"); b.rect(x + 1, ey + 5, x + 4, ey + 5, KEKS[2])
         b.rect(32, ey + 4, 39, ey + 4, d); b.rect(33, ey + 5, 38, ey + 7, d); b.rect(34, ey + 8, 37, ey + 8, d); b.rect(34, ey + 6, 37, ey + 7, "#c25a5a")
-    for x in (21, 48):
-        for i in range(4): b.px(x + i, ey + 5, "#d8805c"); b.px(x + i, ey + 6, "#e49470" if i % 2 else "#d8805c")
     # Schlafmütze
     ty = -dy
     m = Bild(W, H)
@@ -109,6 +158,12 @@ def ur(pose, atem=0):
             q.px(x, y, f[max(0, min(4, i))])
     q.umriss()
     b.drauf(q, 0, 0)
+    # Bart liegt über der Decke
+    lang = {"schlaf": 17, "blinzel": 17, "wach": 18}[pose]
+    bart(b, 36, ey + 7, lang, 18, atem % 2 if pose != "wach" else 0)
+    if pose == "wach": b.rect(33, ey + 10, 39, ey + 12, d); b.rect(34, ey + 11, 38, ey + 12, "#c25a5a")
+    schnauzer(b, 36, ey + 5, 1 if pose == "wach" else 0)
+    brauen(b, ey, pose)
     if pose == "wach":                # Pfoten halten die Decke
         for x in (14, 55):
             p = Bild(W, H); p.blob(x, 47, 4.5, 3.6, KEKS); p.px(x - 1, 49, KEKS[1]); p.px(x + 1, 49, KEKS[1]); p.umriss(); b.drauf(p, 0, 0)
