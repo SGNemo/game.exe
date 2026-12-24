@@ -3,6 +3,8 @@
 // Plätze fest aus der Zelle, Blasen fest aus der Spielzeit: kein Zufallswurf, im Bot läuft nichts davon.
 import { drawSprite, hasAnim } from '../assets';
 import { traumVon } from '../data/schlank';
+import { TRAUM_LICHT, type TraumLicht } from '../data/traumlicht';
+import { glow } from './glow';
 import { BLOCK } from './field';
 import type { Game } from './game';
 
@@ -21,13 +23,40 @@ export function traumBlase(fx: number, fy: number, t: number): { x: number; hoch
   return { x: 0.15 + h3(fx, fy, 23) * 0.7, hoch: u, a: Math.min(1, u * 6, (1 - u) * 6) };
 }
 
+export const traumLicht = (g: Game): TraumLicht | undefined => TRAUM_LICHT[traumVon(g.s)?.id ?? ''];
+/** Lichter der Traumdinge im Bild: x, y, Radius, Deckkraft; je Bild neu, gemalt in der Licht-Ebene. */
+const scheine: number[] = [];
+export function traumSchein(c: CanvasRenderingContext2D, g: Game) {
+  const l = traumLicht(g);
+  if (l) for (let i = 0; i < scheine.length; i += 4) glow(c, scheine[i], scheine[i + 1], scheine[i + 2], l.schein, scheine[i + 3]);
+  scheine.length = 0;
+}
+/** Staub des Traums: feste Plätze in der Welt, nur in offener, aufgedeckter Höhle. */
+const STAUB_W = 5, STAUB_H = 5;
+function renderStaub(ctx: CanvasRenderingContext2D, g: Game, l: TraumLicht, c0: number, c1: number, r0: number, r1: number, frei: (x: number, y: number) => boolean) {
+  const f = g.field, st = l.staub, H = STAUB_H * BLOCK, W = STAUB_W * BLOCK, q = g.time * Math.abs(st.fall) / H;
+  for (let sy = Math.floor(r0 / STAUB_H); sy <= Math.floor(r1 / STAUB_H); sy++) for (let sx = Math.floor(c0 / STAUB_W); sx <= Math.floor(c1 / STAUB_W); sx++) for (let n = 0; n < 3; n++) {
+    const a = h3(sx, sy + f.layer * 17, 31 + n), b = h3(sx, sy + f.layer * 17, 41 + n), u = (q * (0.7 + b * 0.6) + a) % 1;
+    const x = Math.round(f.left + (sx + b) * W + Math.sin(g.time * (0.5 + a) + n * 2 + sx) * st.wehen), y = Math.round((sy + (st.fall > 0 ? u : 1 - u)) * H);
+    const deck = Math.min(1, u * 5, (1 - u) * 5) * 0.75;
+    if (deck < 0.08 || !frei(Math.floor((x - f.left) / BLOCK), Math.floor(y / BLOCK)) || g.fogAt(x, y)) continue;
+    ctx.globalAlpha = Math.round(deck * 5) / 5; ctx.fillStyle = st.farben[Math.floor(b * 97) % st.farben.length];
+    if (st.form === 'flocke' && a > 0.5) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
+    else if (st.form === 'schnipsel') Math.floor(g.time * 3 + n) % 2 ? ctx.fillRect(x, y, 2, 1) : ctx.fillRect(x, y, 1, 2);
+    else ctx.fillRect(x, y, 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
 export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
+  scheine.length = 0;
   const tr = traumVon(g.s), f = g.field, v = g.view;
   if (!tr || !hasAnim('traumdeko', tr.id + '_boden') || g.zoom < 1.4 || v.y1 < 0 || v.y0 > f.height) return;
   const c0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK)), c1 = Math.min(f.cols - 1, Math.floor((v.x1 - f.left) / BLOCK));
   const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.floor(v.y1 / BLOCK));
   const frei = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
-  const fackeln = g.shownTorches();
+  const fackeln = g.shownTorches(), licht = TRAUM_LICHT[tr.id];
+  if (licht) renderStaub(ctx, g, licht, c0, c1, r0, r1, frei);
   for (let y = r0; y <= r1; y++) {
     const reihe = f.layer * 41 + y;
     for (let x = c0; x <= c1; x++) {
@@ -38,6 +67,8 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
       const unten = f.at(x, y + 1), oben = f.at(x, y - 1);
       if (bo && unten >= 0 && (f.isAlive(unten) || f.solid[unten]) && !g.rockscape.dingAuf(x, y + 1) && !g.rockscape.sceneNear(x, y, 1) && !f.build[f.at(x, y)] && !g.rockscape.busyAbove({ id: '' as never, x, y: y + 1, w: 1 })) drawSprite(ctx, 'traumdeko', tr.id + '_boden', 0, cx, cy);
       else if (de && oben >= 0 && (f.isAlive(oben) || f.solid[oben])) drawSprite(ctx, 'traumdeko', tr.id + '_decke', 0, cx, cy);
+      else continue;
+      scheine.push(cx, cy, 30, 0.2);
     }
   }
   const [bw, bh] = BLASEN_FELD;
@@ -55,6 +86,7 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
     // vor einem Hindernis wird sie blass, statt auf einmal zu verschwinden
     ctx.globalAlpha = Math.max(0.2, Math.round(b.a * (platz(Y - 8) + platz(Y + 8) + platz(Y - 14) + platz(Y + 14))) / 4) * 0.9;
     drawSprite(ctx, 'traumdeko', tr.id + '_blase', 0, Math.round(X), Math.round(Y));
+    scheine.push(X, Y, 26, 0.26 * ctx.globalAlpha);
     ctx.globalAlpha = 1;
   }
 }

@@ -94,7 +94,7 @@ import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { bruchStart, renderDecken } from './decken';
-import { renderTraum } from './traumwelt';
+import { renderTraum, traumLicht } from './traumwelt';
 import { Klopfstelle } from './klopf';
 import { Urfest } from './urfest';
 import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
@@ -4900,7 +4900,7 @@ export class Game {
     const sx = this.viewW / 2 + this.wackel[0] - this.camX * z, sy = this.viewH / 2 + this.wackel[1] - this.camY * z;
     // Glut-Höhlen sind selbst warm: dort wird das Licht cremefarben statt orange
     const m = f.depth0 + Math.max(0, Math.min(1, this.camY / Math.max(1, f.height))) * f.span;
-    return { karte: this.reliefOn && k.w ? k : null, x: sx + (f.left - k.rand) * z, y: sy, zoom: z, boden: sy + GROUND_Y * z, heiss: Math.max(0, Math.min(1, (m - 115) / 25)) * (m > 250 ? 0.6 : 1) };
+    return { karte: this.reliefOn && k.w ? k : null, x: sx + (f.left - k.rand) * z, y: sy, zoom: z, boden: sy + GROUND_Y * z, heiss: Math.max(0, Math.min(1, (m - 115) / 25)) * (m > 250 ? 0.6 : 1), stimm: traumLicht(this)?.schatten };
   }
   render(ctx: CanvasRenderingContext2D) {
     beginSliceFrame();

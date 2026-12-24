@@ -66,6 +66,29 @@ function ausRaster(r: string[]): HTMLCanvasElement {
   return b;
 }
 
+const SPRUNG_SEC = 1.7;
+/** Rein: fünf bis sechs gezackte Wege mit Seitenästen vom Treffer weg, 1 bis 2 Blöcke weit, in Schritten von 2 Pixeln, fest je Saat. */
+export function goldSprung(saat: number): [number, number][][] {
+  const h = (n: number) => { const v = Math.sin(saat * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const wege: [number, number][][] = [], n = 5 + (h(1) > 0.5 ? 1 : 0), dreh = h(2) * Math.PI;
+  for (let k = 0; k < n; k++) {
+    const w = dreh + (k + h(10 + k) * 0.5) / n * Math.PI * 2;
+    let x = 0, y = 0, z = w;
+    const len = 12 + Math.floor(h(20 + k) * 10), weg: [number, number][] = [];
+    for (let i = 0; i < len; i++) {
+      if (i % 3 === 0) z = w + (i % 6 ? 1 : -1) * (0.25 + h(100 * k + i) * 0.45); // Zickzack um eine feste Richtung, keine Schlangenlinie
+      x += Math.cos(z) * 2; y += Math.sin(z) * 2; weg.push([Math.round(x), Math.round(y)]);
+    }
+    wege.push(weg);
+    if (k % 2) { // Seitenast: gleicher Anfang, zweigt nach einem Drittel ab
+      const ab = Math.floor(len / 3), ast = weg.slice(0, ab), s = w + (h(40 + k) > 0.5 ? 0.9 : -0.9); let [ax, ay] = weg[ab - 1];
+      for (let i = 0; i < 6; i++) { ax += Math.cos(s + (i % 4 < 2 ? 0.4 : -0.4)) * 2; ay += Math.sin(s + (i % 4 < 2 ? 0.4 : -0.4)) * 2; ast.push([Math.round(ax), Math.round(ay)]); }
+      wege.push(ast);
+    }
+  }
+  return wege;
+}
+
 export class Klopfstelle {
   /** Zelle der Stelle, -1 = gerade keine */
   zelle = -1;
@@ -98,6 +121,39 @@ export class Klopfstelle {
     }
     return best;
   }
+  /** Nach dem Treffer: der goldene Riss springt in die Nachbarblöcke, glüht nach und bröselt (nur Optik). */
+  private folge = 0;
+  private sprung: { t: number; x: number; y: number; f: unknown; saat: number; stein: boolean; wege: [number, number][][] } | null = null;
+  private renderSprung(ctx: CanvasRenderingContext2D) {
+    const g = this.g, p = this.sprung;
+    if (!p) return;
+    const t = g.time - p.t, f = g.field;
+    if (p.f !== f || t < 0 || t > SPRUNG_SEC) { this.sprung = null; return; }
+    const vor = Math.min(1, t / 0.32), glut = Math.max(0, 1 - Math.max(0, t - 0.32) / (SPRUNG_SEC - 0.32));
+    const fest = (x: number, y: number) => { const cx = Math.floor((x - f.left) / BLOCK), cy = Math.floor(y / BLOCK); const i = cx >= 0 && cx < f.cols && cy >= 0 && cy < f.rows ? f.at(cx, cy) : -1; return i >= 0 && f.isAlive(i) && !g.fogAt(x, y); };
+    // zwei Durchgänge: erst der dunkle Rand aller Wege, dann das Gold; in der Mitte dick, außen fein
+    for (const rand of [true, false]) for (const w of p.wege) {
+      const n = Math.ceil(w.length * vor);
+      for (let k = 0; k < n; k++) {
+        const X = Math.round(p.x + w[k][0]), Y = Math.round(p.y + w[k][1]);
+        if (!fest(X, Y)) continue; // Risse gibt es nur im Stein, nie in der Luft
+        const kopf = vor < 1 && k >= n - 2;
+        ctx.globalAlpha = Math.ceil(glut * 5) / 5;
+        const d = k < 2 ? 3 : k < 7 ? 2 : 1;
+        if (rand) { ctx.fillStyle = '#2a1630'; ctx.fillRect(X - 1, Y - 1, d + 2, d + 2); continue; }
+        ctx.fillStyle = kopf ? '#ffe6a6' : glut > 0.6 ? '#eeb04a' : glut > 0.3 ? '#c4822e' : '#7a4a28'; ctx.fillRect(X, Y, Math.max(2, d), d);
+        if (k) ctx.fillRect(Math.round(p.x + (w[k][0] + w[k - 1][0]) / 2), Math.round(p.y + (w[k][1] + w[k - 1][1]) / 2), Math.max(1, d - 1), d); // Lücke zum vorigen Punkt schließen
+        if (d > 1 && glut > 0.5) { ctx.fillStyle = '#ffd890'; ctx.fillRect(X, Y, 1, 1); }
+      }
+    }
+    ctx.globalAlpha = 1;
+    // der Hammer steht nach dem Schlag noch einen Augenblick im Stein
+    if (t < 0.16) { const m = ausRaster(HAMMER[1]), n = this.gross(); ctx.drawImage(m, Math.round(p.x + 3 * n), Math.round(p.y - 6 * n), m.width * n, m.height * n); }
+    if (!p.stein && t > 0.3) { // an den Enden platzen Splitter ab
+      p.stein = true;
+      for (const w of p.wege) { const [ex, ey] = w[w.length - 1]; if (fest(p.x + ex, p.y + ey)) g.push({ k: 'chunk', x: p.x + ex, y: p.y + ey, vx: ex * 1.6, vy: -40 + ey, life: 0.9, max: 1, color: '#d99a3c', size: 3, h: 2, rim: '#2a1630', shine: '#ffcf6a', grav: 420 }); }
+    }
+  }
   /** Stelle treffen (Klick oder Bot). */
   triff(): boolean {
     if (this.zelle < 0) return false;
@@ -107,7 +163,9 @@ export class Klopfstelle {
     g.forgetHard();
     if (g.headless) return true;
     const [x, y] = g.field.center(i);
-    if (!g.wucht.schlag(x, y, KLOPF_COL, 2)) { g.ring(x, y, KLOPF_COL, BLOCK * 2, true); sfx('wucht'); }
+    const ton = this.folge++;
+    if (!g.wucht.schlag(x, y, KLOPF_COL, 1, ['klopf', ton])) { g.ring(x, y, KLOPF_COL, BLOCK * 2, true); sfx('klopf', ton); }
+    this.sprung = { t: g.time, x, y, f: g.field, saat: i * 31 + ton, stein: false, wege: goldSprung(i * 31 + ton) };
     g.float(x, y - 22, `Weicher! ${klopfSek(g.s.run.bank) > 60 ? 'Zwei Minuten' : 'Eine Minute'} gespart`, KLOPF_COL, 11);
     return true;
   }
@@ -123,6 +181,7 @@ export class Klopfstelle {
   private gross() { return this.g.zoom < 2 ? 2 : 1; }
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g;
+    this.renderSprung(ctx);
     if (this.zelle < 0 || g.fog.hidden(this.zelle)) return;
     const [x, y] = g.field.center(this.zelle);
     if (!g.inView(x, y, 40)) return;
@@ -145,6 +204,8 @@ export class Klopfstelle {
     outlined(ctx, this.maus ? 'Klopfen!' : 'weiche Stelle', x, y - 5 - 16 * n);
   }
   light(c: CanvasRenderingContext2D) {
+    const p = this.sprung, alt = p ? this.g.time - p.t : 9;
+    if (p && alt < SPRUNG_SEC) glow(c, p.x, p.y, 40 + 30 * Math.min(1, alt / 0.32), '255,196,100', 0.36 * (1 - alt / SPRUNG_SEC));
     if (this.zelle < 0 || this.g.fog.hidden(this.zelle)) return;
     const [x, y] = this.g.field.center(this.zelle);
     if (this.g.inView(x, y, 40)) glow(c, x, y, 34, '255,200,110', 0.24);

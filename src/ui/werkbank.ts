@@ -1,6 +1,6 @@
 // Schlanke Fassung: Fenster „Werkbank“, der Knopf im HUD (nutzt den Bonus-Knopf des großen Spiels) und die Ziel-Leiste.
 // Regeln und Zahlen in data/schlank.ts. Karten-Bilder aus ui/boons.ts, damit alles gleich aussieht.
-import { TRAUM_BY_ID, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, traumNehmen, traumOffen, traumVon, traumWahl, type Traum, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
+import { TRAUM_BY_ID, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, traumNehmen, traumOffen, traumVon, traumWahl, type Traum, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type BankState, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
 import { boonIcon } from './boons';
 import { openEnde } from './urende';
@@ -84,6 +84,9 @@ function karteHtml(game: Game, w: WerkzeugDef): string {
     <button data-up="${w.id}"${on ? ' class="primary"' : ' title="Wirkt erst, wenn das Werkzeug eingespannt ist"'}${b.frei > 0 || s.ore >= preis ? '' : ' disabled'}>${b.frei > 0 ? '+1 Stufe gratis' : isFinite(preis) ? `+1 Stufe für ${oreTxt(preis)}` : 'Nur geschenkt'}</button></div></div>`;
 }
 
+let gesetzt = ''; // gerade eingespannt, bekommt beim Neuzeichnen seine Bewegung
+const TON_JE_SORTE = { wucht: 0.75, knall: 1, klang: 1.5 };
+const passt = (b: BankState, id: string, tiefe: number) => schwaechen(b, deckenDurch(tiefe)).includes(WERKZEUG_BY_ID[id].tag);
 export function openWerkbank(game: Game, neu = -1) {
   const s = game.s, b = bankOf(s);
   if (urOffen(s)) { openUr(game, () => openWerkbank(game)); return; }
@@ -102,13 +105,20 @@ export function openWerkbank(game: Game, neu = -1) {
   urBild(p, urPose(s, kernDepth(s)), 2);
   p.classList.add('bankpanel');
   bilderSetzen(p); hintergrund(p);
+  if (gesetzt) { // eben eingespannt: das Werkzeug fällt auf die Bank und sitzt; passt es, springen Funken in seiner Farbe
+    const id = gesetzt, pl = p.querySelector<HTMLElement>(`[data-slot="${id}"]`); gesetzt = '';
+    if (pl) { pl.classList.add('neu'); if (passt(b, id, s.run.maxDepth)) { pl.classList.add('passt'); for (let i = 0; i < 8; i++) { const f = document.createElement('i'); f.className = 'wbfunke'; f.style.cssText = `--fx:${[-34, -24, -12, -4, 6, 14, 26, 36][i]}px;--fy:${[-14, -34, -46, -26, -52, -30, -40, -16][i]}px`; pl.append(f); } } }
+  }
   const neuZeichnen = (ton: Parameters<typeof sfx>[0]) => { game.refreshStats(); sfx(ton); openWerkbank(game, neu); };
   p.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(el => el.addEventListener('click', () => { raus = raus === el.dataset.slot ? '' : el.dataset.slot!; sfx('click'); openWerkbank(game, neu); }));
   p.querySelectorAll<HTMLButtonElement>('[data-eq]').forEach(el => el.addEventListener('click', () => {
     const id = el.dataset.eq!;
-    if (b.eq.includes(id)) ablegen(s, id); else einspannen(s, id, b.eq.includes(raus) ? raus : undefined);
+    const war = b.eq.includes(id);
+    if (war) ablegen(s, id); else einspannen(s, id, b.eq.includes(raus) ? raus : undefined);
     raus = '';
-    neuZeichnen('milestone');
+    const sitzt = !war && b.eq.includes(id);
+    if (sitzt) { gesetzt = id; if (passt(b, id, s.run.maxDepth)) sfx('passt', TON_JE_SORTE[WERKZEUG_BY_ID[id].tag]); }
+    neuZeichnen(sitzt ? 'einspann' : 'ablegen');
   }));
   p.querySelectorAll<HTMLButtonElement>('[data-up]').forEach(el => el.addEventListener('click', () => { if (stufeKaufen(s, el.dataset.up!)) neuZeichnen('buy'); }));
   p.querySelector('#wb-schmelz')?.addEventListener('click', () => { if (einschmelzen(s)) neuZeichnen('milestone'); });

@@ -8,7 +8,7 @@
  * Nur Optik und Ton: ohne Grafik (Bot) passiert nichts, kein `rnd()`, keine Spielwerte.
  */
 import { BLOCK } from './field';
-import { sfx } from '../sfx';
+import { sfx, type SfxName } from '../sfx';
 import { fxN } from './fx';
 import { bodyOf, rimOf, shineOf } from './breakfx';
 import { ringPixels } from './pixelfx';
@@ -62,13 +62,13 @@ export class Wucht {
   }
 
   /** Großer Treffer. false = gerade war schon einer, dann zeigt der Aufrufer seinen normalen Effekt. */
-  schlag(x: number, y: number, col: string, stufe = 1): boolean {
+  schlag(x: number, y: number, col: string, stufe = 1, ton: [SfxName, number] = ['wucht', stufe >= 2 ? 0.85 : 1]): boolean {
     const g = this.g;
     if (g.headless || !g.onScreen(x, y) || g.fogAt(x, y) || !schlagFrei(this.seit, stufe)) return false;
     this.seit = 0; this.stille = RUHE_SEC;
     this.schlaege.push({ x, y, col, r: stufe >= 2 ? BLOCK * 3.6 : BLOCK * 2.4, t: 0 });
     this.brocken(x, y, col, fxN(stufe >= 2 ? 14 : 9), 1);
-    sfx('wucht', stufe >= 2 ? 0.85 : 1);
+    sfx(ton[0], ton[1]);
     return true;
   }
 
