@@ -73,7 +73,7 @@ export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
 export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 600, 300];
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
-export const ABSCHNITT_SPAETER = [3.5, 6, 6, 8, 8, 10, 12, 8];
+export const ABSCHNITT_SPAETER = [3.5, 8, 14, 24, 14, 10, 7, 5];
 export const DECKE_SPAETER = 0.5;
 /** Härte-Faktor der schlanken Fassung. */
 export function slimHp(depth: number): number {
@@ -247,6 +247,8 @@ export function deckeMult(b: BankState | undefined, k: number): number {
 // nicht das Glück. Ohne sie hing die Dauer eines Laufs daran, wann ein großer Zufalls-Gewinn über die Wand half.
 /** Minuten je Verdopplung bei Tempo 1, je Abschnitt. */
 export const RISS_MIN = [2, 3, 4, 6, 9, 12, 14, 14];
+/** Ab Lauf 2: unten kürzer, sonst steckte die Hälfte eines Laufs in den letzten zwei Abschnitten. */
+export const RISS_MIN_SPAETER = [2, 3, 4, 6, 8, 9, 10, 10];
 /** Tempo ohne und mit lauter passenden Werkzeugen (dazwischen gleichmäßig nach Anteil der Plätze). */
 export const RISS_TEMPO = [0.4, 2];
 /** Dieser Anteil der Vorarbeit bleibt nach einer Decke: wer lange stand, kommt danach leichter weiter. */
@@ -254,14 +256,23 @@ export const RISS_BLEIBT = 0.5;
 export const passende = (b: BankState, k: number) => { const t = schwaechen(b, k); return b.eq.filter(id => t.includes(WERKZEUG_BY_ID[id]?.tag)).length; };
 export const rissTempo = (b: BankState, k: number) => {
   const teil = Math.min(1, passende(b, k) / (plaetze(b.durch, b) - (b.traum === 'gewusel' ? GEWUSEL : b.traum === 'riese' && b.durch > 2 ? -1 : 0))); // mehr oder weniger Plätze verschieben das Tempo nicht von allein
-  return (RISS_TEMPO[0] + (RISS_TEMPO[1] - RISS_TEMPO[0]) * (b.traum === 'stur' ? Math.pow(teil, 1.5) : teil)) * (b.traum === 'klopf' ? 0.6 : b.traum === 'winter' ? WINTER : 1);
+  if (b.traum === 'stur') return STUR[0] + (STUR[1] - STUR[0]) * Math.pow(teil, 1.5);
+  return (RISS_TEMPO[0] + (RISS_TEMPO[1] - RISS_TEMPO[0]) * teil) * (b.traum === 'klopf' ? 0.6 : b.traum === 'winter' ? WINTER : 1);
 };
 /** Minuten bis zur nächsten Verdopplung beim jetzigen Tempo. */
-export const rissMinuten = (b: BankState, k: number) => RISS_MIN[Math.min(k, RISS_MIN.length - 1)] / rissTempo(b, k);
+export const rissMinuten = (b: BankState, k: number) => (lage === DECKEN ? RISS_MIN : RISS_MIN_SPAETER)[Math.min(k, RISS_MIN.length - 1)] / rissTempo(b, k);
+/** Etappe einer großen Ebene geschafft (data/etappen.ts, ab Lauf 2): der Rest bröckelt, so viele Verdopplungen Vorarbeit auf einmal. */
+export const ETAPPE_RISS = 0.4;
+export function etappeBroeckelt(s: GameState): boolean {
+  if (!SLIM || s.kern.count < 1) return false;
+  const b = bankOf(s);
+  b.riss = Math.min(40, (b.riss || 0) + ETAPPE_RISS);
+  return true;
+}
 /** Weiche Stelle: alle so viele Sekunden zeigt sich eine im Gestein; ein Klick darauf bringt so viele Sekunden Vorarbeit auf einmal. Von selbst passiert nichts. */
 export const KLOPF_PAUSE = 180;
 export const KLOPF_SEK = 60;
-export const klopfPause = (b?: BankState) => (b?.traum === 'winter' ? Infinity : b?.traum === 'klopf' ? 45 : KLOPF_PAUSE);
+export const klopfPause = (b?: BankState) => (b?.traum === 'winter' ? Infinity : b?.traum === 'klopf' ? 60 : KLOPF_PAUSE);
 export const klopfSek = (b?: BankState) => (b?.traum === 'klopf' ? 120 : KLOPF_SEK);
 /** Stelle getroffen: Vorarbeit springt vor. Gibt die neue Wirkung gegenüber vorher zurück (z. B. 1,3 = 30 % weicher). */
 export function klopfen(s: GameState): number {
@@ -376,16 +387,16 @@ export function urNehmen(s: GameState, id: string): boolean {
 // die verändert, WIE man die Werkbank spielt. Zwei stehen zur Wahl, jeder Traum kommt einmal. Wer bis zum Kern kommt, hat ihn erfüllt
 // (+1 Gratis-Stufe zu Beginn jedes Laufs). Nach dem Ende bleiben die übrigen Träume als Ziel; sind alle erfüllt, wählt man frei.
 export interface Traum { id: string; name: string; icon: string; plus: string; haken: string }
-export const RIESE = 1.2, GEWUSEL = 2, GESCHENK_TRAUM = 7, LIED = 3, TEIG = 3, TEIG_WEICH = 3, WINTER = 1.5;
+export const RIESE = 1.15, GEWUSEL = 3, GESCHENK_TRAUM = 7, LIED = 3, TEIG = 4, TEIG_WEICH = 3, WINTER = 1.35, STUR = [0.2, 3];
 export const TRAEUME: Traum[] = [
-  { id: 'riese', name: 'Traum vom Riesen', icon: 'riese', plus: 'Jede Stufe wirkt ein Fünftel stärker.', haken: 'Nur nach der 1. Decke kommt ein Platz dazu.' },
-  { id: 'gewusel', name: 'Traum vom Gewusel', icon: 'zwilling', plus: 'Zwei Plätze mehr an der Werkbank.', haken: 'Gleiche Sorten helfen sich nicht.' },
+  { id: 'riese', name: 'Traum vom Riesen', icon: 'riese', plus: 'Jede Stufe wirkt 15 % stärker.', haken: 'Nur nach der 1. Decke kommt ein Platz dazu.' },
+  { id: 'gewusel', name: 'Traum vom Gewusel', icon: 'zwilling', plus: 'Drei Plätze mehr an der Werkbank.', haken: 'Gleiche Sorten helfen sich nicht.' },
   { id: 'geschenk', name: 'Traum vom Geburtstag', icon: 'pack', plus: 'Hinter jeder Decke liegen 7 Gratis-Stufen statt 2.', haken: 'Stufen kaufen geht nicht.' },
-  { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen viermal so oft und sparen zwei Minuten.', haken: 'Von selbst wird es viel langsamer weich, nur für Fleißige.' },
-  { id: 'winter', name: 'Traum vom Winterschlaf', icon: 'nachtwache', plus: 'Das Gestein wird von selbst anderthalbmal so schnell weich.', haken: 'Es gibt keine goldenen Risse.' },
+  { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen dreimal so oft und sparen zwei Minuten.', haken: 'Von selbst wird es viel langsamer weich, nur für Fleißige.' },
+  { id: 'winter', name: 'Traum vom Winterschlaf', icon: 'nachtwache', plus: 'Das Gestein wird von selbst ein Drittel schneller weich.', haken: 'Es gibt keine goldenen Risse.' },
   { id: 'lied', name: 'Traum vom Ohrwurm', icon: 'kristallklang', plus: 'Alle Decken haben dieselbe Schwäche.', haken: 'Alle Decken sind dreimal so hart.' },
-  { id: 'stur', name: 'Traum vom Dickkopf', icon: 'obsidian', plus: 'Passende Werkzeuge treffen Decken mehr als doppelt so hart.', haken: 'Mit unpassenden wird das Gestein langsamer weich.' },
-  { id: 'teig', name: 'Traum vom Kuchenteig', icon: 'brotzeit', plus: 'Das Gestein zwischen den Decken ist weich wie Teig.', haken: 'Alle Decken sind dreimal so hart.' },
+  { id: 'stur', name: 'Traum vom Dickkopf', icon: 'obsidian', plus: 'Passt alles, trifft es Decken doppelt so hart, und das Gestein wird anderthalbmal so schnell weich.', haken: 'Mit unpassenden Werkzeugen wird es kaum weich.' },
+  { id: 'teig', name: 'Traum vom Kuchenteig', icon: 'brotzeit', plus: 'Das Gestein zwischen den Decken ist weich wie Teig.', haken: 'Alle Decken sind viermal so hart.' },
 ];
 export const TRAUM_BY_ID: Record<string, Traum> = Object.fromEntries(TRAEUME.map(t => [t.id, t]));
 export const fixTraeume = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).filter(id => typeof id === 'string' && TRAUM_BY_ID[id]))] as string[];

@@ -9,6 +9,7 @@ import { displayName, FAME_REASONS, honoredInRun } from '../data/fame';
 import { fmtDur, fmtShort, RECORDS, type Recap, type RecordId } from '../data/recap';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
+import { SLIM } from '../data/schlank';
 import type { GameState } from '../state';
 import { KIND_NAME, type Game, type KKind } from '../world/game';
 import { esc, openModal } from './modal';
@@ -141,7 +142,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     const card = document.createElement('div');
     card.className = 'rc-herocard';
     card.appendChild(krumelPic(r.hero.kind, 5));
-    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
+    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small>${SLIM ? '' : `<small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small>`}</div>`);
     hb.appendChild(card);
     if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
       hb.insertAdjacentHTML('beforeend', `<p class="rc-deep"> Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
@@ -149,7 +150,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     }
   } else hb.innerHTML = `<h3>Held des Laufs</h3><p class="rc-dim">Diesmal hat niemand besonders herausgeragt.</p>`;
   // Runde 9: Ehrungs-Szene – wer in diesem Lauf in die Ruhmeshalle kam, verbeugt sich (Konfetti)
-  honorScene(s, r.n, p.querySelector('.rc-honor-slot') as HTMLElement, fresh);
+  if (SLIM) p.querySelector('.rc-honor-slot')?.remove(); else honorScene(s, r.n, p.querySelector('.rc-honor-slot') as HTMLElement, fresh);
   // Momente
   const ol = p.querySelector('.rc-moments ol')!;
   if (!r.moments.length) ol.outerHTML = '<p class="rc-dim">Ein ruhiger Lauf: keine besonderen Momente.</p>';

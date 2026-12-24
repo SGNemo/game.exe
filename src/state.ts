@@ -7,7 +7,7 @@ export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : SLIM ? 'kruemelbru
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
-import { fixBank, SLIM } from './data/schlank';
+import { FASSUNG_KEY, fixBank, SLIM } from './data/schlank';
 import { fixBoons, mergeRule } from './data/boons';
 import { DEMO, fitsDemo } from './data/demo';
 import { fixWurm } from './data/wurm';
@@ -408,12 +408,24 @@ export function computeOffline(s: GameState, now: number, capHours: number, effi
   };
 }
 
-/** Vollständiger Reset: entfernt alle Daten des Spiels (Spielstand und Einstellungen) aus diesem Browser. */
+/** Spielstände der Fassungen (großes Spiel, schlanke Fassung, Demo), je mit Sicherung. */
+const STAND = /^kruemelbruch-((demo|schlank)-)?(save|backup|fremd)$/;
+/** Liegt hier noch ein Spielstand einer anderen Fassung? Dann bleiben die gemeinsamen Einstellungen beim Reset stehen. */
+export function andereFassung(store: Pick<Storage, 'length' | 'key'> = localStorage): boolean {
+  for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && STAND.test(k) && k !== SAVE_KEY && k !== BACKUP_KEY) return true; }
+  return false;
+}
+/**
+ * Vollständiger Reset dieser Fassung: Spielstand und Sicherung. Einstellungen und gesehene Hinweise teilen sich die Fassungen;
+ * sie gehen nur mit, wenn keine andere Fassung hier noch einen Spielstand hat. Fremde Spielstände bleiben immer liegen.
+ */
 export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage) {
-  const keys: string[] = [];
+  const keys: string[] = [], teilen = andereFassung(store);
   for (let i = 0; i < store.length; i++) {
     const k = store.key(i);
-    if (k && (k === SAVE_KEY || k.startsWith('kruemelbruch') || k.startsWith('kb-'))) keys.push(k);
+    if (!k) continue;
+    if (k === SAVE_KEY || k === BACKUP_KEY) keys.push(k);
+    else if (!teilen && k !== FASSUNG_KEY && (k.startsWith('kruemelbruch') || k.startsWith('kb-'))) keys.push(k);
   }
   for (const k of keys) { try { store.removeItem(k); } catch { /* egal */ } }
   return keys.length;

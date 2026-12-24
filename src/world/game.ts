@@ -95,7 +95,7 @@ import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { renderDecken } from './decken';
 import { Klopfstelle } from './klopf';
-import { DECKEN, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -4459,9 +4459,10 @@ export class Game {
     if (!(sec > 0)) return;
     const ore = Math.max(0, this.s.oreRate) * etappenLohn(sec);
     if (ore > 0) { this.s.ore += ore; this.s.totals.ore += ore; this.s.run.ore += ore; }
+    const weich = etappeBroeckelt(this.s);
     if (sec < ETAPPE_FEIER || this.headless) return;
     sfx('milestone');
-    this.rewards.toast({ text: `Etappe ${e.n} von ${ETAPPEN.length} geschafft!`, sub: `Ebene ${f.layer + 1} · +${oreTxt(ore)}`, color: '#c9a2ff' });
+    this.rewards.toast({ text: `Etappe ${e.n} von ${ETAPPEN.length} geschafft!`, sub: `${weich ? 'der Rest wird weicher' : `Ebene ${f.layer + 1}`} · +${oreTxt(ore)}`, color: '#c9a2ff' });
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {

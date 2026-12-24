@@ -33,7 +33,7 @@ import { COIN_TIERS, coinsEnabled, coinSplit, oreTxt, setCoinsEnabled } from './
 const COIN_COLOR = COIN_TIERS.map(t => t.color), COIN_NAME = COIN_TIERS.map(t => t.name);
 import { installCoinCss, numHtml } from './ui/coinart';
 import { isUnlocked } from './data/unlocks';
-import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
+import { computeOffline, andereFassung, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal, tidySections } from './ui/modal';
 import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
@@ -315,7 +315,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
 function confirmReset() {
   const p = openModal(`
     <h2>Wirklich alles löschen?</h2>
-    <p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>
+    <p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>${andereFassung() ? `<p>${SLIM ? 'Gelöscht wird nur die schlanke Fassung. Dein großes Spiel und die Einstellungen bleiben.' : 'Gelöscht wird nur das große Spiel. Deine schlanke Fassung und die Einstellungen bleiben.'}</p>` : ''}
     <p>Zum Bestätigen <b>RESET</b> eintippen:</p>
     <input id="resetword" autocomplete="off" spellcheck="false" style="font:inherit;font-size:20px;padding:6px 10px;width:12em">
     <div class="row" style="margin-top:14px"><button id="resetno" class="primary">Abbrechen</button><button id="resetyes" class="danger" disabled>Endgültig löschen</button></div>`);
