@@ -1,6 +1,7 @@
 // Schlanke Fassung: Gestein der Steindecken als EIN zusammenhängendes Pixelbild (rein, ohne Leinwand, Test tests/deckenart.test.ts).
 // Wucht = große Steinplatten mit Sprüngen, Knall = Kieselbeton mit Pulvernestern, Klang = Schiefer mit Kristallgruppen.
 import type { Tag } from '../data/schlank';
+import { runAll, type Job } from './slicejob';
 
 /** Farbleiter je Sorte: 0 = Fuge … 6 = Lichtkante, dann Akzente (7 dunkel, 8 mittel, 9 hell) */
 export const DECKEN_PAL: Record<Tag, string[]> = {
@@ -17,18 +18,27 @@ const hs = (a: number, b: number, s: number) => {
 const cl = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 
 /** Stufe je Pixel (0–9), Breite w, Höhe h, feste Saat. */
-export function deckenPixel(tag: Tag, w: number, h: number, seed: number): Uint8Array {
+export const deckenPixel = (tag: Tag, w: number, h: number, seed: number): Uint8Array => runAll(deckenPixelJob(tag, w, h, seed));
+
+/** Dasselbe in Häppchen (`yield` = hier darf unterbrochen werden): am Stück hielt eine breite Decke das Bild 50 bis 100 ms an. */
+export function* deckenPixelJob(tag: Tag, w: number, h: number, seed: number): Job<Uint8Array> {
   const out = new Uint8Array(w * h);
   const set = (x: number, y: number, v: number) => { if (x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = v; };
   const get = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h ? out[y * w + x] : 0;
   if (tag === 'wucht') {
     // Gebrochener Fels: große, kantige, liegende Brocken (nächster Kern im verzogenen Raster), Licht oben links, Sprünge quer durch
-    const RX = 27, RY = 13, kern = (gx: number, gy: number): [number, number] => [(gx + 0.15 + hs(gx, gy, seed) * 0.7 + (gy & 1) * 0.5) * RX, (gy + 0.15 + hs(gx, gy, seed + 1) * 0.7) * RY];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const RX = 27, RY = 13;
+    // Kerne einmal ausrechnen statt 25-mal je Pixel (mit Rand, weil die Lage verzogen wird)
+    const KX = -4, KY = -4, kw = Math.ceil(w / RX) + 9, kh = Math.ceil(h / RY) + 9, kern = new Float64Array(kw * kh * 2);
+    for (let b = 0; b < kh; b++) for (let a = 0; a < kw; a++) {
+      const gx = a + KX, gy = b + KY, p = (b * kw + a) * 2;
+      kern[p] = (gx + 0.15 + hs(gx, gy, seed) * 0.7 + (gy & 1) * 0.5) * RX; kern[p + 1] = (gy + 0.15 + hs(gx, gy, seed + 1) * 0.7) * RY;
+    }
+    for (let y = 0; y < h; y++, yield) for (let x = 0; x < w; x++) {
       let d1 = 1e9, d2 = 1e9, ax = 0, ay = 0, bx = 0, by = 0, id = 0;
       const wx = x + Math.sin(y * 0.9 + seed) * 0.8, wy = y + Math.sin(x * 0.35 + seed) * 0.9, gx0 = Math.floor(wx / RX), gy0 = Math.floor(wy / RY);
       for (let gy = gy0 - 2; gy <= gy0 + 2; gy++) for (let gx = gx0 - 2; gx <= gx0 + 2; gx++) {
-        const [kx, ky] = kern(gx, gy), u = (wx - kx) / 1.9, v = wy - ky, d = u * u + v * v;
+        const p = ((gy - KY) * kw + gx - KX) * 2, kx = kern[p], ky = kern[p + 1], u = (wx - kx) / 1.9, v = wy - ky, d = u * u + v * v;
         if (d < d1) { d2 = d1; bx = ax; by = ay; d1 = d; ax = kx; ay = ky; id = gx * 31 + gy * 977; } else if (d < d2) { d2 = d; bx = kx; by = ky; }
       }
       // Abstand zur Bruchkante und ihre Richtung (zum Nachbar-Brocken)
@@ -53,6 +63,7 @@ export function deckenPixel(tag: Tag, w: number, h: number, seed: number): Uint8
     // Kiesel dicht gepackt: groß zuerst, dann klein in die Lücken
     const da: [number, number, number, number][] = [];
     for (let k = 0; k < w * h / 14; k++) {
+      if ((k & 63) === 63) yield;
       const gross = k < w * h / 60, rx = gross ? 5 + hs(k, 1, seed) * 5 : 2 + hs(k, 1, seed) * 2, ry = rx * (0.62 + hs(k, 2, seed) * 0.25);
       const cx = hs(k, 3, seed) * w, cy = ry * 0.6 + 1 + hs(k, 4, seed) * (h - ry * 1.2 - 2);
       if (da.some(([a, b, c, d]) => Math.abs(cx - a) < rx + c && Math.abs(cy - b) < ry + d && ((cx - a) / (rx + c + 0.6)) ** 2 + ((cy - b) / (ry + d + 0.6)) ** 2 < 1)) continue;
@@ -72,7 +83,7 @@ export function deckenPixel(tag: Tag, w: number, h: number, seed: number): Uint8
     }
   } else {
     // Schiefer: dünne, schräge, wellige Lagen
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++, yield) for (let x = 0; x < w; x++) {
       const s = y + Math.sin(x / 19 + seed) * 2.4 + Math.sin(x / 7.3 + seed * 2) * 0.8 + x * 0.09;
       const lage = Math.floor(s / 4.6), t = s / 4.6 - lage, r = hs(x, y, seed), b = hs(lage, x >> 5, seed + 41);
       let v = 2 + Math.floor(b * 2.4);
