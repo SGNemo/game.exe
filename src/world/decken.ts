@@ -4,6 +4,7 @@ import { DECKE_NAME, schwaeche } from '../data/schlank';
 import { BLOCK } from './field';
 import { drawCrack } from './blockcrack';
 import { DECKEN_PAL, deckenPixel } from './deckenart';
+import { glowPx } from './glow';
 import { outlined } from './label';
 import type { Game } from './game';
 
@@ -19,8 +20,39 @@ function deckenBild(k: string, tag: Parameters<typeof deckenPixel>[0], w: number
   return bild;
 }
 
+/** Der Bruch: vom Durchstich läuft ein Riss durch die ganze Schicht, Licht fällt durch die Fugen, unten bröckelt es ab. Nur Optik. */
+const BRUCH_TEMPO = 15, LICHT_SEC = 1.6; // Blöcke je Sekunde, so lange glimmt die Fuge nach
+let bruch: { t: number; k: number; x: number; f: unknown; fertig: Set<number> } | null = null;
+let schrift: { t: number; s: NonNullable<Game['splash']> } | null = null; // kommt erst, wenn man den Riss laufen sah
+export function bruchStart(g: Game, k: number, y: number, s: NonNullable<Game['splash']>) {
+  schrift = { t: g.time + 1.5, s };
+  const f = g.field;
+  // Durchstich: die offene Stelle in der untersten Reihe der Decke, die dem Schacht am nächsten ist
+  let bx = 0, by = y, d = 1e9;
+  for (let r = f.rows - 1; r >= 0; r--) {
+    if (f.deckeReihe(r) !== k) continue;
+    for (let x = 0; x < f.cols; x++) { const i = f.at(x, r); if (i < 0 || f.isAlive(i)) continue; const [cx, cy] = f.center(i); if (Math.abs(cx) < d) { d = Math.abs(cx); bx = cx; by = cy; } }
+    break;
+  }
+  bruch = { t: g.time, k, x: bx, f, fertig: new Set() };
+  const pal = DECKEN_PAL[schwaeche(g.s.run.bank?.seed ?? 0, k)];
+  if (!g.wucht.schlag(bx, by, pal[6], 2)) g.ring(bx, by, '#ffd890', 40);
+  g.blitze.neu('gross', bx, by);
+  g.confetti(bx, by, 24);
+}
+function broesel(g: Game, x: number, y: number, pal: string[], gross: boolean) {
+  const R = Math.random;
+  for (let n = 0; n < (gross ? 3 : 1); n++) {
+    const s = 2 + Math.floor(R() * (gross ? 5 : 2));
+    g.push({ k: 'chunk', x: x + (R() - 0.5) * 12, y, vx: (R() - 0.5) * 30, vy: R() * 20, life: 1.3 + R() * 0.5, max: 1.8, color: pal[3 + Math.floor(R() * 3)], size: s, h: Math.max(2, s - 1), rim: pal[0], shine: pal[7] ?? pal[6], grav: 420 });
+  }
+}
+
+const rissHoehe = (x: number, reihe: number, saat: number) => { const v = Math.sin(x * 12.9898 + reihe * 78.233 + saat % 997) * 43758.5453; return 3 + Math.floor((v - Math.floor(v)) * 8); };
+
 export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
   const f = g.field, bank = g.s.run.bank;
+  if (schrift && (g.time >= schrift.t || g.time < schrift.t - 2)) { g.splash = schrift.s; schrift = null; }
   let y0 = -1, y1 = -1, k = -1;
   for (let y = 0; y < f.rows; y++) {
     const n = f.deckeReihe(y);
@@ -30,6 +62,9 @@ export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
   const tag = schwaeche(bank?.seed ?? 0, k), pal = DECKEN_PAL[tag], B = BLOCK;
   const w = f.cols * B, h = (y1 - y0 + 1) * B, saat = Math.floor(f.seed * 7919 + k * 97) | 0;
   const img = deckenBild(`${saat}|${tag}|${w}|${h}`, tag, w, h, saat);
+  const durch = k < (bank?.durch ?? 0); // geschafft: die ganze Schicht bleibt gesprungen
+  if (bruch && (bruch.f !== f || g.time - bruch.t > 12 || g.time < bruch.t)) bruch = null;
+  const br = bruch && bruch.k === k ? bruch : null, vor = br ? (g.time - br.t) * BRUCH_TEMPO : 1e9;
   const lebt = (x: number, y: number) => { const i = x >= 0 && x < f.cols && y >= y0 && y <= y1 ? f.at(x, y) : -1; return i >= 0 && f.isAlive(i) && f.decke(i) >= 0; };
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -50,10 +85,28 @@ export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
     if (x < f.cols - 1 && !lebt(x + 1, y)) { ctx.fillRect(px + B - 1, py, 1, B); ctx.fillStyle = pal[1]; ctx.fillRect(px + B - 2, py + 2, 1, B - 3); ctx.fillStyle = pal[0]; }
     if (y > y0 && !lebt(x, y - 1)) { ctx.fillRect(px, py, B, 1); ctx.fillStyle = pal[6]; ctx.fillRect(px + 1, py + 1, B - 2, 1); ctx.fillStyle = pal[0]; }
     if (y < y1 && !lebt(x, y + 1)) ctx.fillRect(px, py + B - 1, B, 1);
-    const teil = f.hp[i] / f.maxHp[i];
-    if (teil < 0.85) drawCrack(ctx, (i * 2654435761) >>> 0, Math.min(3, Math.floor((0.85 - teil) / 0.85 * 4)), cx, cy);
+    const teil = f.hp[i] / f.maxHp[i], hh = (i * 2654435761) >>> 0;
+    const weg = br ? Math.abs(cx - br.x) / B : 0, gesprungen = durch && weg <= vor;
+    const stufe = Math.max(teil < 0.85 ? Math.min(3, Math.floor((0.85 - teil) / 0.85 * 4)) : -1, gesprungen ? 2 + (hh >>> 9 & 1) : -1);
+    if (stufe >= 0) drawCrack(ctx, hh, stufe, cx, cy);
+    if (gesprungen) { // der große Riss läuft ohne Naht von Block zu Block
+      const a0 = rissHoehe(x, y - y0, saat), a1 = rissHoehe(x + 1, y - y0, saat), alt = br ? (vor - weg) / BRUCH_TEMPO : 9;
+      const a = alt < LICHT_SEC ? Math.ceil((1 - alt / LICHT_SEC) * 5) / 5 : 0; // warmes Licht läuft mit und verglimmt
+      for (let q = 0; q < B; q += 2) {
+        const zack = q === 0 || q === B - 2 ? 0 : ((hh >>> q) & 3) - 1, yy = py + Math.max(1, Math.min(B - 5, Math.round(a0 + (a1 - a0) * q / B) + zack)), dick = (hh >>> (q + 3)) & 1;
+        ctx.fillStyle = pal[0]; ctx.fillRect(px + q, yy, 2, 3 + dick);
+        ctx.fillStyle = pal[Math.min(6, pal.length - 1)]; ctx.fillRect(px + q, yy + 3 + dick, 2, 1);
+        if (a > 0) { ctx.fillStyle = `rgba(240,140,60,${0.8 * a})`; ctx.fillRect(px + q, yy, 2, 3 + dick); ctx.fillStyle = `rgba(255,214,130,${0.95 * a})`; ctx.fillRect(px + q, yy + 1, 2, 1); }
+      }
+      if (a > 0 && br && x % 3 === 0 && !g.fogAt(cx, cy)) glowPx(ctx, cx, cy, 30, 'warm', 0.4 * a);
+      if (br && alt < 0.4 && y === y1 && !br.fertig.has(i)) {
+        br.fertig.add(i);
+        const frei = y + 1 < f.rows && !f.isAlive(f.at(x, y + 1));
+        if (!g.fogAt(cx, cy) && (frei || br.fertig.size % 3 === 0)) broesel(g, cx, cy + B / 2, pal, frei);
+      }
+    }
   }
-  if (best >= 6) {
+  if (best >= 6 && !durch) {
     const cy = f.center(f.at(0, y0))[1] - B / 2 + 10, name = DECKE_NAME[tag];
     ctx.font = '8px Silkscreen, monospace'; ctx.textAlign = 'center';
     const tb = Math.ceil(ctx.measureText(name).width / 2) + 6;

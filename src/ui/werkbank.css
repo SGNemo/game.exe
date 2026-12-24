@@ -44,6 +44,9 @@
 /* Der Ur-Krümel: in seiner Schlafhöhle (Sheet urstube, 240×84 in 3×), klein über der Decke in der Werkbank und in der Ziel-Leiste */
 .urszene { display: flex; align-items: flex-end; justify-content: center; width: 720px; max-width: 100%; height: 252px; box-sizing: content-box; margin: 10px auto 12px; background: #16101f center / 720px 252px no-repeat; border: 2px solid #120c1c; outline: 2px solid var(--line); image-rendering: pixelated; }
 .urszene [data-ur] { margin-bottom: 15px; }
+/* Aufwachen nach dem Kernbruch: dunkel, dämmrig, hell (in wenigen Stufen, wie ein Pixel-Bild) */
+.urszene { transition: filter .9s steps(6); } .urszene.nacht { filter: brightness(.45) saturate(.7); } .urszene.daemmer { filter: brightness(.72) saturate(.85); }
+.urtext { transition: opacity .5s; } .urtext.stumm { opacity: 0; }
 [data-ur] { display: block; flex: none; }
 [data-ur] canvas, #goal .gur canvas { display: block; image-rendering: pixelated; }
 #panel .urtext { text-align: center; }

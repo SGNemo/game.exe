@@ -675,8 +675,8 @@ async function start() {
     txt('dropn', fmt(s.store.n + bonusN));
     txt('dropw', s.store.n + bonusN === 1 ? 'Kugel' : 'Kugeln');
     const auto = (game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto ${fmt(game.st.plinko.autoDrop)}/s` : '') + (bonusN ? ` · ${fmt(bonusN)} Willkommens-Kugeln` : '');
-    txt('dropval', (s.store.n ? `zusammen ${oreTxt(s.store.value, 'Erz-Wert')} · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
-    { const dv = $('dropval').textContent ?? ''; if (last.get('droptitle') !== dv) { last.set('droptitle', dv); $('drop').title = dv; } }
+    txt('dropval', (s.store.n ? `${oreTxt(s.store.value)} · Platz ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
+    { const dv = $('dropval').textContent ?? ''; if (last.get('droptitle') !== dv) { last.set('droptitle', dv); $('drop').title = s.store.n ? `Alle Kugeln zusammen sind ${oreTxt(s.store.value)} wert. Im Trichter ist Platz für ${fmt(cap)}.${auto}` : dv; } }
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', game.cinema.active);

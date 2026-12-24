@@ -1,3 +1,4 @@
+import { glowPx } from './glow';
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
 import { fixTraeume, SLIM, TRAEUME, traumVon, WECKEN } from '../data/schlank';
@@ -208,7 +209,7 @@ export class Village {
     const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
     // Runde 12: Krümel-Statue gleich neben dem Schacht (von Anfang an da): hier gibt es die Arbeiter-Upgrades
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
-    if (ur) { const w = 80; this.props.push({ kind: 'urkruemel', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
+    if (ur) { const w = this.g.headless ? 80 : 126; this.props.push({ kind: 'urkruemel', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
     if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
     // Runde 49: Forscherhaus daneben, sobald es Reisen oder den ersten kuriosen Fund gibt
@@ -422,7 +423,7 @@ export class Village {
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
-    if (p.kind === 'urkruemel') return -58;
+    if (p.kind === 'urkruemel') return -72;
     if (p.kind === 'winterbaum') return -82;
     if (p.kind === 'forscher') return -64;
     if (p.kind === 'tiergarten') return -54; // Runde 53: Sterne und Pfeil über Bläschen und Bonus-Zeile
@@ -593,7 +594,16 @@ export class Village {
     if (p.kind === 'statue') this.drawStatue(ctx, p);
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
     if (p.kind === 'forscher') this.drawForscher(ctx, p);
-    if (p.kind === 'urkruemel') { drawSprite(ctx, 'urkruemel', dark ? 'schlaf' : 'wach', this.g.time, Math.round(p.x), -27); return true; }
+    if (p.kind === 'urkruemel') { // sein Bett: Kopfteil, er selbst, Fußteil mit Kuchentisch (Sheet `urplatz`)
+      const x = Math.round(p.x), pose = dark ? 'schlaf' : this.g.time % 17 < 0.4 ? 'blinzel' : 'wach';
+      drawSprite(ctx, 'urplatz', 'hinten', 0, x, -41);
+      drawSprite(ctx, 'urkruemel', pose, this.g.time, x, -35);
+      drawSprite(ctx, 'urplatz', 'vorn', 0, x, -41);
+      const na = 1 - daylight(dayPhase(this.g.time));
+      if (na > 0.1) for (const s of [-1, 1]) { glowPx(ctx, x + s * 53, -37, 26, 'warm', 0.5 * na); this.g.ambience.lights.push([x + s * 45, -36, 62 * na]); }
+      this.g.ambience.lights.push([x, -40, 60]);
+      return true;
+    }
     const done = p.kind === 'statue' || p.kind === 'jukebox' || p.kind === 'forscher' || this.drawPropInner(ctx, p, dark);
     if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;

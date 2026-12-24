@@ -117,6 +117,16 @@ export function openWerkbank(game: Game, neu = -1) {
 function urBild(p: HTMLElement, pose: string, gross: number) {
   if (hasAnim('urkruemel', pose)) for (const el of p.querySelectorAll<HTMLElement>('[data-ur]')) el.replaceChildren(loopCanvas('urkruemel', pose, gross));
 }
+/** Kernbruch geschafft: man sieht ihn noch schlafen, ein Auge geht auf, dann ist er wach und es wird hell in seiner Höhle. */
+let geweckt = -1;
+function aufwachen(p: HTMLElement) {
+  const sz = p.querySelector<HTMLElement>('.urszene'), tx = p.querySelector<HTMLElement>('.urtext');
+  sz?.classList.add('nacht'); tx?.classList.add('stumm');
+  urBild(p, 'schlaf', 3);
+  const dann = (ms: number, tu: () => void) => setTimeout(() => { if (sz?.isConnected) tu(); }, ms);
+  dann(1100, () => { urBild(p, 'blinzel', 3); sz!.classList.replace('nacht', 'daemmer'); });
+  dann(2300, () => { urBild(p, 'wach', 3); sz!.classList.remove('daemmer'); tx?.classList.remove('stumm'); sfx('relic', 0.8); });
+}
 /** Nach dem Kernbruch: er ist kurz wach und verschenkt etwas (eins aus drei), beim letzten Mal bleibt er wach. */
 export function openUr(game: Game, danach: () => void) {
   const s = game.s, n = s.kern.count;
@@ -144,7 +154,7 @@ export function openUr(game: Game, danach: () => void) {
     <h3>Sucht euch eins aus, es gilt für immer</h3>
     <div class="wbkarten">${urWahl(s).map(g => `<div class="wbkarte" style="--tc:var(--ore)"><div class="wbkopf"><span class="bpic" data-ico="ur_${g.id}"></span><div><b>${g.name}</b></div></div><p>${g.text}</p><div class="wbbtn"><button class="primary" data-urg="${g.id}">Nehmen</button></div></div>`).join('')}</div>`);
   p.classList.add('bankpanel');
-  urBild(p, 'wach', 3);
+  if (n < WECKEN && geweckt !== s.kern.total) { geweckt = s.kern.total; aufwachen(p); } else urBild(p, 'wach', 3);
   bilderSetzen(p); hintergrund(p);
   p.querySelectorAll<HTMLButtonElement>('[data-urg]').forEach(el => el.addEventListener('click', () => {
     if (!urNehmen(s, el.dataset.urg!)) return;

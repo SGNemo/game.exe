@@ -16,6 +16,17 @@ function levelText(p: LevelPreview): string {
   parts.push(...p.items);
   return parts.join(' · ');
 }
+/** Kurz für die Leiste: so viele Dinge, wie in zwei Zeilen passen, der Rest als Zahl (alles steht im Tooltip). */
+export function kurzeListe(text: string, platz = 52): string {
+  const teile = text.split(' · ');
+  let out = '', n = 0;
+  for (const t of teile) {
+    const rest = teile.length - n - 1, neu = out ? `${out} · ${t}` : t;
+    if (n && neu.length + (rest ? 10 : 0) > platz) break;
+    out = neu; n++;
+  }
+  return n < teile.length ? `${out} · +${teile.length - n} mehr` : out;
+}
 
 export class PeekBox {
   private el: HTMLElement;
@@ -76,7 +87,7 @@ export class PeekBox {
     const prevUn = this.last.split('|')[2];
     this.last = key;
     if (this.lvL.lastChild?.nodeType === 3) this.lvL.lastChild.textContent = lvLabel; else this.lvL.append(lvLabel);
-    this.lvT.textContent = lvText;
+    this.lvT.textContent = kurzeListe(lvText);
     this.lvL.parentElement!.title = lvTip;
     this.unRow.hidden = !un;
     if (un) {

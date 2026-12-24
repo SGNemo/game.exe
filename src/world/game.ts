@@ -93,7 +93,8 @@ import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_I
 import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
-import { renderDecken } from './decken';
+import { bruchStart, renderDecken } from './decken';
+import { renderTraum } from './traumwelt';
 import { Klopfstelle } from './klopf';
 import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
@@ -2436,11 +2437,9 @@ export class Game {
     this.refreshStats();
     if (this.headless) return;
     const k = neu[neu.length - 1], f = this.field;
-    this.shake = Math.max(this.shake, 6);
+    this.shake = Math.max(this.shake, 5);
     const y = Math.min(f.height, Math.max(0, (deckenLage()[k] - f.depth0) / f.span * f.height));
-    for (let n = 0; n < 5; n++) this.boom(f.left + rnd() * f.width, y, 26, 1);
-    this.confetti(0, y, 80);
-    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? `${geschenkVon(this.s.run.bank)} Gratis-Stufen · das Gestein darunter ist weich` : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
+    bruchStart(this, k, y, { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? `${geschenkVon(this.s.run.bank)} Gratis-Stufen · das Gestein darunter ist weich` : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 });
   }
   /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (Steindecken), dazu die Vorarbeit im ganzen Abschnitt. */
   deckeHilft(i: number): number {
@@ -4946,6 +4945,7 @@ export class Game {
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
+    if (SLIM) renderTraum(ctx, this);
     this.deepVista.renderFront(ctx);
     this.weltLook.render(ctx);
     this.cozy.render(ctx);
@@ -5411,7 +5411,9 @@ export class Game {
     const size = Math.round(Math.min(64 * ui, (span * 0.86) / Math.max(6, b.text.length) / 0.84));
     ctx.globalAlpha = out;
     // dunkles Band nur hinter der Schrift, Kanten als Raster
-    const bh = Math.round(size * 2.1), by = cy - Math.round(bh * 0.52);
+    // lange Sätze werden kleiner, Überschrift und Unterzeile aber nie unlesbar klein: dann wächst das Band mit
+    const lf = Math.max(Math.min(16 * ui, 24), size * 0.3), sf = Math.max(15 * ui, size * 0.26), ob = (lf - size * 0.3) * 1.2, un = (sf - size * 0.26) * 1.6;
+    const bh0 = Math.round(size * 2.1), by = cy - Math.round(bh0 * 0.52 + ob), bh = Math.round(bh0 + ob + un);
     ctx.fillStyle = 'rgba(12,7,22,0.72)';
     ctx.fillRect(0, by, W, bh);
     ctx.fillStyle = b.color;
@@ -5419,12 +5421,12 @@ export class Game {
     ctx.fillRect(mx - lw, by, lw * 2, px);
     ctx.fillRect(mx - lw, by + bh - px, lw * 2, px);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `${Math.round(size * 0.3)}px Silkscreen, monospace`;
+    ctx.font = `${Math.round(lf)}px Silkscreen, monospace`;
     ctx.lineWidth = Math.max(3, size * 0.06);
     ctx.strokeStyle = '#120d1c';
-    ctx.strokeText(b.label, mx, cy - size * 0.66);
+    ctx.strokeText(b.label, mx, cy - size * 0.66 - ob * 0.5);
     ctx.fillStyle = '#e8e2f2';
-    ctx.fillText(b.label, mx, cy - size * 0.66);
+    ctx.fillText(b.label, mx, cy - size * 0.66 - ob * 0.5);
     // Name: Buchstaben ploppen nacheinander auf, die ersten Momente blinkt die Schrift zwischen Weiß und Zonen-Farbe
     ctx.font = `${size}px Silkscreen, monospace`;
     const shown = Math.min(b.text.length, Math.floor(age / 0.045));
@@ -5443,11 +5445,11 @@ export class Game {
     }
     ctx.textAlign = 'center';
     if (age > 0.5) {
-      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
+      ctx.font = `${Math.round(sf)}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
-      ctx.strokeText(b.sub, mx, cy + size * 0.82);
+      ctx.strokeText(b.sub, mx, cy + size * 0.82 + un * 0.4);
       ctx.fillStyle = '#e8e2f2';
-      ctx.fillText(b.sub, mx, cy + size * 0.82);
+      ctx.fillText(b.sub, mx, cy + size * 0.82 + un * 0.4);
     }
     ctx.globalAlpha = 1;
   }
@@ -6334,6 +6336,7 @@ export class Game {
       }
     }
     const vk = 1 - 0.45 * villageNightVeil(this.sky.day);
+    for (const p of this.envProps) if (p.kind === 'urkruemel') { light(p.x - 53, GROUND_Y - 37, 58 * vk, 0.9); light(p.x + 53, GROUND_Y - 37, 58 * vk, 0.9); light(p.x, GROUND_Y - 40, 56 * vk, 0.7); }
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 * vk : p.kind === 'campfire' ? 70 : 36 * vk, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }

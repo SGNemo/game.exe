@@ -71,4 +71,4 @@
 /* Runde 50: ohne Ziel eine Zeile: Nadel + Vorschlag */
 #savegoal.empty:has(.sg-sug) { display: flex; align-items: center; gap: 8px; }
 #savegoal.empty .sg-hd { flex: none; }
-#savegoal.empty .sg-sug { flex: 1; min-width: 0; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#savegoal.empty .sg-sug { flex: 1; min-width: 0; margin-top: 0; line-height: 1.35; } /* lange Namen brechen um, der Preis steht nie abgeschnitten da */

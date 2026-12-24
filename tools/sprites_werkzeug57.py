@@ -401,9 +401,26 @@ def t_teig():     # Rührschüssel mit Teig, Löffel und Kirsche
     return b.im
 
 
+def andenken():
+    """Goldene Keks-Medaille am lila Band, für das Fenster nach dem Kuchenfest."""
+    b = Bild(28, 28); V = ramp("#38235c", "#523680", "#7050a2", "#9470c2"); G = ramp("#7a4218", "#a8681c", "#d8922e", "#f0b84c", "#ffdc88", "#fff0c0")
+    for i in range(12):
+        for k in range(5): b.px(5 + i // 2 + k, 1 + i, V[min(3, 1 + (k < 2) + (k == 0))]); b.px(22 - i // 2 - k, 1 + i, V[(2, 1, 1, 0, 0)[k]])
+    b.umriss()
+    m = Bild(28, 28); m.blob(14, 17, 9, 9, G)
+    for y in range(28):
+        for x in range(28):
+            d = ((x - 14) ** 2 + (y - 17) ** 2) ** .5
+            if 6.6 < d < 7.6 and m.has(x, y): m.px(x, y, G[1])
+    for x, y in ((11, 14), (16, 19), (11, 20), (17, 14)): m.rect(x, y, x + 1, y + 1, G[0]); m.px(x, y, G[1])
+    m.px(14, 17, G[1])
+    m.umriss(); b.drauf(m, 0, 0)
+    return b.im
+
+
 TEILE = {"hammer": hammer, "fass": fass, "gabel": gabel, "kanone": kanone, "stiefel": stiefel, "gloeckchen": glocke, "meissel": meissel, "kessel": kessel, "donner": donner,
          "ur_platz": platz, "ur_erbe": erbe, "ur_muerb": muerb, "ur_zwilling": zwilling, "ur_gehoer": gehoer, "ur_esse": esse,
-         "traum_riese": t_riese, "traum_gewusel": t_gewusel, "traum_geschenk": t_geschenk, "traum_klopf": t_klopf, "traum_winter": t_winter, "traum_lied": t_lied, "traum_stur": t_stur, "traum_teig": t_teig}
+         "traum_riese": t_riese, "traum_gewusel": t_gewusel, "traum_geschenk": t_geschenk, "traum_klopf": t_klopf, "traum_winter": t_winter, "traum_lied": t_lied, "traum_stur": t_stur, "traum_teig": t_teig, "andenken": andenken}
 
 
 def werkholz():
