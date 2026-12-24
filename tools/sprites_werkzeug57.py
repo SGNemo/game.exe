@@ -1,4 +1,4 @@
-"""Schlanke Fassung (Optik): Sheet `werkzeug` (28×28: neun Werkzeuge, sechs Geschenke des Ur-Krümels, für das Werkbank-Fenster, 2× gezeigt),
+"""Schlanke Fassung (Optik): Sheet `werkzeug` (28×28: neun Werkzeuge, sechs Geschenke und acht Träume des Ur-Krümels, für das Werkbank-Fenster, 2× gezeigt),
 `werkholz` (64×64, waagerecht nahtlos: Bretterwand, Tischplatte, Vorderkante) und `urstube` (240×84: Schlafhöhle des Ur-Krümels).
 Allein: python3 tools/sprites_werkzeug57.py <vorschau.png>   oder mit --schreiben nur diese drei Sheets erneuern."""
 import json, math, os, sys
@@ -265,8 +265,145 @@ def esse():       # Glut in der Esse
     b.umriss(); return b.im
 
 
+KEKS = ramp("#5a3420", "#8a5630", "#b87a44", "#d89c5c", "#f0c484")
+SCHNEE = ramp("#3a4470", "#56649a", "#7888b8", "#9cb0d0", "#c4d4e6")
+
+
+def krumel(cx, cy, rx, ry, auge="offen", mund=True, bein=True, r=KEKS):
+    """kleiner Krümel mit eigenem Rand; cx/cy = Mitte"""
+    b = Bild(28, 28)
+    if bein: b.rect(int(cx - rx * .5), int(cy + ry - 1), int(cx - rx * .5) + 1, int(cy + ry) + 1, r[1]); b.rect(int(cx + rx * .4), int(cy + ry - 1), int(cx + rx * .4) + 1, int(cy + ry) + 1, r[0])
+    b.blob(cx, cy, rx, ry, r, 2.5, spec=False)
+    for k in range(int(rx * ry / 6)):
+        x, y = int(cx - rx + hsh(k, 1, int(cx)) * rx * 2), int(cy - ry + hsh(k, 2, int(cx)) * ry * 2)
+        if b.has(x, y): b.px(x, y, r[1])
+    b.umriss()
+    e = max(1, round(rx * .4)); g = rx > 6; x0, x1, y = int(cx - e - (1 if g else 0)), int(cx + e), int(cy - (1 if g else 0))
+    for x in (x0, x1):
+        if auge == "offen": b.rect(x, y - (1 if g else 0), x + (1 if g else 0), y + (1 if g else 0), OUT)
+        elif auge == "zu": b.rect(x - (1 if g else 0), y, x + 1, y, OUT)
+        else: b.rect(x, y, x + 1, y + 1, OUT)      # böse, Brauen kommen dazu
+        if g and auge == "offen": b.px(x, y - 1, CREME)
+    if auge == "stur":
+        b.px(x0 - 1, y - 2, OUT); b.px(x0, y - 1, OUT); b.px(x0 + 1, y - 1, OUT); b.px(x1 + 2, y - 2, OUT); b.px(x1 + 1, y - 1, OUT); b.px(x1, y - 1, OUT)
+    if mund and g:
+        m = (x0 + x1 + 1) // 2
+        if auge == "stur": b.rect(m - 1, y + 4, m + 2, y + 4, OUT)
+        else: b.rect(m, y + 3, m + 1, y + 3, OUT); b.px(m - 1, y + 2, OUT); b.px(m + 2, y + 2, OUT)
+        if auge != "stur": b.px(x0 - 1, y + 2, ROT[4]); b.px(x1 + 2, y + 2, ROT[4])
+    return b
+
+
+def t_riese():    # Riese stemmt einen Felsen, ein Winzling staunt
+    b = Bild(28, 28)
+    k = krumel(12, 17, 8.8, 7.4)
+    a = Bild(28, 28)
+    a.blob(3.6, 12.5, 2.4, 4, KEKS, spec=False); a.blob(20.4, 12.5, 2.4, 4, KEKS[0:4], spec=False); a.umriss()
+    f = Bild(28, 28); f.blob(12, 5, 10.6, 4.6, STEIN, 2.8, spec=False)
+    for x, y in ((7, 3), (8, 4), (8, 5), (9, 6), (15, 5), (16, 6), (16, 7)): f.px(x, y, STEIN[1])
+    f.umriss()
+    b.drauf(k, 0, 0); b.drauf(a, 0, 0); b.drauf(f, 0, 0); b.drauf(krumel(24.2, 23.4, 2.4, 2.4), 0, 0); return b.im
+
+
+def t_gewusel():
+    b = Bild(28, 28)
+    farben = [KEKS, ROT[1:], BLAU[1:], KEKS, GOLD[0:5], ramp("#1a3c2c", "#2c6a44", "#4a9c5c", "#84cc74", "#c4eca0"), KEKS, LILA[1:]]
+    for k, (x, y) in enumerate(((5, 6), (13.5, 4.5), (22, 6.5), (9, 13), (18, 13), (4.5, 21), (13.5, 21.5), (22.5, 21))): b.drauf(krumel(x, y, 3.7, 3.3, "zu" if k in (3, 7) else "offen", r=farben[k]), 0, 0)
+    return b.im
+
+
+def t_geschenk():
+    b = Bild(28, 28)
+    b.quader(3, 13, 24, 26, LILA[0:6], 3, 3); b.quader(1, 8, 26, 13, LILA[0:6], 4, 4); b.rect(3, 14, 24, 14, LILA[0])
+    for x, i in ((12, 4), (13, 3), (14, 3), (15, 2)): b.rect(x, 8, x, 26, GOLD[i])
+    b.rect(3, 19, 24, 19, GOLD[4]); b.rect(3, 20, 24, 20, GOLD[2]); b.rect(12, 14, 15, 14, GOLD[1])
+    b.blob(8.5, 5, 4.6, 3, GOLD[0:5], spec=False); b.blob(19.5, 5, 4.6, 3, GOLD[0:5], spec=False)
+    b.rect(7, 5, 9, 5, GOLD[0]); b.rect(19, 5, 21, 5, GOLD[0]); b.blob(14, 6.5, 2.4, 2.4, GOLD)
+    b.umriss()
+    for x, y, c in ((2, 3, ROT[4]), (25, 2, BLAU[4]), (14, 1, hx("#84cc74")), (3, 1, GOLD[4]), (24, 5, GOLD[4])): b.px(x, y, c)
+    return b.im
+
+
+def t_klopf():    # goldener Riss im Stein, Hammer klopft
+    b = Bild(28, 28)
+    b.blob(12, 17.5, 11, 9, STEIN, 3.2, spec=False)
+    for k in range(26):
+        x, y = int(hsh(k, 1, 4) * 22 + 1), int(hsh(k, 2, 4) * 18 + 9)
+        if b.has(x, y): b.px(x, y, STEIN[2 if k % 2 else 4])
+    b.umriss()
+    for x, y, c in ((13, 10, 3), (12, 11, 4), (12, 12, 4), (11, 13, 4), (11, 14, 5), (12, 15, 5), (12, 16, 5), (11, 17, 5), (10, 18, 4), (10, 19, 5), (9, 20, 4), (9, 21, 4), (8, 22, 3), (13, 16, 4), (14, 17, 4), (15, 17, 3), (16, 18, 3), (17, 19, 2), (10, 14, 3), (9, 13, 3), (8, 13, 2), (7, 12, 2), (11, 20, 3), (12, 21, 2)):
+        b.px(x, y, GOLD[c])
+        if c > 3 and hsh(x, y, 2) > .3: b.px(x + 1, y, GOLD[3])
+        if b.p[x - 1, y][:3] != GOLD[c][:3] and c > 3: b.px(x - 1, y, STEIN[0])
+    h = Bild(28, 28); stab(h, 18, 8, 25, 15, HOLZ, 2); h.quader(12, 3, 19, 8, STAHL, 3, 1); h.rect(14, 3, 14, 8, STAHL[1]); h.umriss(); b.drauf(h, 0, 0)
+    for x, y in ((8, 7), (6, 5), (22, 5), (9, 4)): b.px(x, y, GOLD[4])
+    return b.im
+
+
+def t_winter():   # Krümel schläft in der Schneehöhle
+    b = Bild(28, 28)
+    b.blob(13.5, 17, 13, 12, SCHNEE, 2.3, spec=False)
+    b.rect(0, 26, 27, 27, SCHNEE[2])
+    b.blob(14, 20, 8.8, 7, ramp("#120c1c", "#1a1836", "#26284c"), spec=False)
+    for y in range(26, 28):
+        for x in range(28): b.px(x, y, SCHNEE[3 if y == 26 else 1])
+    b.umriss()
+    b.drauf(krumel(14, 19.4, 5.6, 4.6, "zu", bein=False), 0, 0)
+    d = Bild(28, 28); d.blob(14, 24.6, 7.6, 2.6, ROT, 2.8, spec=False)
+    for x in range(8, 21, 3): d.rect(x, 23, x, 26, GOLD[2])
+    d.umriss(); b.drauf(d, 0, 0)
+    for x, y in ((3, 3), (24, 4), (8, 1), (26, 11), (1, 9)): b.px(x, y, SCHNEE[4])
+    z = Bild(28, 28); z.rows(17, 1, ["xxxx", "..x.", ".x..", "xxxx"], {"x": BLAU[4]}); z.umriss(); b.drauf(z, 0, 0)
+    return b.im
+
+
+def t_lied():     # Ohrwurm: Wurm mit Kopfhörern tanzt zwischen Noten
+    b = Bild(28, 28)
+    gr = ramp("#1a3c2c", "#2c6a44", "#4a9c5c", "#84cc74", "#c4eca0")
+    # Körper: liegende Schlange aus Ringen, jeder mit eigenem Schatten
+    for x, y, r in ((24, 21.5, 1.8), (21.8, 23.2, 2.5), (18.6, 24, 3), (15, 23, 3.4), (12.6, 20, 3.6), (12.8, 16.4, 3.7)):
+        b.blob(x, y, r + .5, r * .95, gr[0:1], spec=False); b.blob(x, y, r, r * .86, gr[1:], spec=False)
+    b.blob(13, 9, 6.6, 5.6, gr[1:], spec=False); b.umriss()
+    b.rect(9, 8, 10, 10, OUT); b.rect(15, 8, 16, 10, OUT); b.px(9, 8, CREME); b.px(15, 8, CREME); b.rect(12, 12, 13, 12, OUT); b.px(11, 11, OUT); b.px(14, 11, OUT)
+    h = Bild(28, 28)
+    for x in range(6, 21): h.px(x, int(9 - math.sqrt(max(0, 1 - ((x - 13) / 7.6) ** 2)) * 7.4), ROT[4 if x < 14 else 2])
+    h.blob(6, 9.4, 2, 3, ROT, spec=False); h.blob(20, 9.4, 2, 3, ROT[0:4], spec=False); h.umriss(); b.drauf(h, 0, 0)
+    n = Bild(28, 28); n.rows(22, 1, ["xxx", "x..", "x..", "x..", "..."], {"x": BLAU[4]}); n.rect(21, 5, 22, 6, BLAU[4])
+    n.rect(4, 16, 4, 22, GOLD[4]); n.rect(5, 16, 6, 17, GOLD[4]); n.px(6, 18, GOLD[4]); n.rect(2, 21, 4, 23, GOLD[3]); n.px(2, 21, GOLD[4]); n.umriss(); b.drauf(n, 0, 0)
+    return b.im
+
+
+def t_stur():     # Dickkopf rammt die Mauer
+    b = Bild(28, 28)
+    w = Bild(28, 28); w.quader(21, 1, 27, 27, STEIN, 3, 5, fugen=6); w.umriss()
+    for x, y in ((21, 14), (22, 13), (23, 14), (24, 12), (22, 16), (23, 17), (24, 18), (25, 18), (24, 11), (25, 10)): w.px(x, y, OUT)
+    b.drauf(w, 0, 0); b.drauf(krumel(10.5, 16, 9, 8, "stur"), 0, 0)
+    h = Bild(28, 28); h.blob(10.5, 7.2, 8.4, 4.6, STAHL, 2.6); h.rect(1, 9, 20, 10, STAHL[2]); h.rect(1, 9, 11, 9, STAHL[4]); h.rect(9, 3, 11, 8, GOLD[3]); h.rect(9, 3, 9, 8, GOLD[4])
+    h.umriss(); b.drauf(h, 0, 0)
+    for x, y in ((20, 3), (19, 1), (20, 24)): b.px(x, y, GOLD[4])
+    return b.im
+
+
+def t_teig():     # Rührschüssel mit Teig, Löffel und Kirsche
+    b = Bild(28, 28)
+    t = ramp("#a8703c", "#cc9858", "#e8c484", "#f6dea8", "#fff2c8")
+    l = Bild(28, 28); stab(l, 17, 9, 24, 1, HOLZ, 3); l.umriss(); b.drauf(l, 0, 0)
+    c = Bild(28, 28)
+    c.blob(13.5, 17, 11.8, 9.6, BLAU, 2.3)
+    for y in range(0, 13):
+        for x in range(28): c.p[x, y] = (0, 0, 0, 0)
+    for x in range(3, 25, 4): c.rect(x, 19, x + 1, 20, CREME)
+    c.blob(13.5, 12, 11.4, 4.6, t, spec=False); c.blob(11, 8.6, 6, 3.4, t, spec=False)
+    c.rect(6, 15, 8, 20, t[3]); c.rect(8, 15, 8, 20, t[1]); c.rect(7, 21, 7, 22, t[2])
+    for x, y in ((6, 11), (10, 9), (17, 12), (20, 11), (14, 14)): c.rect(x, y, x + 1, y, HOLZ[1])
+    c.rect(9, 26, 18, 26, BLAU[1]); c.umriss(); b.drauf(c, 0, 0)
+    k = Bild(28, 28); k.blob(11, 5, 2.4, 2.3, ROT); k.px(12, 2, HOLZ[4]); k.px(13, 1, HOLZ[4]); k.umriss(); b.drauf(k, 0, 0)
+    return b.im
+
+
 TEILE = {"hammer": hammer, "fass": fass, "gabel": gabel, "kanone": kanone, "stiefel": stiefel, "gloeckchen": glocke, "meissel": meissel, "kessel": kessel, "donner": donner,
-         "ur_platz": platz, "ur_erbe": erbe, "ur_muerb": muerb, "ur_zwilling": zwilling, "ur_gehoer": gehoer, "ur_esse": esse}
+         "ur_platz": platz, "ur_erbe": erbe, "ur_muerb": muerb, "ur_zwilling": zwilling, "ur_gehoer": gehoer, "ur_esse": esse,
+         "traum_riese": t_riese, "traum_gewusel": t_gewusel, "traum_geschenk": t_geschenk, "traum_klopf": t_klopf, "traum_winter": t_winter, "traum_lied": t_lied, "traum_stur": t_stur, "traum_teig": t_teig}
 
 
 def werkholz():
@@ -385,9 +522,9 @@ if __name__ == "__main__":
         with open(path, "w") as f:
             json.dump(man, f, indent=2); f.write("\n")
     else:
-        c = Image.new("RGBA", (300, 230), (34, 22, 50, 255))
+        c = Image.new("RGBA", (300, 262), (34, 22, 50, 255))
         im = sh["werkzeug"][0]
-        for i in range(15): c.alpha_composite(im.crop((i * 28, 0, i * 28 + 28, 28)), ((i % 9) * 32 + 2, i // 9 * 32 + 2))
-        for i in range(3): c.alpha_composite(sh["werkholz"][0], (i * 64, 72))
-        c.alpha_composite(sh["urstube"][0], (2, 142))
-        c.resize((1500, 1150), 0).save(sys.argv[1])
+        for i in range(len(TEILE)): c.alpha_composite(im.crop((i * 28, 0, i * 28 + 28, 28)), ((i % 9) * 32 + 2, i // 9 * 32 + 2))
+        for i in range(3): c.alpha_composite(sh["werkholz"][0], (i * 64, 104))
+        c.alpha_composite(sh["urstube"][0], (2, 174))
+        c.resize((1500, 1310), 0).save(sys.argv[1])

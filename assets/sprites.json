@@ -231278,7 +231278,7 @@
       "file": "sprites/werkzeug.png",
       "frameW": 28,
       "frameH": 28,
-      "frames": 15,
+      "frames": 23,
       "animations": {
         "hammer": {
           "frames": [
@@ -231367,6 +231367,54 @@
         "ur_esse": {
           "frames": [
             14
+          ],
+          "fps": 0
+        },
+        "traum_riese": {
+          "frames": [
+            15
+          ],
+          "fps": 0
+        },
+        "traum_gewusel": {
+          "frames": [
+            16
+          ],
+          "fps": 0
+        },
+        "traum_geschenk": {
+          "frames": [
+            17
+          ],
+          "fps": 0
+        },
+        "traum_klopf": {
+          "frames": [
+            18
+          ],
+          "fps": 0
+        },
+        "traum_winter": {
+          "frames": [
+            19
+          ],
+          "fps": 0
+        },
+        "traum_lied": {
+          "frames": [
+            20
+          ],
+          "fps": 0
+        },
+        "traum_stur": {
+          "frames": [
+            21
+          ],
+          "fps": 0
+        },
+        "traum_teig": {
+          "frames": [
+            22
           ],
           "fps": 0
         }
