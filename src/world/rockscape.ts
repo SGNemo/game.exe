@@ -1185,8 +1185,10 @@ export class Rockscape {
     glowMany(ctx, glows);
   }
 
+  /** Liegt auf dem Fels in Zelle (x, y) schon eins der eigenen Dinge? */
+  dingAuf(x: number, y: number): boolean { return !!this.c?.tops.some(t => t.y === y && x >= t.x - 1 && x <= t.x + t.w); }
   /** Steht über dem Ding schon andere Deko (Höhlen-Deko, Krümel-Lager, Rastplatz)? Dann bleibt es weg. */
-  private busyAbove(tp: Top): boolean {
+  busyAbove(tp: Pick<Top, 'id' | 'x' | 'y' | 'w'>): boolean {
     if (isScene(tp.id)) return false; // Runde 36b: Szenen gehen vor, Deko/Lager/Rastplatz weichen aus
     const g = this.g, f = g.field, sc = g.scenery, y = tp.y - 1;
     const solid = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && f.hp[j] > 0; };

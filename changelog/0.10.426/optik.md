@@ -4,3 +4,8 @@
 - Die Werkbank ist jetzt wirklich eine: Eure Werkzeuge stehen auf dem Holztisch und haben alle ein eigenes Bild.
 - Der Ur-Krümel empfängt euch in seiner Schlafhöhle, und seine Geschenke haben eigene Bilder.
 - Beim Ur-Krümel sitzen Mütze, Gesicht und Bart jetzt genau in der Mitte.
+- Bricht eine Steindecke, läuft ein glühender Riss durch die ganze Schicht, und sie bleibt danach gesprungen.
+- In der Mine seht ihr jetzt, welchen Traum ihr nachgrabt: Schnee, Kuchenteig, Wimpel und vieles mehr hängen an Decken und Böden, dazu steigen Traumblasen auf.
+- Nach dem Kernbruch seht ihr den Ur-Krümel langsam aufwachen. Im Dorf hat er ein eigenes Bett mit Laternen und Kuchentisch.
+- Texte am Kugel-Knopf, bei der Level-Vorschau und beim Spar-Ziel werden nicht mehr abgeschnitten.
+- Das Hauptmenü zeigt das Dorf dieser Fassung.

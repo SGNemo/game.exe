@@ -2,6 +2,7 @@
 // Mit Spielstand sieht man das eigene Dorf, ohne einen Schau-Spielstand (Mid-Game, siehe tools: npm run menudemo).
 // Gezeichnet wird mit der normalen Spiel-Engine (Game.update/render), also immer mit den aktuellen Sprites, Bauten,
 // Wetter, Biomen und Höhlen. Nur Anzeige: es wird nie gespeichert, Effekt-Töne sind stumm (Musik und Umgebung bleiben).
+import { SLIM } from '../data/schlank';
 import { Game } from '../world/game';
 import { BLOCK, GROUND_Y } from '../world/field';
 import { SKY } from '../world/layout';
@@ -42,7 +43,8 @@ const ease = (p: number) => p * p * (3 - 2 * p);
 /** Schau-Spielstand für das erste Öffnen ohne eigenes Dorf (eigener Chunk, lädt nur bei Bedarf). */
 async function demoState(): Promise<GameState | null> {
   try {
-    const m = await import('../data/menudemo.json');
+    // die schlanke Fassung zeigt ihr eigenes Dorf (ohne Ruhmeshalle und andere Orte, die es dort nicht gibt)
+    const m = SLIM ? await import('../data/menudemo-schlank.json') : await import('../data/menudemo.json');
     const s = deserialize(JSON.stringify(m.default ?? m));
     if (s) s.lastSave = Date.now();
     return s;

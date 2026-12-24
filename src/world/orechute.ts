@@ -1,3 +1,4 @@
+import { glowPx } from './glow';
 // Erz-Rutsche (Runde 21, Wunsch der Person: „der Trichter vom Plinko ist sinnlos, Weg finden, dass das Erz da reingeworfen wird“).
 // Nur Optik: Wer einen Block abbaut, wirft das Erz im Bogen in die Holzrinne im Hauptschacht.
 // Es rutscht hinunter und fällt in den Trichter über dem Nagelbrett. Dort liegen die gesammelten Kugeln
@@ -289,12 +290,7 @@ export class OreChute {
     }
     // voller Trichter: sanfter Schein über dem Haufen (kein Blinken)
     if (this.fill > 0.98) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = '#ffd25a';
-      ctx.globalAlpha = 0.12 + 0.06 * Math.sin(t * 2);
-      ctx.fillRect(-26, rim - 14, 52, 12);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
+      glowPx(ctx, 0, rim - 7, 34, 'warm', 0.3 + 0.1 * Math.sin(t * 2));
     }
   }
 
