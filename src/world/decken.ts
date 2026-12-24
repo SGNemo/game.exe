@@ -4,6 +4,7 @@ import { DECKE_NAME, schwaeche } from '../data/schlank';
 import { BLOCK } from './field';
 import { drawCrack } from './blockcrack';
 import { DECKEN_PAL, deckenPixel } from './deckenart';
+import { sfx } from '../sfx';
 import { glowPx } from './glow';
 import { outlined } from './label';
 import type { Game } from './game';
@@ -36,7 +37,7 @@ export function bruchStart(g: Game, k: number, y: number, s: NonNullable<Game['s
   }
   bruch = { t: g.time, k, x: bx, f, fertig: new Set() };
   const pal = DECKEN_PAL[schwaeche(g.s.run.bank?.seed ?? 0, k)];
-  if (!g.wucht.schlag(bx, by, pal[6], 2)) g.ring(bx, by, '#ffd890', 40);
+  if (!g.wucht.schlag(bx, by, pal[6], 2, ['deckenbruch', 1])) { g.ring(bx, by, '#ffd890', 40); sfx('deckenbruch'); }
   g.blitze.neu('gross', bx, by);
   g.confetti(bx, by, 24);
 }
@@ -52,7 +53,7 @@ const rissHoehe = (x: number, reihe: number, saat: number) => { const v = Math.s
 
 export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
   const f = g.field, bank = g.s.run.bank;
-  if (schrift && (g.time >= schrift.t || g.time < schrift.t - 2)) { g.splash = schrift.s; schrift = null; }
+  if (schrift && (g.time >= schrift.t || g.time < schrift.t - 2)) { g.splash = schrift.s; schrift = null; g.wucht.kauf('mine', true); } // jetzt jubeln die Krümel
   let y0 = -1, y1 = -1, k = -1;
   for (let y = 0; y < f.rows; y++) {
     const n = f.deckeReihe(y);
@@ -104,6 +105,17 @@ export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
         const frei = y + 1 < f.rows && !f.isAlive(f.at(x, y + 1));
         if (!g.fogAt(cx, cy) && (frei || br.fertig.size % 3 === 0)) broesel(g, cx, cy + B / 2, pal, frei);
       }
+    }
+  }
+  if (br) { // durch das Loch fällt warmes Licht nach unten, Staub rieselt hinein
+    const alt = g.time - br.t, a = Math.min(1, alt / 0.5) * Math.max(0, 1 - Math.max(0, alt - 3) / 3), oben = f.center(f.at(0, y1))[1] + B / 2;
+    if (a > 0.02 && !g.fogAt(br.x, oben - B)) {
+      glowPx(ctx, br.x, oben - B / 2, 58, 'warm', 0.45 * a);
+      for (let n = 0; n < 14; n++) {
+        const u = (alt * (0.22 + (n % 4) * 0.05) + n * 0.37) % 1, X = Math.round(br.x + (((n * 37) % 40) - 20) * (0.4 + u) + Math.sin(alt * 1.5 + n) * 2), Y = Math.round(oben - B / 2 + u * 80);
+        ctx.globalAlpha = Math.round(a * Math.min(1, u * 6, (1 - u) * 3) * 4) / 5; ctx.fillStyle = n % 3 ? pal[5] : '#ffd890'; ctx.fillRect(X, Y, n % 5 ? 1 : 2, 1);
+      }
+      ctx.globalAlpha = 1;
     }
   }
   if (best >= 6 && !durch) {

@@ -409,6 +409,8 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   | 'milestone' | 'unlock'
   // Runde 54: großer Treffer / wichtiger Kauf (tief, weich)
   | 'wucht'
+  // Schlanke Fassung: weiche Stelle getroffen, Werkzeug eingespannt / abgelegt, Steindecke bricht
+  | 'klopf' | 'einspann' | 'passt' | 'ablegen' | 'deckenbruch'
   // Runde 19: Tier streicheln (weiches Schnurren + zwei helle Töne)
   | 'pet'
   // Runde 43: Glücksspiel unten – Beinahe-Treffer (zwei fallende Töne) und Würfel auf Filz (dumpfes Klacken)
@@ -420,7 +422,7 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
 /** Mindestabstand je Sound (s): sonst stapeln sich gleiche Töne zu Lärm. */
 const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2, wucht: 0.5, klang: 0.14, gild: 0.12, flut: 4, ranke: 1.2, glimm: 0.5 };
 /** Große Momente zählen doppelt für die Dichte-Bremse (danach klingen kleine Töne kurz weicher). */
-const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'wucht', 'ultra', 'chime', 'holo', 'kraft_amethyst', 'kraft_gold', 'kraft_tuerkis', 'kraft_rosen', 'kraft_glut']);
+const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'wucht', 'deckenbruch', 'ultra', 'chime', 'holo', 'kraft_amethyst', 'kraft_gold', 'kraft_tuerkis', 'kraft_rosen', 'kraft_glut']);
 
 /** Spielt einen Sound, höchstens alle `gap` Sekunden pro Name. Für Nagel-Treffer und Fächer ist `pitch` ein Ton-Index (siehe unten). */
 export function sfx(name: SfxName, pitch = 1) {
@@ -496,6 +498,27 @@ export function sfx(name: SfxName, pitch = 1) {
     case 'wucht': // ein Ton je großem Moment: ersetzt Knall und Giga-Ton, die gleich danach kämen (leiser als beide)
       last.giga = last.boom = now;
       noise(0.3, 0.14, 300, 'lowpass'); tone(92 * pitch, 0.45, 'sine', 0.25, 0.55); tone(196 * pitch, 0.3, 'triangle', 0.035, 0.75, 0.02); break;
+    case 'klopf': { // Hammer auf Stein, dann springt der Riss (drei Knackser, die kleiner werden) und Gold klingt nach; pitch = Ton-Index
+      const n = Math.round(pitch) % 5;
+      noise(0.035, 0.15, 900, 'bandpass', 0, 1.4); tone(150, 0.13, 'triangle', 0.19, 0.55); tone(74, 0.2, 'sine', 0.18, 0.7, 0.01);
+      for (let k = 0; k < 3; k++) noise(0.03, 0.075 - k * 0.018, 1500 + k * 350, 'bandpass', 0.07 + k * 0.055, 2);
+      noise(0.28, 0.022, 700, 'lowpass', 0.16);
+      pluck(penta(3 + n), 0.3, 0.052, 0.14); pluck(penta(5 + n), 0.4, 0.042, 0.23); break;
+    }
+    case 'einspann': // Holz auf Holz, zwei Klicks der Schraubzwinge, fest
+      tone(190 * p, 0.09, 'triangle', 0.1, 0.6); noise(0.03, 0.05, 700, 'bandpass', 0, 1.2);
+      noise(0.018, 0.045, 1800, 'bandpass', 0.1, 3); noise(0.018, 0.05, 2100, 'bandpass', 0.17, 3);
+      tone(120 * p, 0.12, 'triangle', 0.09, 0.7, 0.24); break;
+    case 'passt': // das richtige Werkzeug: derselbe Griff, dazu ein warmer Zweiklang, pitch färbt ihn je Sorte
+      [392, 587, 784].forEach((f, i) => pluck(f * pitch, 0.4, 0.034, 0.26 + i * 0.05)); break;
+    case 'ablegen': noise(0.018, 0.04, 1500, 'bandpass', 0, 3); tone(170 * p, 0.08, 'triangle', 0.07, 0.7, 0.06); break;
+    case 'deckenbruch': { // tiefer Bruch, das Knacken läuft davon, Geröll rieselt, dann öffnet sich ein ruhiger Akkord
+      last.wucht = last.giga = last.boom = now; duck(1.6);
+      noise(0.45, 0.13, 260, 'lowpass'); tone(64, 0.7, 'sine', 0.2, 0.6); tone(128, 0.3, 'triangle', 0.05, 0.6);
+      for (let k = 0, t = 0.12; k < 9; k++, t += 0.075 + k * 0.012) { noise(0.03, 0.06 * (1 - k * 0.09), 800 + (k % 3) * 420, 'bandpass', t, 1.6); if (k % 3 === 0) tone(110 - k * 4, 0.12, 'triangle', 0.045, 0.6, t); }
+      noise(0.9, 0.028, 520, 'lowpass', 0.5);
+      [262, 392, 523, 659].forEach((f, i) => pluck(f, 0.7, 0.032, 1.45 + i * 0.09)); pad([131, 196, 262], 1.8, 0.012, 1.4); break;
+    }
     case 'unlock': [784, 988, 1319].forEach((f, i) => pluck(f, 0.18, 0.05, i * 0.05)); break;
     case 'deny': tone(196, 0.08, 'triangle', 0.08, 0.85); tone(165, 0.1, 'triangle', 0.07, 0.85, 0.09); break;
     case 'toggle': tone(pitch >= 1 ? 660 : 440, 0.06, 'triangle', 0.06, pitch >= 1 ? 1.3 : 0.75); break;

@@ -9,3 +9,7 @@
 - Nach dem Kernbruch seht ihr den Ur-Krümel langsam aufwachen. Im Dorf hat er ein eigenes Bett mit Laternen und Kuchentisch.
 - Texte am Kugel-Knopf, bei der Level-Vorschau und beim Spar-Ziel werden nicht mehr abgeschnitten.
 - Das Hauptmenü zeigt das Dorf dieser Fassung.
+- Jeder Traum hat in der Mine jetzt sein eigenes Licht: der Winterschlaf ist eisblau mit Schneeflocken, der Kuchenteig cremig warm, der Dickkopf rot und staubig. Die Fackeln bleiben warm.
+- Ein Treffer auf die weiche Stelle lässt einen goldenen Riss in den Stein springen, mit eigenem Klang.
+- Werkzeuge fallen beim Einspannen auf die Bank und rasten hörbar ein. Passt eins zur Steindecke, springen Funken und es klingt warm nach.
+- Der Bruch einer Steindecke hat einen eigenen Klang, danach fällt warmes Licht durch das Loch und die Krümel jubeln.

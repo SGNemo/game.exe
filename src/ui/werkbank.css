@@ -14,7 +14,7 @@
 /* Die Bank selbst: Bretterwand, Tischplatte, Vorderkante (Sheet werkholz, 64×64 in 2×). Das Werkzeug steht auf der Platte, der Name auf der Kante. */
 .wbplaetze { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); height: 112px; margin-bottom: 6px; border: 2px solid #120c1c; background: #291a2a 0 100% / 128px 128px repeat-x; image-rendering: pixelated; }
 #panel .wbslot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; height: 108px; margin: 0; padding: 0 4px; background: none; border: 0; box-shadow: none; clip-path: none; color: #ffe9c0; font: 12px Silkscreen, monospace; letter-spacing: 0; text-shadow: 1px 1px 0 #120c1c, -1px 0 0 #120c1c, 0 -1px 0 #120c1c, 1px 0 0 #120c1c; text-align: center; }
-.wbslot > span:last-child { height: 34px; display: flex; align-items: center; }
+.wbslot > span:last-of-type { height: 34px; display: flex; align-items: center; }
 .wbslot > .bpic, .wbleer { width: 56px; height: 56px; margin-bottom: 2px; display: flex; align-items: center; justify-content: center; }
 #panel .wbslot { border-bottom: 4px solid transparent; }
 #panel button.wbslot { border-bottom: 4px solid var(--tc); transform: none; }
@@ -80,3 +80,11 @@
 .rlaeufe li { display: flex; gap: 14px; padding: 6px 2px; border-bottom: 2px solid var(--line); font-size: 16px; }
 #panel .rlaeufe b { font: 16px Silkscreen, monospace; color: var(--ore); width: 90px; }
 .rlaeufe span { width: 220px; } .rlaeufe em { font-style: normal; color: var(--ink); }
+
+/* Werkzeug eingespannt: fällt auf die Platte, federt einmal nach, steht. Passt es zur Decke, springen kleine Pixel in seiner Farbe. */
+#panel .wbslot { position: relative; }
+.wbslot.neu > .bpic { animation: wbfall .34s steps(8) both; }
+.wbslot.passt > .bpic { filter: drop-shadow(0 0 6px var(--tc)); }
+.wbfunke { position: absolute; left: 50%; top: 58px; width: 4px; height: 4px; background: var(--tc); box-shadow: 0 0 0 1px #120c1c; opacity: 0; pointer-events: none; animation: wbfunke .6s .24s steps(12) both; }
+@keyframes wbfall { 0% { transform: translateY(-40px); } 55% { transform: translateY(4px); } 75% { transform: translateY(-6px); } 100% { transform: none; } }
+@keyframes wbfunke { 0% { opacity: 1; transform: none; } 60% { opacity: 1; transform: translate(var(--fx), var(--fy)); } 100% { opacity: 0; transform: translate(var(--fx), calc(var(--fy) + 14px)); } }
