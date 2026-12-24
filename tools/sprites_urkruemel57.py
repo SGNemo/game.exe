@@ -11,6 +11,8 @@ from PIL import Image
 from mal47 import OUT, Bild, hsh, ramp, streifen
 
 W, H = 72, 56
+# Alles sitzt um dieselbe Mitte: zwischen Spalte 35 und 36 (Körper, Ohren, Gesicht, Bart, Mütze, Decke).
+MITTE = 35.5
 KEKS = ramp("#4a2a1c", "#6e4024", "#96602f", "#bc8240", "#d9a558", "#ecc47a", "#f8dda2")
 BART = ramp("#4a4456", "#6f6878", "#9a93a0", "#c2bbc0", "#e0dad6", "#f4efe4")
 SCHOKO = ramp("#24121a", "#3c1f22", "#5a3028", "#7c4836")
@@ -24,8 +26,8 @@ GLUT = ("#c8682a", "#f0a040", "#ffd878")
 def bart(b, cx, oben, lang, breit, weht=0):
     """Vollbart aus einzelnen Strähnen: jede läuft von oben nach unten spitz zu, die Mitte ist am längsten."""
     m = Bild(W, H)
-    for x in range(-breit, breit + 1):
-        u = abs(x) / breit
+    for x in range(-breit, breit + 2):
+        u = abs(x - .5) / (breit + .5)
         o = oben + (0 if u < .7 else -int((u - .7) * 22))        # an den Backen hinauf
         zack = (0, 2, 3, 1)[(x + breit) % 4]
         n = int(lang * (1 - u ** 1.7)) - zack + 3
@@ -59,7 +61,7 @@ def schnauzer(b, cx, y, hoch=0):
 def brauen(b, ey, pose):
     """Buschige Brauen: hängen im Schlaf, eine geht beim Blinzeln hoch."""
     m = Bild(W, H)
-    for s, x0 in ((-1, 23), (1, 41)):
+    for s, x0 in ((-1, 22), (1, 41)):
         dy = {"schlaf": 0, "blinzel": -1 if s > 0 else 0, "wach": 0}[pose]
         for i in range(9):
             aussen = i if s > 0 else 8 - i
@@ -73,9 +75,8 @@ def brauen(b, ey, pose):
 def ur(pose, atem=0):
     b = Bild(W, H)
     dy = atem                      # Bauch hebt sich
-    cx, cy, rx, ry = 35, 32 - dy * .5, 27, 19 + dy * .5
-    # Ohr-Knubbel wie bei allen Krümeln
-    b.blob(13, 19 - dy, 5, 5, KEKS[:6], spec=False)
+    cx, cy, rx, ry = MITTE, 32 - dy * .5, 27, 19 + dy * .5
+    # kein Ohr-Knubbel wie bei den kleinen Krümeln: einer allein ließ das Gesicht nach rechts rutschen, zwei sehen aus wie ein Teddy
     b.blob(cx, cy, rx, ry, KEKS, e=2.5)
     # abgebrochener Rand: kleine Kerben, sonst wirkt er wie ein Ball
     for x, y, w, h in ((8, 27, 2, 3), (60, 38, 3, 3), (9, 41, 3, 2), (30, 12 - dy, 3, 1), (61, 26, 2, 2)):
@@ -85,7 +86,7 @@ def ur(pose, atem=0):
     # Keks-Körnung, nie im Gesicht
     for y in range(H):
         for x in range(W):
-            if not b.has(x, y) or (22 < x < 50 and 24 < y < 41): continue
+            if not b.has(x, y) or (21 < x < 50 and 24 < y < 41): continue
             k = hsh(x // 2 * 3 + x, y, 7)
             c = b.p[x, y]
             i = min(range(7), key=lambda q: abs(c[0] - KEKS[q][0]))
@@ -104,15 +105,15 @@ def ur(pose, atem=0):
     d = SCHOKO[0]
     ey = 30 - dy // 2
     if pose == "schlaf":
-        for x in (25, 42):
+        for x in (24, 42):
             for i, yy in enumerate((0, 1, 2, 2, 1, 0)): b.px(x + i, ey + yy, d)
         b.rect(34, ey + 5, 37, ey + 7, d); b.rect(35, ey + 6, 36, ey + 7, "#7a3038")
     elif pose == "blinzel":
-        for i, yy in enumerate((0, 1, 2, 2, 1, 0)): b.px(25 + i, ey + yy, d)
+        for i, yy in enumerate((0, 1, 2, 2, 1, 0)): b.px(24 + i, ey + yy, d)
         b.rect(42, ey, 47, ey, d); b.rect(43, ey + 1, 46, ey + 3, d); b.px(43, ey + 1, "#f8dda2")
         b.rect(33, ey + 6, 38, ey + 6, d)
     else:
-        for x in (25, 42):
+        for x in (24, 42):
             b.rect(x + 1, ey, x + 4, ey + 3, d); b.rect(x, ey, x + 5, ey + 2, d)      # schwere Lider: halb offen
             b.rect(x, ey - 1, x + 5, ey - 1, KEKS[1])
             b.rect(x + 1, ey, x + 2, ey, "#fff0c8"); b.px(x + 4, ey + 2, "#c8843a"); b.rect(x + 1, ey + 5, x + 4, ey + 5, KEKS[2])
@@ -121,7 +122,7 @@ def ur(pose, atem=0):
     ty = -dy
     m = Bild(W, H)
     for y in range(0, 12):
-        l, r = 37 - y * 13 // 11, 41 + y * 13 // 11
+        l, r = 34 - y * 13 // 11, 37 + y * 13 // 11
         for x in range(l, r + 1):
             t = (x - l) / max(1, r - l)
             i = 4 - int(t * 3.6) + (1 if (x + y * 2) % 9 == 0 else 0)
@@ -129,15 +130,16 @@ def ur(pose, atem=0):
             m.px(x, y + 4 + ty, MUETZE[max(0, min(5, i))])
     for i in range(15):               # Zipfel fällt nach rechts
         yy = 4 + ty + (i * i) // 14
-        for k in range(max(2, 6 - i // 3)): m.px(41 + i, yy + k, MUETZE[max(0, 4 - k)])
-    m.blob(57.5, 20 + ty, 3.4, 3.4, WOLLE)
-    for x in range(22, 55):           # Wollrand
+        for k in range(max(2, 6 - i // 3)): m.px(37 + i, yy + k, MUETZE[max(0, 4 - k)])
+    for x in range(19, 53):           # Wollrand
         for k in range(4):
-            yy = 15 + ty + k + (1 if x < 25 or x > 51 else 0)
-            v = 3 - k + (1 if hsh(x // 2, k, 3) > .7 else 0) - (1 if x % 3 == 0 else 0) - (1 if x > 46 else 0)
+            yy = 15 + ty + k + (1 if x < 22 or x > 49 else 0)
+            v = 3 - k + (1 if hsh(x // 2, k, 3) > .7 else 0) - (1 if x % 3 == 0 else 0) - (1 if x > 44 else 0)
             m.px(x, yy, WOLLE[max(0, min(3, v))])
     m.umriss()
     b.drauf(m, 0, 0)
+    bommel = Bild(W, H); bommel.blob(53, 21 + ty, 3.4, 3.4, WOLLE); bommel.umriss()
+    b.drauf(bommel, 0, 0)
     b.umriss()
     # Flickendecke (wach: sie rutscht herunter)
     q = Bild(W, H)
@@ -160,12 +162,12 @@ def ur(pose, atem=0):
     b.drauf(q, 0, 0)
     # Bart liegt über der Decke
     lang = {"schlaf": 17, "blinzel": 17, "wach": 18}[pose]
-    bart(b, 36, ey + 7, lang, 18, atem % 2 if pose != "wach" else 0)
-    if pose == "wach": b.rect(33, ey + 10, 39, ey + 12, d); b.rect(34, ey + 11, 38, ey + 12, "#c25a5a")
-    schnauzer(b, 36, ey + 5, 1 if pose == "wach" else 0)
+    bart(b, 35, ey + 7, lang, 18, atem % 2 if pose != "wach" else 0)
+    if pose == "wach": b.rect(32, ey + 10, 39, ey + 12, d); b.rect(33, ey + 11, 38, ey + 12, "#c25a5a")
+    schnauzer(b, 35, ey + 5, 1 if pose == "wach" else 0)
     brauen(b, ey, pose)
     if pose == "wach":                # Pfoten halten die Decke
-        for x in (14, 55):
+        for x in (14, 57):
             p = Bild(W, H); p.blob(x, 47, 4.5, 3.6, KEKS); p.px(x - 1, 49, KEKS[1]); p.px(x + 1, 49, KEKS[1]); p.umriss(); b.drauf(p, 0, 0)
     return b.im
 
