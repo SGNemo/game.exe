@@ -3,19 +3,27 @@
 import { DECKE_NAME, schwaeche } from '../data/schlank';
 import { BLOCK } from './field';
 import { drawCrack } from './blockcrack';
-import { DECKEN_PAL, deckenPixel } from './deckenart';
+import { DECKEN_PAL, deckenPixelJob } from './deckenart';
+import { runAll, sliceValue, type Job } from './slicejob';
 import { glowPx } from './glow';
 import { outlined } from './label';
 import type { Game } from './game';
 
-let bild: HTMLCanvasElement | null = null, key = '';
-function deckenBild(k: string, tag: Parameters<typeof deckenPixel>[0], w: number, h: number, seed: number): HTMLCanvasElement {
-  if (bild && key === k) return bild;
+let bild: HTMLCanvasElement | null = null, key = '', job: Job<Uint8Array> | null = null, fertig = false;
+// der große Riss einer geschafften Decke, je Block einmal gemalt (vorher rund 16 Rechtecke je Block in jedem Bild)
+let rissBild: HTMLCanvasElement | null = null, rissCtx: CanvasRenderingContext2D | null = null, rissDa = new Uint8Array(0);
+/** Bild der Schicht. Eine neue Decke entsteht in Häppchen, solange man sie nicht sieht (`eilig` = sofort fertig malen). null = noch nicht fertig. */
+function deckenBild(k: string, tag: Parameters<typeof deckenPixelJob>[0], w: number, h: number, seed: number, eilig: () => boolean): HTMLCanvasElement | null {
+  if (key !== k) { key = k; fertig = false; job = deckenPixelJob(tag, w, h, seed); rissDa = new Uint8Array(0); }
+  if (fertig) return bild;
+  const px = eilig() ? runAll(job!) : sliceValue(job!, 2);
+  if (!px) return null;
+  job = null; fertig = true;
   bild ??= document.createElement('canvas'); // eine Leinwand, wird wiederverwendet
-  bild.width = w; bild.height = h; key = k;
-  const c = bild.getContext('2d')!, im = c.createImageData(w, h), px = deckenPixel(tag, w, h, seed);
-  const rgb = DECKEN_PAL[tag].map(v => parseInt(v.slice(1), 16));
-  for (let i = 0; i < px.length; i++) { const v = rgb[px[i]]; im.data[i * 4] = v >> 16; im.data[i * 4 + 1] = v >> 8 & 255; im.data[i * 4 + 2] = v & 255; im.data[i * 4 + 3] = 255; }
+  bild.width = w; bild.height = h;
+  const c = bild.getContext('2d')!, im = c.createImageData(w, h), d = new Uint32Array(im.data.buffer);
+  const rgb = DECKEN_PAL[tag].map(v => { const n = parseInt(v.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; });
+  for (let i = 0; i < px.length; i++) d[i] = rgb[px[i]];
   c.putImageData(im, 0, 0);
   return bild;
 }
@@ -48,6 +56,7 @@ function broesel(g: Game, x: number, y: number, pal: string[], gross: boolean) {
   }
 }
 
+const glut = new Uint8Array(16); // Lage und Höhe der Fuge je 2 Pixel (nur für das Licht beim Bruch)
 const rissHoehe = (x: number, reihe: number, saat: number) => { const v = Math.sin(x * 12.9898 + reihe * 78.233 + saat % 997) * 43758.5453; return 3 + Math.floor((v - Math.floor(v)) * 8); };
 
 export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
@@ -61,11 +70,15 @@ export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
   if (y0 < 0) return;
   const tag = schwaeche(bank?.seed ?? 0, k), pal = DECKEN_PAL[tag], B = BLOCK;
   const w = f.cols * B, h = (y1 - y0 + 1) * B, saat = Math.floor(f.seed * 7919 + k * 97) | 0;
-  const img = deckenBild(`${saat}|${tag}|${w}|${h}`, tag, w, h, saat);
   const durch = k < (bank?.durch ?? 0); // geschafft: die ganze Schicht bleibt gesprungen
   if (bruch && (bruch.f !== f || g.time - bruch.t > 12 || g.time < bruch.t)) bruch = null;
   const br = bruch && bruch.k === k ? bruch : null, vor = br ? (g.time - br.t) * BRUCH_TEMPO : 1e9;
   const lebt = (x: number, y: number) => { const i = x >= 0 && x < f.cols && y >= y0 && y <= y1 ? f.at(x, y) : -1; return i >= 0 && f.isAlive(i) && f.decke(i) >= 0; };
+  const img = deckenBild(`${saat}|${tag}|${w}|${h}`, tag, w, h, saat, () => {
+    for (let y = y0; y <= y1; y++) for (let x = 0; x < f.cols; x++) { const [cx, cy] = f.center(f.at(x, y)); if (g.onScreen(cx, cy) && !g.fogAt(cx, cy)) return true; }
+    return false;
+  });
+  if (!img) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   let lauf = 0, best = 0, mitte = 0; // längstes stehendes Stück: dort sitzt die Tafel mit dem Namen
@@ -92,11 +105,25 @@ export function renderDecken(ctx: CanvasRenderingContext2D, g: Game) {
     if (gesprungen) { // der große Riss läuft ohne Naht von Block zu Block
       const a0 = rissHoehe(x, y - y0, saat), a1 = rissHoehe(x + 1, y - y0, saat), alt = br ? (vor - weg) / BRUCH_TEMPO : 9;
       const a = alt < LICHT_SEC ? Math.ceil((1 - alt / LICHT_SEC) * 5) / 5 : 0; // warmes Licht läuft mit und verglimmt
-      for (let q = 0; q < B; q += 2) {
-        const zack = q === 0 || q === B - 2 ? 0 : ((hh >>> q) & 3) - 1, yy = py + Math.max(1, Math.min(B - 5, Math.round(a0 + (a1 - a0) * q / B) + zack)), dick = (hh >>> (q + 3)) & 1;
-        ctx.fillStyle = pal[0]; ctx.fillRect(px + q, yy, 2, 3 + dick);
-        ctx.fillStyle = pal[Math.min(6, pal.length - 1)]; ctx.fillRect(px + q, yy + 3 + dick, 2, 1);
-        if (a > 0) { ctx.fillStyle = `rgba(240,140,60,${0.8 * a})`; ctx.fillRect(px + q, yy, 2, 3 + dick); ctx.fillStyle = `rgba(255,214,130,${0.95 * a})`; ctx.fillRect(px + q, yy + 1, 2, 1); }
+      const j = (y - y0) * f.cols + x;
+      if (!rissDa.length) { // neue Decke: leere Leinwand (wird wiederverwendet)
+        rissDa = new Uint8Array(f.cols * (y1 - y0 + 1));
+        rissBild ??= document.createElement('canvas'); rissBild.width = w; rissBild.height = h; rissCtx = rissBild.getContext('2d')!;
+      }
+      if (!rissDa[j] || a > 0) for (let q = 0; q < B; q += 2) {
+        const zack = q === 0 || q === B - 2 ? 0 : ((hh >>> q) & 3) - 1, yy = Math.max(1, Math.min(B - 5, Math.round(a0 + (a1 - a0) * q / B) + zack)), dick = (hh >>> (q + 3)) & 1;
+        if (!rissDa[j]) {
+          const c = rissCtx!, X = x * B + q, Y = (y - y0) * B + yy;
+          c.fillStyle = pal[0]; c.fillRect(X, Y, 2, 3 + dick);
+          c.fillStyle = pal[Math.min(6, pal.length - 1)]; c.fillRect(X, Y + 3 + dick, 2, 1);
+        }
+        glut[q >> 1] = yy; glut[8 + (q >> 1)] = 3 + dick;
+      }
+      rissDa[j] = 1;
+      ctx.drawImage(rissBild!, x * B, (y - y0) * B, B, B, px, py, B, B);
+      if (a > 0) {
+        ctx.fillStyle = `rgba(240,140,60,${0.8 * a})`; for (let q = 0; q < 8; q++) ctx.fillRect(px + q * 2, py + glut[q], 2, glut[8 + q]);
+        ctx.fillStyle = `rgba(255,214,130,${0.95 * a})`; for (let q = 0; q < 8; q++) ctx.fillRect(px + q * 2, py + glut[q] + 1, 2, 1);
       }
       if (a > 0 && br && x % 3 === 0 && !g.fogAt(cx, cy)) glowPx(ctx, cx, cy, 30, 'warm', 0.4 * a);
       if (br && alt < 0.4 && y === y1 && !br.fertig.has(i)) {

@@ -251,7 +251,7 @@ export class GpuLight {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       this.lightBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.light = this.data.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
       this.glowVao = gl.createVertexArray()!;
       gl.bindVertexArray(this.glowVao);
@@ -259,7 +259,7 @@ export class GpuLight {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       this.glowBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.glowData.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.glow = this.glowData.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
       this.rectVao = gl.createVertexArray()!;
@@ -268,7 +268,7 @@ export class GpuLight {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       this.rectBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.rectData.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.rect = this.rectData.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
       gl.bindVertexArray(null);
@@ -358,7 +358,7 @@ export class GpuLight {
       gl.uniform2f(gl.getUniformLocation(this.progs.light, 'view'), viewW, viewH);
       gl.bindVertexArray(this.lightVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
-      if (this.data.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+      if (this.data.byteLength > this.bufSize.light) gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.light = this.data.byteLength, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, n * 4);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
@@ -410,7 +410,7 @@ export class GpuLight {
         gl.uniform2f(gl.getUniformLocation(p, 'size'), lw, lh);
         gl.bindVertexArray(this.glowVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
-        if (this.glowData.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.glowData.byteLength, gl.DYNAMIC_DRAW);
+        if (this.glowData.byteLength > this.bufSize.glow) gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.glow = this.glowData.byteLength, gl.DYNAMIC_DRAW);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.glowData, 0, n * 8);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
@@ -441,7 +441,7 @@ export class GpuLight {
       gl.uniform2f(gl.getUniformLocation(p, 'size'), W, H);
       gl.bindVertexArray(this.rectVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
-      if (this.rectData.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.rectData.byteLength, gl.DYNAMIC_DRAW);
+      if (this.rectData.byteLength > this.bufSize.rect) gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.rect = this.rectData.byteLength, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rectData, 0, nr * 8);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -502,6 +502,8 @@ export class GpuLight {
     return true;
   }
 
+  /** Größe der drei Puffer selbst merken: die Grafikkarte danach zu fragen hält das Bild an, bis sie alles Bisherige erledigt hat. */
+  private bufSize = { light: 0, glow: 0, rect: 0 };
   /** Relief-Karte hochladen: ganz (neues Feld) oder nur die geänderten Blöcke. */
   private ladeRelief(k: ReliefKarte) {
     const gl = this.gl!;
