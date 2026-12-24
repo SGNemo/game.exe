@@ -140,7 +140,7 @@ function applyOffline(s: GameState, now: number) {
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
   if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); Object.assign(s.gamble, raceOffline(s.gamble.raceT || 0, s.gamble.raceN || 0, r.seconds)); }
   // Runde 49: Forscher-Trupps ziehen weiter, ihre Kisten warten danach im Forscherhaus
-  if (isUnlocked(s, 'expedition')) {
+  if (!SLIM && isUnlocked(s, 'expedition')) {
     const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
     s.expRank.done += heim;
   }
@@ -152,7 +152,7 @@ function applyOffline(s: GameState, now: number) {
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
-  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0, weich, risse });
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: !SLIM && isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0, weich, risse });
 }
 
 /** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
