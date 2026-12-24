@@ -77,6 +77,8 @@ export interface KernState {
   ur?: string[];
   /** Schlanke Fassung: erfüllte Träume, und ob das Fest dafür schon war */
   traum?: string[]; traumFest?: boolean;
+  /** Schlanke Fassung: erfüllte Mischungen aus zwei Träumen (nach dem Ende) */
+  misch?: string[];
   /** Schlanke Fassung: der Ur-Krümel ist wach, Zahlen der ganzen Reise; fest = das Kuchenfest war schon (world/urfest.ts) */
   ende?: { sec: number; depth: number; blocks: number; balls: number; ore: number; fest?: number };
 }

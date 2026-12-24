@@ -87,7 +87,7 @@ import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
 import { initBankHud, updateBankHud } from './ui/werkbank';
-import { SLIM } from './data/schlank';
+import { schlafBroeckeln, schlafRisse, SLIM } from './data/schlank';
 import { openReise } from './ui/urende';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
@@ -144,12 +144,15 @@ function applyOffline(s: GameState, now: number) {
     const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
     s.expRank.done += heim;
   }
+  // Schlanke Fassung, ab Lauf 2: das Gestein ist weiter gebröckelt, und goldene Risse warten
+  const weich = schlafBroeckeln(s, r.seconds), risse = schlafRisse(s, r.seconds);
+  if (weich > 1) { game?.forgetHard(); game?.klopf.warten(risse); }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
-  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0 });
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0, weich, risse });
 }
 
 /** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */

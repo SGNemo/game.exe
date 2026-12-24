@@ -1,7 +1,7 @@
 import { glowPx } from './glow';
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
-import { fixTraeume, SLIM, TRAEUME, traumVon, WECKEN } from '../data/schlank';
+import { fixMischungen, fixTraeume, MISCHUNGEN, SLIM, TRAEUME, traeumeVon, traumName, WECKEN } from '../data/schlank';
 import { drawBubbleBox } from './bubble';
 import { THEMES_ON } from './scenery';
 import { DORF_RANG, PLATZ_RANK, RANK_DECO, decoShown, dorfRang, FLOWER_SHARE, henCount, lampEvery, pathKind } from '../data/dorfrang';
@@ -1867,10 +1867,11 @@ export class Village {
       lines.push(`${fmt(n)} Krümel im Trupp`, 'Hier gibt es alle Arbeiter-Upgrades (links in der Leiste).');
       lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);
     } else if (p.kind === 'urkruemel') {
-      const da = fixTraeume(s.kern.traum), tr = traumVon(s), SPRUCH = ['„Früher war das hier alles Teig.“', '„Habt ihr noch ein Stück Kuchen?“', '„Unter meinem Bart ist es warm.“', '„Grabt nur, ich passe hier oben auf.“', '„Wer hat die sieben Decken wieder hingelegt?“'];
+      const da = fixTraeume(s.kern.traum), tr = traeumeVon(s), misch = fixMischungen(s.kern.misch).length, SPRUCH = ['„Früher war das hier alles Teig.“', '„Habt ihr noch ein Stück Kuchen?“', '„Unter meinem Bart ist es warm.“', '„Grabt nur, ich passe hier oben auf.“', '„Wer hat die sieben Decken wieder hingelegt?“'];
       title = 'Der Ur-Krümel';
       lines.push(SPRUCH[Math.floor(g.time / 20) % SPRUCH.length], `${da.length} von ${TRAEUME.length} Träumen erfüllt`);
-      if (tr) lines.push(`Gerade: ${tr.name}`);
+      if (misch) lines.push(`${misch} von ${MISCHUNGEN.length} Mischungen geträumt`);
+      if (tr.length) lines.push(`Gerade: ${traumName(tr)}`);
     } else if (p.kind === 'urandenken') {
       const f = this.g.urfest;
       title = f.on ? 'Festkuchen' : 'Andenken';

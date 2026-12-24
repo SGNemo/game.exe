@@ -97,7 +97,7 @@ import { bruchStart, renderDecken } from './decken';
 import { renderTraum } from './traumwelt';
 import { Klopfstelle } from './klopf';
 import { Urfest } from './urfest';
-import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, urgestein, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -2448,8 +2448,8 @@ export class Game {
   /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (Steindecken), dazu die Vorarbeit im ganzen Abschnitt. */
   deckeHilft(i: number): number {
     if (!SLIM) return 1;
-    const b = this.s.run.bank, k = this.field.decke(i);
-    return (k < 0 ? traumWeich(b) : deckeMult(b, k)) * rissMult(b, deckenDurch(this.field.depth(i)));
+    const b = this.s.run.bank, k = this.field.decke(i), d = this.field.depth(i);
+    return (k < 0 ? traumWeich(b) : deckeMult(b, k)) * rissMult(b, deckenDurch(d)) * (this.s.kern.count ? urgestein(this.s.kern.count, d - kernDepth(this.s)) : 1);
   }
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   tooHard(i: number, k: Krumel) {

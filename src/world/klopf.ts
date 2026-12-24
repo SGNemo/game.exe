@@ -70,6 +70,8 @@ export class Klopfstelle {
   /** Zelle der Stelle, -1 = gerade keine */
   zelle = -1;
   private t = KLOPF_PAUSE - 60; // die erste kommt bald
+  /** nach einer Pause: so viele kommen direkt hintereinander */
+  private vorrat = 0;
   private feld: Field | null = null;
   private maus = false;
   constructor(private g: Game) {}
@@ -85,6 +87,14 @@ export class Klopfstelle {
     if (this.zelle >= 0 && f.isAlive(this.zelle) && !f.isLocked(this.zelle)) return;
     this.zelle = -1;
     if (this.t >= pause) this.zelle = this.platz();
+  }
+  warten(n: number) { this.vorrat = Math.max(this.vorrat, n); if (n > 0) this.t = klopfPause(this.g.s.run.bank); }
+  /** Kamera zur Stelle (Knopf im Fenster „Während du weg warst“). */
+  hin() {
+    if (this.zelle < 0) this.zelle = this.platz();
+    if (this.zelle < 0) return;
+    const [x, y] = this.g.field.center(this.zelle);
+    this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
   }
   /** Der zäheste freie Block, am liebsten dort, wo man gerade hinschaut. */
   private platz(): number {
@@ -103,7 +113,9 @@ export class Klopfstelle {
     if (this.zelle < 0) return false;
     const g = this.g, i = this.zelle;
     klopfen(g.s);
-    this.zelle = -1; this.t = 0; this.maus = false;
+    this.zelle = -1; this.maus = false;
+    this.vorrat = Math.max(0, this.vorrat - 1);
+    this.t = this.vorrat > 0 ? klopfPause(g.s.run.bank) - 0.8 : 0;
     g.forgetHard();
     if (g.headless) return true;
     const [x, y] = g.field.center(i);

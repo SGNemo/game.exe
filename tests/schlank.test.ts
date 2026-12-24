@@ -132,22 +132,59 @@ describe('Schlanke Fassung', () => {
     s.kern.count = 1;
     const w = S.traumWahl(s);
     expect(w).toHaveLength(2);
-    expect(S.traumNehmen(s, S.TRAEUME.find(t => !w.includes(t))!.id)).toBe(false);
-    expect(S.traumNehmen(s, w[1].id)).toBe(true);
+    expect(S.traumNehmen(s, S.TRAEUME.find(t => !w.some(x => x[0] === t))!.id)).toBe(false);
+    expect(S.traumNehmen(s, w[1][0].id)).toBe(true);
     expect(S.traumOffen(s)).toBe(false);
     S.traumErfuellen(s);
-    expect(s.kern.traum).toEqual([w[1].id]);
-    expect(S.traumWahl(s)).not.toContain(w[1]);
+    expect(s.kern.traum).toEqual([w[1][0].id]);
+    expect(S.traumWahl(s).flat()).not.toContain(w[1][0]);
     const n = St.newState(); n.kern.count = 1; n.run.maxDepth = 40;
     S.deckenPruefen(n);
     expect(S.TRAUM_BY_ID[n.run.bank!.traum!]).toBeTruthy();
     for (let k = 0; k < 40; k++) { const m = St.newState(); m.kern.count = 1; m.kern.total = k; m.run.maxDepth = 40; S.deckenPruefen(m); expect(m.run.bank!.traum).not.toBe('klopf'); }
     expect(St.deserialize(St.serialize(n))!.run.bank!.traum).toBe(n.run.bank!.traum);
     const l = St.newState(); l.kern.count = 9; l.run.maxDepth = 40; l.kern.traum = S.TRAEUME.map(t => t.id).filter(id => id !== 'klopf');
-    S.deckenPruefen(l); expect(l.run.bank!.traum).toBeUndefined(); // nur noch der Klopf-Traum übrig: ohne Wahl ein Lauf ohne Traum
+    S.deckenPruefen(l); expect(l.run.bank!.traum).toBeTruthy(); expect(l.run.bank!.traum).not.toContain('klopf');
     s.kern.traum = S.TRAEUME.map(t => t.id); s.run.bank = undefined;
-    expect(S.traumWahl(s)).toHaveLength(8); // alle erfüllt: freie Wahl
     expect(S.bankOf(s).frei).toBe(8);
+  });
+  it('nach dem Ende: zwei Träume auf einmal, offene zuerst, danach zählen die Mischungen', () => {
+    const s = St.newState();
+    s.kern.count = S.WECKEN; s.kern.traum = ['riese', 'winter', 'stur'];
+    for (let lauf = 0; lauf < 40; lauf++) {
+      s.run.bank = undefined; s.kern.total = lauf;
+      const w = S.traumWahl(s), offen = S.TRAEUME.length - s.kern.traum!.length;
+      expect(w).toHaveLength(offen ? 2 : 3);
+      expect(new Set(w.flat()).size).toBe(w.length * 2); // lauter verschiedene Träume, sonst ist es keine Wahl
+      if (offen > 1) expect(w[0].filter(t => !s.kern.traum!.includes(t.id))).toHaveLength(2);
+      const id = w[lauf % w.length].map(t => t.id).join('+');
+      expect(S.MISCHUNGEN).toContain(id);
+      expect(S.traumNehmen(s, id)).toBe(true);
+      expect(S.traeumeVon(St.deserialize(St.serialize(s))!)).toHaveLength(2);
+      S.traumErfuellen(s);
+      if (lauf === 5) expect(s.kern.traum).toHaveLength(8);
+    }
+    expect(s.kern.misch!.length).toBeGreaterThan(20);
+    expect(St.deserialize(St.serialize(s))!.kern.misch).toEqual(s.kern.misch);
+    const b = { ...S.newBank(4), eq: ['hammer'], durch: 5, traum: 'geschenk+klopf' };
+    expect(S.stufenPreis(b)).toBe(Infinity); expect(S.klopfPause(b)).toBe(60);
+    expect(S.fixMischungen(['riese+gewusel', 'quatsch', 'riese+winter'])).toEqual(['riese+winter']);
+  });
+  it('unter dem Kern bremst ab Lauf 2 Urgestein, bis zum Kern ändert sich nichts', () => {
+    expect(S.urgestein(0, 100)).toBe(1); expect(S.urgestein(3, 5)).toBe(1);
+    expect(S.urgestein(3, 18)).toBeLessThan(0.01);
+  });
+  it('Wiederkommen: erst ab dem 2. Lauf, spürbar, gedeckelt, nie schneller als zuschauen', () => {
+    const s = St.newState(); s.run.maxDepth = 60;
+    expect(S.schlafBroeckeln(s, 8 * 3600)).toBe(1); expect(S.schlafRisse(s, 8 * 3600)).toBe(0);
+    expect(s.run.bank).toBeUndefined(); // der erste Lauf bleibt, wie er ist
+    const weg = (sec: number) => { const m = St.newState(); m.kern.count = 1; m.run.maxDepth = 60; return S.schlafBroeckeln(m, sec); };
+    expect(weg(3 * 3600)).toBeGreaterThan(4);
+    expect(weg(3 * 3600)).toBeGreaterThan(weg(3600));
+    expect(weg(1e6)).toBeCloseTo(2 ** S.SCHLAF_MAX, 5);
+    const m = St.newState(); m.kern.count = 1; m.run.maxDepth = 60; S.rissStep(m, 600);
+    expect(weg(600)).toBeLessThanOrEqual(2 ** m.run.bank!.riss! + 1e-9);
+    s.kern.count = 1; expect(S.schlafRisse(s, 1800)).toBe(0); expect(S.schlafRisse(s, 9 * 3600)).toBe(S.SCHLAF_RISSE);
   });
   it('jeder Traum hat einen Vorteil und einen Haken in Zahlen', () => {
     const b = S.newBank(4), mit = (traum: string, f: (x: typeof b) => number) => f({ ...b, eq: ['hammer', 'stiefel'], lv: { hammer: 6 }, durch: 5, traum });

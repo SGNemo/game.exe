@@ -2,7 +2,7 @@
 // Je Traum ein Ding auf Böden, eins an Decken und eine kleine Traumblase, die langsam durch offene Höhlen steigt (Sheet `traumdeko`).
 // Plätze fest aus der Zelle, Blasen fest aus der Spielzeit: kein Zufallswurf, im Bot läuft nichts davon.
 import { drawSprite, hasAnim } from '../assets';
-import { traumVon } from '../data/schlank';
+import { traeumeVon } from '../data/schlank';
 import { BLOCK } from './field';
 import type { Game } from './game';
 
@@ -22,11 +22,12 @@ export function traumBlase(fx: number, fy: number, t: number): { x: number; hoch
 }
 
 export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
-  const tr = traumVon(g.s), f = g.field, v = g.view;
-  if (!tr || !hasAnim('traumdeko', tr.id + '_boden') || g.zoom < 1.4 || v.y1 < 0 || v.y0 > f.height) return;
+  const tr = traeumeVon(g.s), f = g.field, v = g.view;
+  if (!tr.length || !hasAnim('traumdeko', tr[0].id + '_boden') || g.zoom < 1.4 || v.y1 < 0 || v.y0 > f.height) return;
   const c0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK)), c1 = Math.min(f.cols - 1, Math.floor((v.x1 - f.left) / BLOCK));
   const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.floor(v.y1 / BLOCK));
   const frei = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
+  const von = (n: number) => tr[Math.abs(n) % tr.length].id; // zwei Träume auf einmal: gemischt
   const fackeln = g.shownTorches();
   for (let y = r0; y <= r1; y++) {
     const reihe = f.layer * 41 + y;
@@ -36,8 +37,8 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
       const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
       if (g.fogAt(cx, cy) || fackeln.some(([X, Y]) => Math.abs(X - cx) < BLOCK * 1.2 && Math.abs(Y - cy) < BLOCK * 1.2)) continue;
       const unten = f.at(x, y + 1), oben = f.at(x, y - 1);
-      if (bo && unten >= 0 && (f.isAlive(unten) || f.solid[unten]) && !g.rockscape.dingAuf(x, y + 1) && !g.rockscape.sceneNear(x, y, 1) && !f.build[f.at(x, y)] && !g.rockscape.busyAbove({ id: '' as never, x, y: y + 1, w: 1 })) drawSprite(ctx, 'traumdeko', tr.id + '_boden', 0, cx, cy);
-      else if (de && oben >= 0 && (f.isAlive(oben) || f.solid[oben])) drawSprite(ctx, 'traumdeko', tr.id + '_decke', 0, cx, cy);
+      if (bo && unten >= 0 && (f.isAlive(unten) || f.solid[unten]) && !g.rockscape.dingAuf(x, y + 1) && !g.rockscape.sceneNear(x, y, 1) && !f.build[f.at(x, y)] && !g.rockscape.busyAbove({ id: '' as never, x, y: y + 1, w: 1 })) drawSprite(ctx, 'traumdeko', von(x + y) + '_boden', 0, cx, cy);
+      else if (de && oben >= 0 && (f.isAlive(oben) || f.solid[oben])) drawSprite(ctx, 'traumdeko', von(x + y) + '_decke', 0, cx, cy);
     }
   }
   const [bw, bh] = BLASEN_FELD;
@@ -54,7 +55,7 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
     if (g.fogAt(X, Y) || !platz(Y)) continue;
     // vor einem Hindernis wird sie blass, statt auf einmal zu verschwinden
     ctx.globalAlpha = Math.max(0.2, Math.round(b.a * (platz(Y - 8) + platz(Y + 8) + platz(Y - 14) + platz(Y + 14))) / 4) * 0.9;
-    drawSprite(ctx, 'traumdeko', tr.id + '_blase', 0, Math.round(X), Math.round(Y));
+    drawSprite(ctx, 'traumdeko', von(fx + fy) + '_blase', 0, Math.round(X), Math.round(Y));
     ctx.globalAlpha = 1;
   }
 }

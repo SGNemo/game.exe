@@ -157,11 +157,14 @@ export interface BankState {
   /** Geschenke des Ur-Krümels (Kopie aus s.kern.ur, gelten in jedem Lauf) */
   ur?: string[];
   /** Traum dieses Laufs (ab dem 2. Lauf) */
+  /** Traum dieses Laufs; nach dem Ende zwei auf einmal: `riese+lied` */
   traum?: string;
 }
+/** Träumt er in diesem Lauf (auch) davon? */
+export const traeumt = (b: BankState | undefined, id: string) => !!b?.traum && b.traum.split('+').includes(id);
 export const newBank = (seed = Math.floor(Math.random() * 1e6)): BankState => ({ eq: [], lv: {}, n: 0, frei: 0, durch: 0, schmelz: 0, seed });
 export function bankOf(s: GameState): BankState {
-  if (!s.run.bank) { s.run.bank = newBank(); geschenkeEinrichten(s); s.run.bank.frei += fixTraeume(s.kern?.traum).length; }
+  if (!s.run.bank) { s.run.bank = newBank(); geschenkeEinrichten(s); s.run.bank.frei += fixTraeume(s.kern?.traum).length + Math.floor(fixMischungen(s.kern?.misch).length / MISCH_JE); }
   return s.run.bank;
 }
 /** Die Werkbank kommt, sobald die erste Decke in Sicht ist. */
@@ -170,23 +173,23 @@ export const bankOffen = (s: GameState) => SLIM && (s.run?.maxDepth || 0) >= BAN
 /** Plätze: einer am Anfang, ein weiterer nach der 1., 3. und 5. Decke. */
 export const PLAETZE_NACH = [1, 3, 5];
 /** Nach welchen Decken es einen weiteren Platz gibt (Traum vom Riesen: nur der erste). */
-export const plaetzeNach = (b?: BankState) => (b?.traum === 'riese' ? PLAETZE_NACH.slice(0, 1) : PLAETZE_NACH);
-export const plaetze = (durch: number, b?: BankState) => 1 + plaetzeNach(b).filter(n => durch >= n).length + (hat(b, 'platz') ? 1 : 0) + (b?.traum === 'gewusel' ? GEWUSEL : 0);
+export const plaetzeNach = (b?: BankState) => (traeumt(b, 'riese') ? PLAETZE_NACH.slice(0, 1) : PLAETZE_NACH);
+export const plaetze = (durch: number, b?: BankState) => 1 + plaetzeNach(b).filter(n => durch >= n).length + (hat(b, 'platz') ? 1 : 0) + (traeumt(b, 'gewusel') ? GEWUSEL : 0);
 export const werkzeugDa = (s: GameState, w: WerkzeugDef) => deckenDurch(s.run?.maxDepth || 0) >= w.ab;
 /** Zwei gleiche nebeneinander helfen sich: je weiterem eingespannten Werkzeug derselben Sorte +2 Stufen. */
 export const GESPANN = 2;
 /** Stärke eines Werkzeugs (>= 1), eingespannt oder als Vorschau mit `eq`. */
 export function staerke(b: BankState, id: string, eq = b.eq): number {
-  const w = WERKZEUG_BY_ID[id], paar = b.traum === 'gewusel' ? 0 : hat(b, 'zwilling') ? GESPANN_UR : GESPANN;
-  return 1 + (b.lv[id] || 0) * (b.traum === 'riese' ? RIESE : 1) + paar * eq.filter(o => o !== id && WERKZEUG_BY_ID[o]?.tag === w.tag).length;
+  const w = WERKZEUG_BY_ID[id], paar = traeumt(b, 'gewusel') ? 0 : hat(b, 'zwilling') ? GESPANN_UR : GESPANN;
+  return 1 + (b.lv[id] || 0) * (traeumt(b, 'riese') ? RIESE : 1) + paar * eq.filter(o => o !== id && WERKZEUG_BY_ID[o]?.tag === w.tag).length;
 }
 /** Jede gekaufte Stufe macht alle nächsten teurer, egal für welches Werkzeug. */
 export const STUFE_START = 60;
 export const STUFE_WACHS = 1.95;
-export const stufenPreis = (b: BankState) => b.traum === 'geschenk' ? Infinity : Math.ceil(STUFE_START * pow(STUFE_WACHS, b.n));
+export const stufenPreis = (b: BankState) => traeumt(b, 'geschenk') ? Infinity : Math.ceil(STUFE_START * pow(STUFE_WACHS, b.n));
 /** Geschenk je durchbrochener Decke */
 export const GESCHENK = 2;
-export const geschenkVon = (b?: BankState) => (b?.traum === 'geschenk' ? GESCHENK_TRAUM : GESCHENK);
+export const geschenkVon = (b?: BankState) => (traeumt(b, 'geschenk') ? GESCHENK_TRAUM : GESCHENK);
 
 /** Stufe kaufen (oder eine Gratis-Stufe setzen). */
 export function stufeKaufen(s: GameState, id: string): boolean {
@@ -227,7 +230,7 @@ export function einschmelzen(s: GameState): boolean {
 export function deckenPruefen(s: GameState): number[] {
   if (!SLIM) return [];
   const n = deckenDurch(s.run.maxDepth), out: number[] = [];
-  if (n > 0 && traumOffen(s)) traumNehmen(s, traumWahl(s).find(t => t.id !== 'klopf')?.id ?? ''); // niemand hat gewählt: er träumt von selbst etwas (nie den Traum, der Klicks braucht)
+  if (n > 0 && traumOffen(s)) traumNehmen(s, traumWahl(s).find(w => !w.some(t => t.id === 'klopf'))?.map(t => t.id).join('+') ?? ''); // niemand hat gewählt: er träumt von selbst etwas (nie den Traum, der Klicks braucht)
   const b = bankOf(s);
   while (b.durch < n) { out.push(b.durch); b.durch++; b.frei += geschenkVon(b); b.schmelz = hat(b, 'esse') ? 3 : 1; }
   return out;
@@ -238,9 +241,9 @@ export function deckeMult(b: BankState | undefined, k: number): number {
   if (!b) return 1;
   const t = schwaechen(b, k);
   let m = 1;
-  for (const id of b.eq) if (t.includes(WERKZEUG_BY_ID[id]?.tag)) m += (1.2 + 0.25 * staerke(b, id)) * (b.traum === 'stur' ? 2.5 : 1);
-  if (b.traum === 'lied') m /= LIED;
-  if (b.traum === 'teig') m /= TEIG;
+  for (const id of b.eq) if (t.includes(WERKZEUG_BY_ID[id]?.tag)) m += (1.2 + 0.25 * staerke(b, id)) * (traeumt(b, 'stur') ? 2.5 : 1);
+  if (traeumt(b, 'lied')) m /= LIED;
+  if (traeumt(b, 'teig')) m /= TEIG;
   return m * (k < MUERB_BIS && hat(b, 'muerb') ? MUERB : 1);
 }
 // Vorarbeit: Wer an einer Wand steht, hämmert sie mit der Zeit mürbe. Wie schnell, sagt allein die Werkbank (passende Werkzeuge),
@@ -255,9 +258,9 @@ export const RISS_TEMPO = [0.4, 2];
 export const RISS_BLEIBT = 0.5;
 export const passende = (b: BankState, k: number) => { const t = schwaechen(b, k); return b.eq.filter(id => t.includes(WERKZEUG_BY_ID[id]?.tag)).length; };
 export const rissTempo = (b: BankState, k: number) => {
-  const teil = Math.min(1, passende(b, k) / (plaetze(b.durch, b) - (b.traum === 'gewusel' ? GEWUSEL : b.traum === 'riese' && b.durch > 2 ? -1 : 0))); // mehr oder weniger Plätze verschieben das Tempo nicht von allein
-  if (b.traum === 'stur') return STUR[0] + (STUR[1] - STUR[0]) * Math.pow(teil, 1.5);
-  return (RISS_TEMPO[0] + (RISS_TEMPO[1] - RISS_TEMPO[0]) * teil) * (b.traum === 'klopf' ? 0.6 : b.traum === 'winter' ? WINTER : 1);
+  const teil = Math.min(1, passende(b, k) / (plaetze(b.durch, b) - (traeumt(b, 'gewusel') ? GEWUSEL : traeumt(b, 'riese') && b.durch > 2 ? -1 : 0))); // mehr oder weniger Plätze verschieben das Tempo nicht von allein
+  const [von, bis] = traeumt(b, 'stur') ? STUR : RISS_TEMPO;
+  return (von + (bis - von) * (traeumt(b, 'stur') ? Math.pow(teil, 1.5) : teil)) * (traeumt(b, 'klopf') ? 0.6 : traeumt(b, 'winter') ? WINTER : 1);
 };
 /** Minuten bis zur nächsten Verdopplung beim jetzigen Tempo. */
 export const rissMinuten = (b: BankState, k: number) => (lage === DECKEN ? RISS_MIN : RISS_MIN_SPAETER)[Math.min(k, RISS_MIN.length - 1)] / rissTempo(b, k);
@@ -269,11 +272,23 @@ export function etappeBroeckelt(s: GameState): boolean {
   b.riss = Math.min(40, (b.riss || 0) + ETAPPE_RISS);
   return true;
 }
+/** Wiederkommen (ab Lauf 2): während das Spiel zu ist, bröckelt das Gestein an der jetzigen Stelle weiter, nie schneller als beim Zuschauen
+ *  und höchstens SCHLAF_MAX Verdopplungen. Durch eine Decke kommt dabei niemand, das machen die Krümel danach. Gibt zurück, wievielmal weicher es ist. */
+export const SCHLAF_JE = 1.5, SCHLAF_MAX = 4, SCHLAF_RISSE = 3;
+export function schlafBroeckeln(s: GameState, sec: number): number {
+  if (!SLIM || s.kern.count < 1 || !(sec > 0)) return 1;
+  rissStep(s, 0);
+  const b = bankOf(s), alt = b.riss || 0;
+  b.riss = Math.min(40, alt + Math.min(SCHLAF_MAX, SCHLAF_JE * Math.sqrt(sec / 3600), sec / 60 / rissMinuten(b, deckenDurch(s.run.maxDepth))));
+  return pow(2, b.riss - alt);
+}
+/** Dazu warten nach einer Pause goldene Risse direkt hintereinander: einer je Stunde. */
+export const schlafRisse = (s: GameState, sec: number) => (SLIM && s.kern.count > 0 && Number.isFinite(klopfPause(s.run.bank)) ? Math.min(SCHLAF_RISSE, Math.floor(sec / 3600)) : 0);
 /** Weiche Stelle: alle so viele Sekunden zeigt sich eine im Gestein; ein Klick darauf bringt so viele Sekunden Vorarbeit auf einmal. Von selbst passiert nichts. */
 export const KLOPF_PAUSE = 180;
 export const KLOPF_SEK = 60;
-export const klopfPause = (b?: BankState) => (b?.traum === 'winter' ? Infinity : b?.traum === 'klopf' ? 60 : KLOPF_PAUSE);
-export const klopfSek = (b?: BankState) => (b?.traum === 'klopf' ? 120 : KLOPF_SEK);
+export const klopfPause = (b?: BankState) => (traeumt(b, 'winter') ? Infinity : traeumt(b, 'klopf') ? 60 : KLOPF_PAUSE);
+export const klopfSek = (b?: BankState) => (traeumt(b, 'klopf') ? 120 : KLOPF_SEK);
 /** Stelle getroffen: Vorarbeit springt vor. Gibt die neue Wirkung gegenüber vorher zurück (z. B. 1,3 = 30 % weicher). */
 export function klopfen(s: GameState): number {
   const b = bankOf(s), k = deckenDurch(s.run.maxDepth), alt = b.riss || 0;
@@ -334,7 +349,7 @@ export function fixBank(v: unknown): BankState | undefined {
   const lv: Record<string, number> = {};
   for (const [k, n] of Object.entries(o.lv || {})) if (WERKZEUG_BY_ID[k] && num(n)) lv[k] = num(n);
   const eq = [...new Set((Array.isArray(o.eq) ? o.eq : []).filter(id => WERKZEUG_BY_ID[id]))];
-  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur), ...(TRAUM_BY_ID[o.traum!] && { traum: o.traum }),
+  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur), ...(typeof o.traum === 'string' && (TRAUM_BY_ID[o.traum] || MISCHUNGEN.includes(o.traum)) && { traum: o.traum }),
     ...(Number(o.riss) > 0 && { riss: Math.min(40, Number(o.riss)), rissK: num(o.rissK), rissAlt: Math.max(0, Math.min(40, Number(o.rissAlt) || 0)) }) };
 }
 
@@ -357,7 +372,7 @@ const hat = (b: BankState | undefined, id: string) => !!b?.ur?.includes(id);
 export const fixUr = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).filter(id => typeof id === 'string' && UR_BY_ID[id]))] as string[];
 /** Schwächen einer Decke (mit „Feines Gehör“ zwei). */
 export function schwaechen(b: BankState, k: number): Tag[] {
-  const t = b.traum === 'lied' ? TAGS[b.seed % 3] : schwaeche(b.seed, k);
+  const t = traeumt(b, 'lied') ? TAGS[b.seed % 3] : schwaeche(b.seed, k);
   return hat(b, 'gehoer') ? [t, TAGS[(TAGS.indexOf(t) + 1 + (b.seed + k) % 2) % 3]] : [t];
 }
 /** Neuer Lauf oder neues Geschenk: Werkbank kennt die Geschenke, Erbstücke liegen bereit. */
@@ -400,28 +415,47 @@ export const TRAEUME: Traum[] = [
 ];
 export const TRAUM_BY_ID: Record<string, Traum> = Object.fromEntries(TRAEUME.map(t => [t.id, t]));
 export const fixTraeume = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).filter(id => typeof id === 'string' && TRAUM_BY_ID[id]))] as string[];
-export const traumVon = (s: GameState): Traum | undefined => (SLIM ? TRAUM_BY_ID[s.run.bank?.traum || ''] : undefined);
+/** Nach dem Ende träumt er zwei Träume auf einmal. Diese Paare heben sich auf oder werden zu hart, die gibt es nicht. */
+const NIE = new Set(['klopf+winter', 'riese+gewusel', 'lied+teig']);
+export const MISCHUNGEN: string[] = TRAEUME.flatMap((a, i) => TRAEUME.slice(i + 1).map(b => `${a.id}+${b.id}`)).filter(p => !NIE.has(p));
+/** So viele neue Mischungen bringen eine Gratis-Stufe mehr zum Laufstart (je Mischung eine machte die Läufe halb so lang). */
+export const MISCH_JE = 5;
+export const fixMischungen = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).filter(p => MISCHUNGEN.includes(p)))] as string[];
+/** Alle Träume dieses Laufs (einer, nach dem Ende zwei); traumVon = der erste davon. */
+export const traeumeVon = (s: GameState): Traum[] => (SLIM && s.run.bank?.traum ? s.run.bank.traum.split('+').map(id => TRAUM_BY_ID[id]).filter(Boolean) : []);
+export const traumVon = (s: GameState): Traum | undefined => traeumeVon(s)[0];
+/** „Traum vom Riesen und vom Dickkopf“ */
+export const traumName = (l: Traum[]) => l.map((t, i) => (i ? t.name.replace('Traum ', '') : t.name)).join(' und ');
 /** Wartet eine Wahl? Nur vor der ersten Decke des Laufs. */
 export const traumOffen = (s: GameState) => SLIM && s.kern.count > 0 && !s.run.bank?.traum && !(s.run.bank?.durch);
-/** Zwei noch nicht erfüllte Träume (fest je Lauf); sind alle erfüllt, alle acht. */
-export function traumWahl(s: GameState): Traum[] {
-  const da = fixTraeume(s.kern.traum), rest = TRAEUME.filter(t => !da.includes(t.id));
-  if (!rest.length) return TRAEUME;
-  const r = (t: Traum) => { const x = Math.sin((s.kern.total + 3) * 5.13 + s.kern.count * 27.1 + TRAEUME.indexOf(t) * 61.7) * 43758.5453; return x - Math.floor(x); };
-  return rest.sort((a, b) => r(a) - r(b)).slice(0, 2);
+/** Was er anbietet (fest je Lauf). Bis zum Ende: einer von zwei noch nicht erfüllten Träumen. Danach: Mischungen aus zweien,
+ *  zuerst die mit den meisten offenen Träumen; sind alle acht erfüllt, drei zur Wahl. Jedes Angebot ist eine Liste von Träumen. */
+export function traumWahl(s: GameState): Traum[][] {
+  const da = fixTraeume(s.kern.traum);
+  const r = (n: number) => { const x = Math.sin((s.kern.total + 3) * 5.13 + s.kern.count * 27.1 + n * 61.7) * 43758.5453; return x - Math.floor(x); };
+  if (s.kern.count < WECKEN) return TRAEUME.filter(t => !da.includes(t.id)).sort((a, b) => r(TRAEUME.indexOf(a)) - r(TRAEUME.indexOf(b))).slice(0, 2).map(t => [t]);
+  const fertig = fixMischungen(s.kern.misch), neu = (p: string) => (fertig.includes(p) ? -1 : p.split('+').filter(id => !da.includes(id)).length);
+  const liste = MISCHUNGEN.map((p, i) => ({ p, w: neu(p) + r(i) * 0.9 })).sort((a, b) => b.w - a.w), out: string[] = [];
+  // möglichst zwei ganz verschiedene Mischungen, sonst ist es keine Wahl
+  for (const { p } of liste) if (out.length < (da.length >= TRAEUME.length ? 3 : 2) && !out.some(o => o.split('+').some(id => p.split('+').includes(id)))) out.push(p);
+  return out.map(p => p.split('+').map(id => TRAUM_BY_ID[id]));
 }
 export function traumNehmen(s: GameState, id: string): boolean {
-  if (!traumOffen(s) || !traumWahl(s).some(t => t.id === id)) return false;
+  if (!traumOffen(s) || !traumWahl(s).some(w => w.map(t => t.id).join('+') === id)) return false;
   bankOf(s).traum = id;
   return true;
 }
 /** Kernbruch: der Traum dieses Laufs ist erfüllt. */
 export function traumErfuellen(s: GameState): void {
-  const t = traumVon(s);
-  if (t) s.kern.traum = [...new Set([...fixTraeume(s.kern.traum), t.id])];
+  const l = traeumeVon(s);
+  if (l.length) s.kern.traum = [...new Set([...fixTraeume(s.kern.traum), ...l.map(t => t.id)])];
+  if (l.length > 1) s.kern.misch = fixMischungen([...fixMischungen(s.kern.misch), s.run.bank!.traum]);
 }
+/** Ab Lauf 2 kommt unter dem Kern schnell Urgestein: so viel vom Schaden bleibt dort. Ohne es rutschten späte Läufe hunderte Meter
+ *  durch, und der nächste Kern lag dann für immer so tief. */
+export const urgestein = (kernCount: number, unterKern: number) => (kernCount < 1 || unterKern <= 6 ? 1 : pow(4, -(unterKern - 6) / 3));
 /** Wie viel weicher das Gestein zwischen den Decken durch den Traum ist. */
-export const traumWeich = (b?: BankState) => (b?.traum === 'teig' ? TEIG_WEICH : 1);
+export const traumWeich = (b?: BankState) => (traeumt(b, 'teig') ? TEIG_WEICH : 1);
 
 /** Wie wach er ist (Bild). */
 export const urPose = (s: GameState, kern: number): 'schlaf' | 'blinzel' | 'wach' =>

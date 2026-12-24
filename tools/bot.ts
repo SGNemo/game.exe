@@ -383,7 +383,7 @@ function kernbruch(why: string) {
   if (S && got > 0) deckN = 0;
   if (S && got > 0 && S.traumOffen(s)) { // TRAUM=riese|…|keiner erzwingt einen Traum in jedem Lauf (Messen)
     const w = S.traumWahl(s), gut = HAND === '1' ? ['klopf', 'riese', 'stur', 'gewusel', 'teig', 'geschenk', 'lied', 'winter'] : ['winter', 'riese', 'gewusel', 'teig', 'geschenk', 'lied', 'stur', 'klopf'];
-    const id = process.env.TRAUM || (BANK === 'denker' ? gut.find(i => w.some(x => x.id === i))! : w[0].id);
+    const id = process.env.TRAUM || (BANK === 'denker' ? [...w].sort((a, b) => gut.indexOf(a[0].id) - gut.indexOf(b[0].id))[0] : w[0]).map(t => t.id).join('+');
     if (process.env.TRAUM) S.bankOf(s).traum = id; else S.traumNehmen(s, id);
     console.log('TRAUM ' + id);
   }
