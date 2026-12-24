@@ -688,7 +688,7 @@ async function start() {
     txt('stein', fmt(st));
     $('mat-kristall').hidden = !kr;
     txt('kristall', fmt(kr));
-    $('expmap').hidden = !isUnlocked(s, 'expedition');
+    $('expmap').hidden = SLIM || !isUnlocked(s, 'expedition');
     updateForscherHud(s);
     $('mat-holz').hidden = !holz && !game.st.build.ladder;
     $('mat-glibber').hidden = !gl;

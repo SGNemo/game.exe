@@ -311,7 +311,7 @@ const BANK = process.env.BANK || (strat.buy === 'klug' ? 'denker' : 'planlos');
 let bankI = 0, bankLog = '';
 function await_bank() {
   if (!S.bankOffen(s) || BANK === 'nie') return;
-  const b = S.bankOf(s), da = S.WERKZEUGE.filter(w => S.werkzeugDa(s, w)), n = S.plaetze(S.deckenDurch(s.run.maxDepth));
+  const b = S.bankOf(s), da = S.WERKZEUGE.filter(w => S.werkzeugDa(s, w)), n = S.plaetze(S.deckenDurch(s.run.maxDepth), b);
   if (BANK === 'planlos') {
     for (const w of da) if (b.eq.length < n) S.einspannen(s, w.id);
     while (b.frei > 0 || S.stufenPreis(b) <= s.ore) S.stufeKaufen(s, da[bankI++ % da.length].id);
@@ -378,6 +378,7 @@ function kernbruch(why: string) {
   chalLog();
   if (process.env.CHAL) s.chal.next = process.env.CHAL;
   const got = P.doKernbruch(s);
+  if (S && got > 0 && S.urOffen(s)) { const w = S.urWahl(s), gut = ['platz', 'zwilling', 'erbe', 'gehoer', 'muerb', 'esse']; const id = BANK === 'denker' ? gut.find(i => w.some(x => x.id === i))! : w[0].id; S.urNehmen(s, id); bankLog = ''; deckN = 0; console.log('GESCHENK ' + id); }
   if (got <= 0) return;
   g.restartRun();
   rateHist.length = 0; catchHist.length = 0; rateNext = t + 600; // neue Erz-Rate nach dem Kernbruch (ab 0) ist keine Explosion: 10 min Anlauf

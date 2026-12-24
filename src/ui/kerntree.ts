@@ -6,6 +6,7 @@ import { KERN_BY_ID, KERN_UPS, kernUpOpen, type KernUpDef } from '../data/progre
 import { drawSprite, hasAnim } from '../assets';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
+import { slimKern } from '../data/schlank';
 import { effectStep, esc } from './modal';
 
 /** Größe der Szene in Bild-Pixeln (wird ganzzahlig hochskaliert). */
@@ -313,7 +314,7 @@ export function mountKernTree(game: Game, host: HTMLElement, onChange: () => voi
     open: id => kernUpOpen(s, KERN_BY_ID[id]),
     max: id => { const u = KERN_BY_ID[id]; return u.max !== undefined && (s.kern.ups[id] || 0) >= u.max; },
     afford: id => s.kern.shards >= KERN_BY_ID[id].cost(s.kern.ups[id] || 0),
-    shown: () => true,
+    shown: slimKern,
   };
   // Startauswahl: das günstigste, das man sich leisten kann, sonst Kern-Kraft
   const cand = KERN_UPS.filter(u => st.shown(u.id) && st.open(u.id) && !st.max(u.id) && st.afford(u.id)).sort((a, b) => a.cost(st.lvl(a.id)) - b.cost(st.lvl(b.id)));

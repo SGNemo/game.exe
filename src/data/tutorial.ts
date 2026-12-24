@@ -89,7 +89,7 @@ export const UNLOCK_TIPS: TipDef[] = [
     where: 'Im Dorf, oder Upgrade-Leiste: Dorf, Reiter Gebäude', targets: ['world:village', 'tab:bldg'], when: un('dorf') },
   neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste: Mine, Reiter Bauen', ['tab:bau'], task('Kauf ein Bau-Upgrade', boughtIn('Bauen'))),
   neu('packs', 'Packs bringen Karten. Klick zum Öffnen!', 'Knopf „Packs“ oben', ['#btn-packs'], task('Öffne dein erstes Pack', s => (s.packsOpened || 0) >= 1)),
-  neu('monster', 'Monster stören die Krümel. Jäger-Krümel aus Packs halten sie in Schach.', 'Upgrade-Leiste: Mine, Reiter Kampf', ['tab:kampf', 'world:field'], { ...task('Besiege ein Monster', s => (s.monster?.kills || 0) >= 1), cam: 'field' }),
+  neu('monster', 'Monster stören die Krümel. Jäger-Krümel aus Packs halten sie in Schach.', SLIM ? 'Upgrade-Leiste: Mine, Reiter Feld' : 'Upgrade-Leiste: Mine, Reiter Kampf', [SLIM ? 'tab:feld' : 'tab:kampf', 'world:field'], { ...task('Besiege ein Monster', s => (s.monster?.kills || 0) >= 1), cam: 'field' }),
   neu('schaetze', 'Fundstücke aus tiefen Blöcken. Jedes gibt einen Dauer-Bonus.', 'Knopf „Schätze“ oben', ['#btn-treasure'], task('Finde dein erstes Fundstück', s => anyOf(s.relics))),
   neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld'], { cam: 'field' }),
   neu('shiny', 'Selten glitzert ein Shiny-Krümel. Er ist viel stärker.', 'Im Feld', ['world:field']),
@@ -98,7 +98,8 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste: Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),
-  neu('expedition', 'Schick vom Forscherhaus im Dorf Trupps auf Reisen. Hinter Schluchten liegen Seitenstollen.', 'Knopf ⌖ bei den Zoom-Knöpfen, Upgrade-Leiste: Mine, Reiter Welt', ['#expmap', 'tab:welt'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
+  SLIM ? neu('expedition', 'Hinter den Schluchten liegt mehr Erz. Kauf Seitenstollen, dann bauen die Krümel Brücken hinüber.', 'Upgrade-Leiste: Mine, Reiter Feld', ['tab:feld'], task('Kauf Seitenstollen', s => lv(s, 'seitenstollen') >= 1))
+  : neu('expedition', 'Schick vom Forscherhaus im Dorf Trupps auf Reisen. Hinter Schluchten liegen Seitenstollen.', 'Knopf ⌖ bei den Zoom-Knöpfen, Upgrade-Leiste: Mine, Reiter Welt', ['#expmap', 'tab:welt'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
   neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste: Mine, Reiter Welt', ['up:portal', 'tab:welt'], task('Bau das erste Portal', s => lv(s, 'portal') >= 1)),
   neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel'], task('Rubbel dein erstes Los frei', s => (s.gamble?.scratched || 0) >= 1)),
   neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste: Dorf, Reiter Häuser', ['tab:homes', 'tab:bldg'], task('Kauf ein Nachtschicht-Upgrade', boughtIn('Offline'))),

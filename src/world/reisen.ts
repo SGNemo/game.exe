@@ -1,5 +1,6 @@
 // Runde 49: Forscher-Reisen in der Welt (Regeln rein in data/reisen.ts, Fenster ui/forscher.ts).
 // Lässt die Trupps laufen, zahlt Kisten aus und zeigt im Dorf, wie ein Trupp loszieht und heimkommt.
+import { SLIM } from '../data/schlank';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { workerSheet, WORKERS } from '../data/cards';
 import { rankOf } from '../data/expquest';
@@ -34,7 +35,7 @@ export class Reisen {
   get r() { return this.g.s.reise; }
   rank() { return rankOf(this.g.s.expRank?.ruf || 0); }
   tempo() { return 1 + ausstellungBonus(this.g.s.curio).reise; }
-  open() { return isUnlocked(this.g.s, 'expedition'); }
+  open() { return !SLIM && isUnlocked(this.g.s, 'expedition'); }
   private depth() { return this.g.s.totals.maxDepth || 0; }
   ore(l: ReiseLoot) { return l.oreSec ? Math.max(l.oreSec, (this.g.s.oreRate || 0) * l.oreSec) : 0; }
   /** Was eine Kiste gerade wert ist */

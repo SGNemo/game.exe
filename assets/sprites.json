@@ -231242,6 +231242,37 @@
           "fps": 0
         }
       }
+    },
+    "urkruemel": {
+      "file": "sprites/urkruemel.png",
+      "frameW": 72,
+      "frameH": 56,
+      "frames": 8,
+      "animations": {
+        "schlaf": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 2
+        },
+        "blinzel": {
+          "frames": [
+            4,
+            5
+          ],
+          "fps": 1
+        },
+        "wach": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 2
+        }
+      }
     }
   },
   "workers": {

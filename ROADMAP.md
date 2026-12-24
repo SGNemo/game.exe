@@ -15,10 +15,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
-## Schlanke Fassung (Versuch neben dem großen Spiel, v0.10.425)
+## Schlanke Fassung (Versuch neben dem großen Spiel, v0.10.426)
 
-- Fertig: sieben Steindecken als Wände vor jeder Neuheit, Werkbank mit wenigen Plätzen, kleiner Laden, Ziel „Weckt den Ur-Krümel“. Überlegt spielen ist bis zum Kernbruch klar schneller als planlos.
-- Offen: Die Person vergleicht beide Fassungen und entscheidet, was ins große Spiel kommt. Danach: Zeit nach dem Kernbruch, eigener Auftritt des Ur-Krümels, mehr Werkzeuge.
+- Fertig: sieben Steindecken als Wände vor jeder Neuheit, Werkbank mit wenigen Plätzen, kleiner Laden, Ziel „Weckt den Ur-Krümel“. Der Ur-Krümel hat ein Bild, verschenkt nach jedem Kernbruch etwas und bleibt beim vierten wach (Ende nach 13 bis 17 h)
+- Offen: Die Person vergleicht beide Fassungen und entscheidet, was ins große Spiel kommt
+- Ideen: mehr Werkzeuge, stärkerer Abstand zwischen überlegt und planlos ab dem 2. Lauf, große Streuung zwischen Durchgängen kleiner machen
 
 ## Runde 56: Neues Licht in der Mine (v0.10.424)
 

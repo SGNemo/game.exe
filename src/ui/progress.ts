@@ -13,8 +13,8 @@ import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
-import { SLIM } from '../data/schlank';
-import { slimGoal } from './werkbank';
+import { SLIM, WECKEN } from '../data/schlank';
+import { openUr, slimGoal } from './werkbank';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
@@ -160,10 +160,10 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const p = openModal(`
     <h2>Kernbruch</h2>
     ${head}
-    ${unterwegsHtml(s, hold)}
+    ${SLIM ? '' : unterwegsHtml(s, hold)}
     <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
-    ${pane('lauf', sec(kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
+    ${pane('lauf', sec(SLIM ? '' : kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
       <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
       <ul class="kernperks">
         <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ${MEMORY_COST === 0.5 ? 'die Hälfte' : Math.round(MEMORY_COST * 100) + ' %'}.</li>
@@ -248,12 +248,13 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       game.restartRun();
       game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
       sfx('ultra');
-      game.banner = { text: SLIM ? 'Der Ur-Krümel ist wach!' : 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a', keep: true };
+      game.banner = { text: SLIM ? (s.kern.count >= WECKEN ? 'Der Ur-Krümel ist wach!' : 'Der Ur-Krümel wacht auf!') : 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a', keep: true };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
         const rc = s.kern.hist?.[s.kern.hist.length - 1];
-        if (rc) openRecap(game, rc, true, () => openKernMenu(game, 'baum'));
-        else openKernMenu(game, 'baum');
+        const weiter = SLIM ? () => openUr(game, () => openKernMenu(game, 'baum')) : () => openKernMenu(game, 'baum');
+        if (rc) openRecap(game, rc, true, weiter);
+        else weiter();
       }, (BREAK_END - BREAK_PEAK) * 1000 * 0.75);
     }, BREAK_PEAK * 1000);
   });

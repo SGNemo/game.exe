@@ -70,4 +70,45 @@ describe('Schlanke Fassung', () => {
     for (let i = 0; i < f.hp.length; i++) if (f.deckeReihe(f.y(i)) >= 0 && !f.edge[i]) { n++; expect(f.solid[i]).toBe(false); expect(f.special[i]).toBe(''); expect(f.vein[i]).toBe(''); expect(f.hp[i]).toBeGreaterThan(0); }
     expect(n).toBeGreaterThan(15);
   });
+  it('Ur-Krümel: nach jedem der ersten drei Kernbrüche ein Geschenk, beim vierten ist er wach', () => {
+    const s = St.newState();
+    expect(S.urOffen(s)).toBe(0);
+    s.kern.count = 1;
+    expect(S.urOffen(s)).toBe(1);
+    const wahl = S.urWahl(s);
+    expect(wahl).toHaveLength(3);
+    expect(S.urWahl(s).map(w => w.id)).toEqual(wahl.map(w => w.id)); // neu laden würfelt nicht neu
+    expect(S.urNehmen(s, wahl[0].id)).toBe(true);
+    expect(S.urNehmen(s, wahl[1].id)).toBe(false);
+    s.kern.count = 9;
+    expect(S.urOffen(s)).toBe(S.WECKEN - 2);
+    expect(S.urPose(s, 130)).toBe('wach');
+    expect(S.fixUr(['platz', 'platz', 'quatsch', 3])).toEqual(['platz']);
+    expect(St.deserialize(St.serialize(s))!.kern.ur).toEqual([wahl[0].id]);
+  });
+  it('Geschenke wirken: Platz mehr, zwei Schwächen', () => {
+    const b = S.newBank(5);
+    expect(S.schwaechen(b, 2)).toHaveLength(1);
+    const p = S.plaetze(0, b);
+    b.ur = ['platz', 'gehoer'];
+    expect(S.plaetze(0, b)).toBe(p + 1);
+    expect(new Set(S.schwaechen(b, 2)).size).toBe(2);
+  });
+  it('ab dem 2. Lauf wandern die Decken bis kurz über den Kern', () => {
+    try {
+      S.deckenLegen(1, 160);
+      const l = S.deckenLage();
+      expect(l).toHaveLength(7);
+      for (let k = 1; k < 7; k++) expect(l[k]).toBeGreaterThan(l[k - 1] + S.DECKE_DICK);
+      expect(l[6]).toBeLessThan(160);
+      expect(l[6]).toBeGreaterThan(S.DECKEN[6]);
+      expect(S.deckeAt(l[3] - 0.5)).toBe(3);
+    } finally { S.deckenLegen(0, 130); }
+    expect(S.deckenLage()).toEqual(S.DECKEN);
+  });
+  it('in der Mine gibt es nur die Reiter Arbeiter und Feld', async () => {
+    const P = await import('../src/data/places');
+    const tabs = new Set(U.UPGRADES.filter(u => S.slimUpgrade(u.id)).map(u => P.placeOf(u, () => true).tab));
+    for (const t of ['welt', 'bau', 'kampf', 'auto']) expect(tabs.has(t as never)).toBe(false);
+  });
 });

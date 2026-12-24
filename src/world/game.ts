@@ -19,7 +19,7 @@ import { fmt } from '../format';
 import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
+import { buyCheapestKern, canKernbruch, kernDepth, kernStats } from '../data/progress';
 import { DEMO, DEMO_DEPTH, demoHard, demoDone, demoNext, demoRepeat, setDemoHard } from '../data/demo';
 import { rhythmBest } from '../data/rhythm';
 import { PACK_METERS, sleepMats, UPGRADE_BY_ID } from '../data/upgrades';
@@ -94,7 +94,7 @@ import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { renderDecken } from './decken';
-import { DECKEN, deckeMult, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { DECKEN, deckeMult, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -807,6 +807,7 @@ export class Game {
     // kaputte Spielstände (Seitenstollen waren endlos gewachsen): Ebene neu anlegen
     const broken = s.field && (s.field.cols > 200 || s.field.rows > 200) ? s.field : null;
     const f = broken ? null : s.field;
+    if (SLIM) deckenLegen(s.kern.count, kernDepth(s));
     this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, broken?.layer ?? 0, broken?.depth0 ?? 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
@@ -832,6 +833,7 @@ export class Game {
   restartRun() {
     this.relicRun.flushAll(); // Runde 20: getragene Fundstücke gehen nie verloren
     this.st = computeStats(this.s);
+    if (SLIM) deckenLegen(this.s.kern.count, kernDepth(this.s));
     this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
     this.balls = [];
@@ -2433,10 +2435,10 @@ export class Game {
     if (this.headless) return;
     const k = neu[neu.length - 1], f = this.field;
     this.shake = Math.max(this.shake, 6);
-    const y = Math.min(f.height, Math.max(0, (DECKEN[k] - f.depth0) / f.span * f.height));
+    const y = Math.min(f.height, Math.max(0, (deckenLage()[k] - f.depth0) / f.span * f.height));
     for (let n = 0; n < 5; n++) this.boom(f.left + rnd() * f.width, y, 26, 1);
     this.confetti(0, y, 80);
-    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
+    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? '2 Gratis-Stufen · das Gestein darunter ist weich' : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
   }
   /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (nur Steindecken). */
   deckeHilft(i: number): number { if (!SLIM) return 1; const k = this.field.decke(i); return k < 0 ? 1 : deckeMult(this.s.run.bank, k); }
@@ -4762,7 +4764,7 @@ export class Game {
     this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
-    this.stories.update(dt);
+    if (!SLIM) this.stories.update(dt);
     this.weather.update(dt);
     this.villageFx.update(dt);
     this.winter.update(dt);
@@ -4774,7 +4776,7 @@ export class Game {
     this.blocks.update(dt);
     this.zoo.update(dt);
     this.pets.update(dt);
-    this.curios.update(dt);
+    if (!SLIM) this.curios.update(dt);
     this.drusen.update(dt);
     this.regel.update(dt);
     this.cosmos.update(dt);

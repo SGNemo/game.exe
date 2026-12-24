@@ -1,5 +1,6 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { SLIM } from '../data/schlank';
 import { drawBubbleBox } from './bubble';
 import { THEMES_ON } from './scenery';
 import { DORF_RANG, PLATZ_RANK, RANK_DECO, decoShown, dorfRang, FLOWER_SHARE, henCount, lampEvery, pathKind } from '../data/dorfrang';
@@ -764,7 +765,7 @@ export class Village {
 
   /** Runde 13: Musik-Box (Platte dreht sich, solange Musik läuft; sonst gedimmt). */
   /** Runde 49: steht das Forscherhaus schon? */
-  hatForscher() { const s = this.g.s; return isUnlocked(s, 'dorf') && (isUnlocked(s, 'expedition') || curioCount(s) > 0); }
+  hatForscher() { const s = this.g.s; return !SLIM && isUnlocked(s, 'dorf') && (isUnlocked(s, 'expedition') || curioCount(s) > 0); }
   forscherX(): number | null { return this.props.find(p => p.kind === 'forscher')?.x ?? null; }
   /** Forscherhaus: Regal mit den ausgestellten Kuriositäten links, Haus rechts, wartende Kisten vor der Tür. */
   private drawForscher(ctx: CanvasRenderingContext2D, p: EnvProp) {

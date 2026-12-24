@@ -8,8 +8,8 @@
 #panel .wbdecke p { margin: 4px 0 0; font-size: 16px; }
 #panel .wbdecke b { font: 18px Silkscreen, monospace; color: #fff3c8; }
 .wbdecke .gut { color: #9fe3a0; } .wbdecke .matt { color: #ff9a7a; }
-.wbplaetze { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 8px; }
-#panel .wbslot { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; padding: 6px; background: #24163a; border: 2px solid var(--tc, #3a2a55); color: var(--ink); font-family: inherit; font-size: 13px; line-height: 1.2; text-align: left; }
+.wbplaetze { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 10px; margin-bottom: 8px; }
+#panel .wbslot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; min-width: 0; padding: 6px 2px; background: #24163a; border: 2px solid var(--tc, #3a2a55); color: var(--ink); font-family: inherit; font-size: 13px; line-height: 1.2; text-align: center; letter-spacing: 0; }
 #panel .wbslot.frei { border-style: dashed; border-color: #ffcf6a; color: #ffe08a; }
 #panel .wbslot.zu { border-color: #2a1c40; color: var(--dim); background: #140c22; font-size: 14px; }
 #panel .wbslot.raus { outline: 2px solid #ffcf6a; outline-offset: 2px; }
@@ -26,3 +26,14 @@
 .wbkarte li strong { color: #fff3c8; } .wbkarte li i { font-style: normal; color: #9fe3a0; }
 .wbbtn { display: flex; flex-direction: column; gap: 6px; } #panel .wbbtn button { width: 100%; margin: 0; padding: 7px 6px; font-size: 12px; letter-spacing: 0; }
 @media (max-width: 900px) { .wbkarten { grid-template-columns: 1fr; } .wbplaetze { grid-template-columns: repeat(2, 1fr); } }
+/* Der Ur-Krümel: groß in seinem Fenster, klein über der Decke in der Werkbank und in der Ziel-Leiste */
+.wbdecke { min-height: 104px; }
+.wbdecke [data-ur] { float: right; margin: -4px 0 0 14px; }
+.urszene { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 8px 0 14px; padding: 16px; background: linear-gradient(#1a1030, #2a1a2c); border: 2px solid #3a2a55; }
+[data-ur] { display: block; flex: none; }
+[data-ur] canvas, #goal .gur canvas { display: block; image-rendering: pixelated; }
+#panel .urtext, #panel .urtext p { font-size: 17px; }
+#panel .urtext b { color: #ffe08a; }
+#goal[data-ur] { grid-template-columns: auto 1fr auto; }
+#goal[data-ur] .bar, #goal[data-ur] small { grid-column: 1 / 3; }
+#goal .gur { grid-column: 3; grid-row: 1 / 4; }

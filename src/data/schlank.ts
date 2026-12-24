@@ -37,7 +37,7 @@ export const DECKEN = [7, 16, 29, 46, 67, 90, 114];
 /** So dick ist eine Decke (Meter). */
 export const DECKE_DICK = 1;
 /** So viel zäher als das Gestein daneben. */
-export const DECKE_HP = [8, 8, 8, 8, 9, 10, 12];
+export const DECKE_HP = [8, 8, 8, 8, 8, 14, 18];
 /** Was hinter jeder Decke steckt (Freischaltung, Name). */
 export const HINTER: [string, string][] = [
   ['packs', 'Booster-Packs'], ['dorf', 'das Dorf'], ['monster', 'Monster'], ['gamble', 'der Glücksautomat'],
@@ -49,28 +49,40 @@ export const SCHLAF = [
   'Er blinzelt.', 'Er gähnt, und die Mine wackelt.', 'Nur noch die Schale trennt euch.',
 ];
 
+/** Ab dem 2. Lauf liegen die Decken verteilt bis kurz über dem (tieferen) Kern: was man kennt, geht schnell, die Wände kommen dort, wo es zäh wird. */
+export const LAGE_SPAETER = [0.14, 0.3, 0.45, 0.6, 0.73, 0.85, 0.95];
+let lage: number[] = DECKEN;
+/** Lauf beginnt (oder Spielstand geladen): wo liegen die Decken diesmal? */
+export function deckenLegen(kernCount: number, kern: number): void {
+  lage = kernCount > 0 ? LAGE_SPAETER.map(f => Math.round(f * kern)) : DECKEN;
+}
+export const deckenLage = (): readonly number[] => lage;
 /** Nummer der nächsten Decke bei dieser Tiefe (= so viele sind durchbrochen). */
 export function deckenDurch(depth: number): number {
   let n = 0;
-  while (n < DECKEN.length && depth >= DECKEN[n]) n++;
+  while (n < lage.length && depth >= lage[n]) n++;
   return n;
 }
 /** Gehört diese Tiefe zu einer Decke? Nummer oder -1. */
 export function deckeAt(depth: number): number {
-  for (let k = 0; k < DECKEN.length; k++) if (depth >= DECKEN[k] - DECKE_DICK - 1e-6 && depth < DECKEN[k] - 1e-6) return k;
+  for (let k = 0; k < lage.length; k++) if (depth >= lage[k] - DECKE_DICK - 1e-6 && depth < lage[k] - 1e-6) return k;
   return -1;
 }
 /** Direkt hinter einer Decke ist das Gestein so viel weicher; bis zur nächsten Decke steigt es wieder auf normal. */
 export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
-export const ABSCHNITT_HP = [3.5, 12, 14, 24, 17, 60, 80, 40];
+export const ABSCHNITT_HP = [3.5, 12, 14, 9, 10, 45, 50, 8];
+/** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
+export const ABSCHNITT_SPAETER = [3.5, 6, 6, 8, 8, 10, 12, 8];
+export const DECKE_SPAETER = 0.5;
 /** Härte-Faktor der schlanken Fassung. */
 export function slimHp(depth: number): number {
   const d = deckeAt(depth);
-  if (d >= 0) return DECKE_HP[d] * ABSCHNITT_HP[d];
-  const n = deckenDurch(depth), g = ABSCHNITT_HP[n];
-  if (n === 0 || n >= DECKEN.length) return g;
-  const a = DECKEN[n - 1], b = DECKEN[n] - DECKE_DICK;
+  const spaet = lage !== DECKEN, hp = spaet ? ABSCHNITT_SPAETER : ABSCHNITT_HP;
+  if (d >= 0) return DECKE_HP[d] * hp[d] * (spaet ? DECKE_SPAETER : 1);
+  const n = deckenDurch(depth), g = hp[n];
+  if (n === 0 || n >= lage.length) return g;
+  const a = lage[n - 1], b = lage[n] - DECKE_DICK;
   return g * Math.pow(WEICH, 1 - Math.min(1, (depth - a) / (b - a)));
 }
 /** Schwäche jeder Decke in diesem Lauf: die erste ist immer Wucht (Einstieg), danach nie zweimal dieselbe. */
@@ -138,22 +150,27 @@ export interface BankState {
   schmelz: number;
   /** Saat für die Schwächen */
   seed: number;
+  /** Geschenke des Ur-Krümels (Kopie aus s.kern.ur, gelten in jedem Lauf) */
+  ur?: string[];
 }
 export const newBank = (seed = Math.floor(Math.random() * 1e6)): BankState => ({ eq: [], lv: {}, n: 0, frei: 0, durch: 0, schmelz: 0, seed });
-export function bankOf(s: GameState): BankState { return (s.run.bank ??= newBank()); }
+export function bankOf(s: GameState): BankState {
+  if (!s.run.bank) { s.run.bank = newBank(); geschenkeEinrichten(s); }
+  return s.run.bank;
+}
 /** Die Werkbank kommt, sobald die erste Decke in Sicht ist. */
 export const BANK_AB = 3;
 export const bankOffen = (s: GameState) => SLIM && (s.run?.maxDepth || 0) >= BANK_AB;
 /** Plätze: einer am Anfang, ein weiterer nach der 1., 3. und 5. Decke. */
 export const PLAETZE_NACH = [1, 3, 5];
-export const plaetze = (durch: number) => 1 + PLAETZE_NACH.filter(n => durch >= n).length;
+export const plaetze = (durch: number, b?: BankState) => 1 + PLAETZE_NACH.filter(n => durch >= n).length + (hat(b, 'platz') ? 1 : 0);
 export const werkzeugDa = (s: GameState, w: WerkzeugDef) => deckenDurch(s.run?.maxDepth || 0) >= w.ab;
 /** Zwei gleiche nebeneinander helfen sich: je weiterem eingespannten Werkzeug derselben Sorte +2 Stufen. */
 export const GESPANN = 2;
 /** Stärke eines Werkzeugs (>= 1), eingespannt oder als Vorschau mit `eq`. */
 export function staerke(b: BankState, id: string, eq = b.eq): number {
   const w = WERKZEUG_BY_ID[id];
-  return 1 + (b.lv[id] || 0) + GESPANN * eq.filter(o => o !== id && WERKZEUG_BY_ID[o]?.tag === w.tag).length;
+  return 1 + (b.lv[id] || 0) + (hat(b, 'zwilling') ? GESPANN_UR : GESPANN) * eq.filter(o => o !== id && WERKZEUG_BY_ID[o]?.tag === w.tag).length;
 }
 /** Jede gekaufte Stufe macht alle nächsten teurer, egal für welches Werkzeug. */
 export const STUFE_START = 60;
@@ -179,7 +196,7 @@ export function stufeKaufen(s: GameState, id: string): boolean {
 export function einspannen(s: GameState, id: string, raus?: string): boolean {
   const b = bankOf(s), w = WERKZEUG_BY_ID[id];
   if (!w || !werkzeugDa(s, w) || b.eq.includes(id)) return false;
-  const max = plaetze(deckenDurch(s.run.maxDepth));
+  const max = plaetze(deckenDurch(s.run.maxDepth), b);
   if (b.eq.length >= max) {
     const at = raus ? b.eq.indexOf(raus) : b.eq.length - 1;
     if (at < 0) return false;
@@ -201,17 +218,17 @@ export function einschmelzen(s: GameState): boolean {
 export function deckenPruefen(s: GameState): number[] {
   if (!SLIM) return [];
   const b = bankOf(s), n = deckenDurch(s.run.maxDepth), out: number[] = [];
-  while (b.durch < n) { out.push(b.durch); b.durch++; b.frei += GESCHENK; b.schmelz = 1; }
+  while (b.durch < n) { out.push(b.durch); b.durch++; b.frei += GESCHENK; b.schmelz = hat(b, 'esse') ? 3 : 1; }
   return out;
 }
 
 /** Schaden auf eine Decke: Werkzeuge mit der passenden Sorte zählen stark. */
 export function deckeMult(b: BankState | undefined, k: number): number {
   if (!b) return 1;
-  const t = schwaeche(b.seed, k);
+  const t = schwaechen(b, k);
   let m = 1;
-  for (const id of b.eq) if (WERKZEUG_BY_ID[id]?.tag === t) m += 1.2 + 0.25 * staerke(b, id);
-  return m;
+  for (const id of b.eq) if (t.includes(WERKZEUG_BY_ID[id]?.tag)) m += 1.2 + 0.25 * staerke(b, id);
+  return m * (k < MUERB_BIS && hat(b, 'muerb') ? MUERB : 1);
 }
 /** Wirkung der eingespannten Werkzeuge, im selben Format wie die Lauf-Boni des großen Spiels. */
 export function bankStats(b: BankState | undefined): BoonStats {
@@ -252,17 +269,67 @@ export function fixBank(v: unknown): BankState | undefined {
   const lv: Record<string, number> = {};
   for (const [k, n] of Object.entries(o.lv || {})) if (WERKZEUG_BY_ID[k] && num(n)) lv[k] = num(n);
   const eq = [...new Set((Array.isArray(o.eq) ? o.eq : []).filter(id => WERKZEUG_BY_ID[id]))];
-  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed) };
+  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur) };
 }
+
+// ---------------- Nach dem Kernbruch: der Ur-Krümel ----------------
+/** So oft muss man ihn wecken, dann bleibt er wach (= Ende der schlanken Fassung, weiterspielen geht). */
+export const WECKEN = 4;
+/** Jedes Wecken bringt ein Geschenk für immer: eins aus dreien, das die Werkbank anders spielen lässt. */
+export interface UrGeschenk { id: string; name: string; text: string; icon: string }
+export const UR_GESCHENKE: UrGeschenk[] = [
+  { id: 'platz', name: 'Längere Werkbank', icon: 'wb_hammer', text: 'Von Anfang an ein Platz mehr.' },
+  { id: 'erbe', name: 'Erbstücke', icon: 'wb_kessel', text: 'Jeder Lauf beginnt mit 8 Gratis-Stufen.' },
+  { id: 'muerb', name: 'Mürbe Decken', icon: 'wb_kanone', text: 'Die ersten vier Steindecken sind kaum noch hart.' },
+  { id: 'zwilling', name: 'Zwillingsgriff', icon: 'wb_glocke', text: 'Werkzeuge derselben Sorte helfen sich doppelt so stark.' },
+  { id: 'gehoer', name: 'Feines Gehör', icon: 'wb_gabel', text: 'Jede Steindecke hat zwei Schwächen statt einer.' },
+  { id: 'esse', name: 'Ewige Glut', icon: 'wb_donner', text: 'Nach jeder Steindecke darfst du dreimal einschmelzen.' },
+];
+export const UR_BY_ID: Record<string, UrGeschenk> = Object.fromEntries(UR_GESCHENKE.map(g => [g.id, g]));
+export const GESPANN_UR = 4, ERBE = 8, MUERB = 6, MUERB_BIS = 4;
+const hat = (b: BankState | undefined, id: string) => !!b?.ur?.includes(id);
+export const fixUr = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).filter(id => typeof id === 'string' && UR_BY_ID[id]))] as string[];
+/** Schwächen einer Decke (mit „Feines Gehör“ zwei). */
+export function schwaechen(b: BankState, k: number): Tag[] {
+  const t = schwaeche(b.seed, k);
+  return hat(b, 'gehoer') ? [t, TAGS[(TAGS.indexOf(t) + 1 + (b.seed + k) % 2) % 3]] : [t];
+}
+/** Neuer Lauf oder neues Geschenk: Werkbank kennt die Geschenke, Erbstücke liegen bereit. */
+function geschenkeEinrichten(s: GameState): void {
+  const b = s.run.bank!, neu = fixUr(s.kern?.ur);
+  if (neu.includes('erbe') && !hat(b, 'erbe')) b.frei += ERBE;
+  b.ur = neu;
+}
+/** Wie viele Geschenke noch zu wählen sind (nach dem letzten Wecken gibt es keins mehr, da ist er wach). */
+export const urOffen = (s: GameState) => (SLIM ? Math.max(0, Math.min(WECKEN - 1, s.kern.count) - fixUr(s.kern.ur).length) : 0);
+/** Die drei Geschenke zur Wahl: fest je Spielstand und Anzahl, damit Neuladen nichts ändert. */
+export function urWahl(s: GameState): UrGeschenk[] {
+  const da = fixUr(s.kern.ur), rest = UR_GESCHENKE.filter(g => !da.includes(g.id));
+  const r = (g: UrGeschenk) => { const x = Math.sin((s.kern.total + 7) * 3.77 + da.length * 41.3 + UR_GESCHENKE.indexOf(g) * 78.233) * 43758.5453; return x - Math.floor(x); };
+  return rest.sort((a, b) => r(a) - r(b)).slice(0, 3);
+}
+export function urNehmen(s: GameState, id: string): boolean {
+  if (!urOffen(s) || !urWahl(s).some(g => g.id === id)) return false;
+  bankOf(s);
+  s.kern.ur = [...fixUr(s.kern.ur), id];
+  geschenkeEinrichten(s);
+  return true;
+}
+/** Wie wach er ist (Bild). */
+export const urPose = (s: GameState, kern: number): 'schlaf' | 'blinzel' | 'wach' =>
+  s.kern.count >= WECKEN || s.run.maxDepth >= kern ? 'wach' : deckenDurch(s.run.maxDepth) >= 5 ? 'blinzel' : 'schlaf';
+/** Kern-Upgrades, deren Spielbereich es hier nicht gibt. */
+const KERN_AUS = new Set(['k_board2', 'k_trap', 'k_bell', 'k_reel4']);
+export const slimKern = (id: string) => !SLIM || !KERN_AUS.has(id);
 
 // ---------------- Was es in der schlanken Fassung noch gibt ----------------
 /** Upgrades im Laden (großes Spiel: über 200). */
-const UPS = new Set(['more', 'teeth', 'bite', 'wings', 'rest', 'pick', 'swarm',
+const UPS = new Set(['more', 'teeth', 'bite', 'wings', 'rest', 'pick',
   'store', 'bins', 'boardrows', 'peghit', 'goldpeg', 'splitpeg', 'trichter',
   'oreveins', 'veins', 'newore', 'field', 'bombblk',
-  'house', 'beds', 'campfire', 'smithy', 'stall', 'tavern', 'houselvl',
-  'packcost', 'luck', 'jaegerheuer', 'schwert', 'jackpot', 'slotluck',
-  'seitenstollen', 'brueckentrupp', 'scanner', 'dietrich', 'leckerli']);
+  'house', 'beds', 'campfire', 'smithy', 'stall', 'tavern',
+  'packcost', 'luck', 'jaegerheuer', 'schwert', 'jackpot',
+  'seitenstollen', 'brueckentrupp', 'leckerli']);
 export const slimUpgrade = (id: string) => !SLIM || UPS.has(id);
 export const SLIM_UPS = [...UPS];
 /** Karten in den Packs: 15 Krümel-Arten und ein paar Kräfte. */

@@ -3,6 +3,7 @@
 // Man sieht zwei Etappen voraus und kann planen; wer nichts wählt, geht geradeaus. Rein, ohne Welt (Fenster: ui/stollenkarte.ts).
 import type { SpecialChances } from '../world/field';
 
+import { SLIM } from './schlank';
 export const KARTE_KERN = 4;
 export const ETAPPE = 4;
 /** So viele Etappen sieht man voraus. */
@@ -40,7 +41,7 @@ export function fixKarte(k: unknown): KarteState | undefined {
   if (Array.isArray(o.pick)) for (const p of o.pick.slice(0, 400)) out.pick.push(Number.isInteger(p) && p >= 0 && p < SPALTEN ? p : -1);
   return out;
 }
-export const karteOpen = (s: { kern?: { count: number } }) => (s.kern?.count || 0) >= KARTE_KERN;
+export const karteOpen = (s: { kern?: { count: number } }) => !SLIM && (s.kern?.count || 0) >= KARTE_KERN;
 
 function h3(a: number, b: number, c: number): number {
   let h = (a * 374761393 + b * 668265263 + c * 1442695041) | 0;
