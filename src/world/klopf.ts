@@ -11,31 +11,59 @@ import { drawPixelRing } from './pixelfx';
 import type { Game } from './game';
 
 export const KLOPF_COL = '#ffcf6a';
-/** Riss: o = Gold, g = dunkles Gold, h = hell, k = Loch */
-const STERN = withOutline([
-  '..o............',
-  '..go.......o...',
-  '...go.....og...',
-  '....gh...og....',
-  '....oh..hg.....',
-  '.....hhoh...ogo',
-  '......hkhhhhg..',
-  'og..hhkkho.....',
-  '.ghhg.hkh......',
-  '.....oh.hg.....',
-  '....og...ho....',
-  '....g....og....',
-  '...og.....g....',
-  '..........o....',
+/** Riss: offene Spalte voller Gold. o = Gold, g = dunkles Gold, h = hell, w = Kern */
+const RISS = withOutline([
+  '............o...',
+  '...........oh...',
+  '...........h....',
+  '..........oh....',
+  '.........oh.....',
+  '.........hho....',
+  '..........hw....',
+  '.o.......ohw....',
+  '..go.....hwh....',
+  '...gho..ohwo....',
+  '.....hhohwh.....',
+  '......ohwwo.....',
+  '.......hwh......',
+  '......ohwhog....',
+  '......hwh..hoo..',
+  '.....ohwo....go.',
+  '.....hwh........',
+  '......hho.......',
+  '.......hh.......',
+  '......oh........',
+  '.....go.........',
+  '.....g..........',
 ]);
-const FARBE: Record<string, string> = { o: '#d99a3c', g: '#8a5a2a', h: '#ffdf94', k: '#2a1420' };
-let bild: HTMLCanvasElement | null = null;
-function stern(): HTMLCanvasElement {
-  if (bild) return bild;
-  bild = document.createElement('canvas'); bild.width = Math.max(...STERN.map(r => r.length)); bild.height = STERN.length;
-  const c = bild.getContext('2d')!;
-  STERN.forEach((r, y) => [...r].forEach((z, x) => { if (z === '.' || z === ' ') return; c.fillStyle = FARBE[z] ?? '#140a18'; c.fillRect(x, y, 1, 1); }));
-  return bild;
+/** Kleiner Hammer, erhoben und beim Klopfen: s = Stahl, l = Licht, d = Schatten, b/c = Stiel */
+const HAMMER = [withOutline([
+  '..lls......',
+  '.lsssd.....',
+  'lsssdd.....',
+  '.ssdd.b....',
+  '..dd.bcb...',
+  '......bcb..',
+  '.......bcb.',
+  '........bc.',
+]), withOutline([
+  '.lss........',
+  '.lsd........',
+  '.ssdbbbbbbb.',
+  '.ssdccccccc.',
+  '.ssd........',
+  '.sdd........',
+])];
+const FARBE: Record<string, string> = { o: '#d99a3c', g: '#8a5a2a', h: '#ffcf6a', w: '#fff2c8', s: '#8f8aa8', l: '#d6d0e0', d: '#5a5474', b: '#a8713f', c: '#7a4a2c' };
+const bilder = new Map<string[], HTMLCanvasElement>();
+function ausRaster(r: string[]): HTMLCanvasElement {
+  let b = bilder.get(r);
+  if (b) return b;
+  b = document.createElement('canvas'); b.width = Math.max(...r.map(z => z.length)); b.height = r.length;
+  const c = b.getContext('2d')!;
+  r.forEach((z, y) => [...z].forEach((v, x) => { if (v === '.' || v === ' ') return; c.fillStyle = FARBE[v] ?? '#120c1c'; c.fillRect(x, y, 1, 1); }));
+  bilder.set(r, b);
+  return b;
 }
 
 export class Klopfstelle {
@@ -98,16 +126,23 @@ export class Klopfstelle {
     if (this.zelle < 0 || g.fog.hidden(this.zelle)) return;
     const [x, y] = g.field.center(this.zelle);
     if (!g.inView(x, y, 40)) return;
-    const b = stern(), n = this.gross(), w = b.width * n, h = b.height * n;
+    const b = ausRaster(RISS), n = this.gross(), w = b.width * n, h = b.height * n;
     ctx.drawImage(b, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
-    ctx.fillStyle = KLOPF_COL;
-    ctx.globalAlpha = this.maus ? 0.95 : 0.35 + 0.2 * Math.sin(g.time * 1.6);
-    drawPixelRing(ctx, x, y, (this.maus ? 13 : 11) * n);
+    // Goldstaub steigt langsam auf
+    for (let i = 0; i < 4; i++) {
+      const t = (g.time * 0.35 + i * 0.27) % 1;
+      ctx.globalAlpha = 0.9 * Math.sin(t * Math.PI); ctx.fillStyle = i % 2 ? '#ffcf6a' : '#d99a3c';
+      ctx.fillRect(Math.round(x + (((i * 7) % 13) - 6 + Math.sin(t * 5 + i) * 1.5) * n), Math.round(y - (2 + t * 13) * n), n, n);
+    }
     ctx.globalAlpha = 1;
+    // der Hammer klopft zweimal und ruht dann: hier darf man selbst ran
+    const t = (g.time % 2.4) / 2.4, zu = this.maus || (t > 0.1 && t < 0.18) || (t > 0.3 && t < 0.38), m = ausRaster(HAMMER[zu ? 1 : 0]);
+    ctx.drawImage(m, Math.round(x + (zu ? 3 : 5) * n), Math.round(y - (zu ? 6 : 15) * n), m.width * n, m.height * n);
+    if (this.maus) { ctx.fillStyle = KLOPF_COL; ctx.globalAlpha = 0.9; drawPixelRing(ctx, x, y, 13 * n); ctx.globalAlpha = 1; }
     // die ersten Male steht dabei, was zu tun ist, danach nur unter der Maus
     if (!this.maus && deckenDurch(g.s.totals.maxDepth || 0) >= 2) return;
     ctx.font = '7px Silkscreen, monospace'; ctx.textAlign = 'center';
-    outlined(ctx, this.maus ? 'Klopfen!' : 'weiche Stelle', x, y - 5 - 13 * n);
+    outlined(ctx, this.maus ? 'Klopfen!' : 'weiche Stelle', x, y - 5 - 16 * n);
   }
   light(c: CanvasRenderingContext2D) {
     if (this.zelle < 0 || this.g.fog.hidden(this.zelle)) return;

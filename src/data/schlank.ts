@@ -384,7 +384,7 @@ export const TRAEUME: Traum[] = [
   { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen viermal so oft und sparen zwei Minuten.', haken: 'Von selbst wird das Gestein viel langsamer weich.' },
   { id: 'winter', name: 'Traum vom Winterschlaf', icon: 'nachtwache', plus: 'Das Gestein wird von selbst anderthalbmal so schnell weich.', haken: 'Es gibt keine goldenen Risse.' },
   { id: 'lied', name: 'Traum vom Ohrwurm', icon: 'kristallklang', plus: 'Alle Decken haben dieselbe Schwäche.', haken: 'Alle Decken sind dreimal so hart.' },
-  { id: 'stur', name: 'Traum vom Dickkopf', icon: 'obsidian', plus: 'Passende Werkzeuge treffen Decken mehr als doppelt so hart.', haken: 'Unpassende bremsen, bis das Gestein weich ist.' },
+  { id: 'stur', name: 'Traum vom Dickkopf', icon: 'obsidian', plus: 'Passende Werkzeuge treffen Decken mehr als doppelt so hart.', haken: 'Mit unpassenden wird das Gestein langsamer weich.' },
   { id: 'teig', name: 'Traum vom Kuchenteig', icon: 'brotzeit', plus: 'Das Gestein zwischen den Decken ist weich wie Teig.', haken: 'Alle Decken sind dreimal so hart.' },
 ];
 export const TRAUM_BY_ID: Record<string, Traum> = Object.fromEntries(TRAEUME.map(t => [t.id, t]));
