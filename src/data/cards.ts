@@ -1,4 +1,5 @@
 // Booster-Karten. Doppelte Karten leveln die vorhandene auf. Seltenheit bestimmt Stärke und Max-Level.
+import { slimCard } from './schlank';
 import { pct } from '../format';
 import { MAX_LEVEL } from './levels';
 import { echoPow, NATIVE_STEP } from './weltregel';
@@ -260,7 +261,7 @@ export function rollRarity(luck: number, rnd: () => number = Math.random): Rarit
 }
 
 /** Liegt die Karte bei diesem Tiefenrekord schon in Packs? */
-export const cardOpen = (c: CardDef, depth: number, welt = 0) => (!c.minDepth || depth >= c.minDepth) && (!c.minWelt || welt >= c.minWelt);
+export const cardOpen = (c: CardDef, depth: number, welt = 0) => slimCard(c.id) && (!c.minDepth || depth >= c.minDepth) && (!c.minWelt || welt >= c.minWelt);
 
 export function rollCard(luck: number, rnd: () => number = Math.random, depth = Infinity, welt = 0): CardDef {
   let rarity = rollRarity(luck, rnd);

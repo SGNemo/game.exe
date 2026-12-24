@@ -3,6 +3,7 @@
 // und solange nur wenige Knöpfe da sind (Early), steht der Name klein unter dem Bild.
 // Runde 33 (Wunsch der Person: „woher kommt was“): auch Erz, Splitter, XP, Ebene und Materialien zeigen
 // beim Drüberfahren, woher sie kommen und wofür man sie braucht (Texte in data/sources.ts).
+import { SLIM } from '../data/schlank';
 import { sourceLines } from '../data/sources';
 
 /** Name + kurze Erklärung je Knopf. Unbekannte Knöpfe nehmen ihren Text bzw. title. */
@@ -18,7 +19,7 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
   'btn-more': ['Mehr', 'Aufgaben, Schätze, Album und Erfolge'],
   'btn-karte': ['Karte', 'Stollenkarte: Such dir aus, durch welche Gegend es nach unten geht'],
-  'btn-boon': ['Bonus', 'Thema und Boni für diesen Lauf. Gilt bis zum nächsten Kernbruch'],
+  'btn-boon': SLIM ? ['Werkbank', 'Werkzeuge einspannen und verbessern. Jede Steindecke hat eine Schwäche'] : ['Bonus', 'Thema und Boni für diesen Lauf. Gilt bis zum nächsten Kernbruch'],
 };
 
 /** Bis zu so vielen Knöpfen eine Reihe; mehr = Raster mit Namen (Runde 41). */

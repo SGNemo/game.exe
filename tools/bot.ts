@@ -48,7 +48,7 @@ if (process.env.BOT_DATUM !== 'echt') {
 const mem: Record<string, string> = {};
 (globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, key: () => null, length: 0 };
 (globalThis as any).window = globalThis;
-for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP', 'PW', 'PR', 'PD', 'KSTEP', 'RH', 'BALLRATE']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
+for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP', 'PW', 'PR', 'PD', 'KSTEP', 'SCHLANK', 'RH', 'BALLRATE']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
 const { newState, serialize } = await import('../src/state');
 const { writeFileSync, readFileSync, existsSync, mkdirSync } = await import('node:fs');
@@ -302,6 +302,40 @@ function shop(): number {
   }
   if (n) g.refreshStats();
   return n;
+}
+// ---------- Schlanke Fassung (SCHLANK=1): Werkbank ----------
+// BANK=denker: ein Werkzeug je Aufgabe, Stufen bündeln, vor jeder Decke auf ihre Schwäche umrüsten.
+// BANK=planlos: nimmt, was als Erstes da ist, verteilt Stufen reihum und fasst die Plätze nie wieder an. BANK=nie: öffnet sie nie.
+const S = (process.env.SCHLANK ? await import('../src/data/schlank') : null)!; // nur dann, damit der alte Code beim Vergleich ohne die Datei läuft
+const BANK = process.env.BANK || (strat.buy === 'klug' ? 'denker' : 'planlos');
+let bankI = 0, bankLog = '';
+function await_bank() {
+  if (!S.bankOffen(s) || BANK === 'nie') return;
+  const b = S.bankOf(s), da = S.WERKZEUGE.filter(w => S.werkzeugDa(s, w)), n = S.plaetze(S.deckenDurch(s.run.maxDepth));
+  if (BANK === 'planlos') {
+    for (const w of da) if (b.eq.length < n) S.einspannen(s, w.id);
+    while (b.frei > 0 || S.stufenPreis(b) <= s.ore) S.stufeKaufen(s, da[bankI++ % da.length].id);
+  } else {
+    const k = S.deckenDurch(s.run.maxDepth), t = S.schwaeche(b.seed, Math.min(k, 6)), f = g.field;
+    let band = 0, rest = 0;
+    for (let i = 0; i < f.hp.length; i++) if (f.isAlive(i) && !f.solid[i]) { if (f.decke(i) >= 0) band++; else rest++; }
+    const vorDecke = band > 0 && rest < band * 2;
+    const grab = da.filter(w => w.art === 'Graben'), erz = da.filter(w => w.art === 'Erz');
+    // Haupt-Sorte: die Schwäche der nächsten Decke; nach jeder Decke neu ordnen (einschmelzen)
+    const passt = [...da.filter(w => w.tag === t)].sort((x, y) => Number(y.art === 'Graben') - Number(x.art === 'Graben'));
+    if (S.kannSchmelzen(s) && bankLog !== t) S.einschmelzen(s);
+    bankLog = t;
+    const want = vorDecke ? [...passt, ...grab, ...da] : [passt[0], ...(n > 1 ? erz.filter(w => w.tag === t).concat(erz) : []).slice(0, Math.max(1, n - 2)), ...passt, ...grab, ...da];
+    b.eq = [...new Set(want.filter(Boolean).map(w => w.id))].slice(0, n);
+    const lead = b.eq.filter(id => S.WERKZEUG_BY_ID[id].tag === t);
+    while (b.frei > 0 || S.stufenPreis(b) <= s.ore * 0.6) { const id = (lead.length ? lead : b.eq).sort((x, y) => (b.lv[x] || 0) - (b.lv[y] || 0))[0]; if (!S.stufeKaufen(s, id)) break; }
+  }
+  g.refreshStats();
+}
+let deckN = 0;
+function deckeLog() {
+  const d = S.deckenDurch(s.run.maxDepth);
+  while (deckN < d) { const b = S.bankOf(s); console.log(`DECKE ${++deckN} nach ${(t / 60).toFixed(1)} min | Erz ges. ${fmt(s.totals.ore)} | Stufen ${b.n} | ${b.eq.map(i => i + (b.lv[i] || 0)).join(' ')} | Käufe ${Object.values(bought).reduce((a, v) => a + v, 0)} | Dmg ${fmt(g.st.dmg)} Krümel ${g.crewSize()}`); }
 }
 function kernShop() {
   for (;;) {
@@ -567,6 +601,7 @@ try {
       kugelNext = t + 300; kugelN = n; kugelSp = sp; kugelE = s.totals.ore; kugelSum = 0; kugelCnt = 0; kugelMax = 0;
     }
     if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
+    if (process.env.SCHLANK) deckeLog();
     hing = Math.max(hing, g.stallT);
     if (!away) activeT += DT;
     if (!away) handTick(DT);
@@ -607,6 +642,7 @@ try {
           hint = stuckHint(s, g.st, g.stallInfo());
         }
       }
+      if (process.env.SCHLANK) await_bank();
       shop();
       if (strat.ultra) ultraShop();
       if (strat.kernTree) kernShop();

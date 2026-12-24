@@ -13,6 +13,8 @@ import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
+import { SLIM } from '../data/schlank';
+import { slimGoal } from './werkbank';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
@@ -39,6 +41,7 @@ export function updateGoals(game: Game) {
     el.classList.remove('done'); void el.offsetWidth; el.classList.add('done');
     for (let n = 0; n < done.length; n++) game.emitPack();
   }
+  if (SLIM) slimGoal(game); else {
   const g = goalAt(currentGoal(s));
   // gesperrtes Ziel (nur wenn gerade kein anderes machbar ist): sagen, was noch fehlt
   const lock = goalLock(s, g);
@@ -48,6 +51,7 @@ export function updateGoals(game: Game) {
   const need = lock ? null : g.need?.(s);
   $('goalrew').textContent = lock ? `Geht noch nicht: ${lock}` : need ?? goalRewardText(g, s.oreRate);
   ($('goalbar') as HTMLElement).style.width = Math.round(g.prog(s) * 100) + '%';
+  }
 
   const ph = phaseOf(s);
   const pe = $('phase');
@@ -55,7 +59,7 @@ export function updateGoals(game: Game) {
   pe.style.color = PHASES[ph].color;
   // im kompakten HUD zeigt die Farbe der Ebenen-Zeile die Phase
   ($('fieldname') as HTMLElement).style.color = PHASES[ph].color;
-  if (ph > s.phaseSeen && !isModalOpen()) { s.phaseSeen = ph; showPhaseIntro(ph); }
+  if (!SLIM && ph > s.phaseSeen && !isModalOpen()) { s.phaseSeen = ph; showPhaseIntro(ph); }
 
   const kb = $('btn-kern');
   const can = canKernbruch(s);
@@ -244,7 +248,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       game.restartRun();
       game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
       sfx('ultra');
-      game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a', keep: true };
+      game.banner = { text: SLIM ? 'Der Ur-Krümel ist wach!' : 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a', keep: true };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
         const rc = s.kern.hist?.[s.kern.hist.length - 1];

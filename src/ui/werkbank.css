@@ -1,0 +1,28 @@
+/* Werkbank der schlanken Fassung: gleiche Kartenfarben wie die Boni, Sorte als Streifen links. Fenster skaliert mit --ui. */
+#panel.bankpanel { max-width: 1100px; }
+.bankpanel .dim { color: var(--dim); font-size: 14px; }
+.bankpanel em.wbtag { font-style: normal; color: var(--tc, #fff3c8); font: 14px Silkscreen, monospace; }
+#panel .wbneu { background: #2e1d32; border-left: 4px solid #ffcf6a; padding: 8px 12px; margin: 4px 0 10px; font-size: 16px; }
+#panel .wbneu b { color: #ffe08a; }
+.wbdecke { background: #1a1030; border: 2px solid #3a2a55; border-left: 5px solid var(--tc, #8fd16a); padding: 10px 14px; margin-bottom: 12px; }
+#panel .wbdecke p { margin: 4px 0 0; font-size: 16px; }
+#panel .wbdecke b { font: 18px Silkscreen, monospace; color: #fff3c8; }
+.wbdecke .gut { color: #9fe3a0; } .wbdecke .matt { color: #ff9a7a; }
+.wbplaetze { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 8px; }
+#panel .wbslot { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; padding: 6px; background: #24163a; border: 2px solid var(--tc, #3a2a55); color: var(--ink); font-family: inherit; font-size: 13px; line-height: 1.2; text-align: left; }
+#panel .wbslot.frei { border-style: dashed; border-color: #ffcf6a; color: #ffe08a; }
+#panel .wbslot.zu { border-color: #2a1c40; color: var(--dim); background: #140c22; font-size: 14px; }
+#panel .wbslot.raus { outline: 2px solid #ffcf6a; outline-offset: 2px; }
+.wbslot .bpic, .wbkopf .bpic { width: 42px; height: 42px; flex: none; }
+.wbkarten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+.wbkarte { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: linear-gradient(#24163a, #170e26); border: 2px solid #3a2a55; border-left: 5px solid var(--tc); }
+.wbkarte.an { border-color: var(--tc); background: linear-gradient(#33204a, #1e1230); }
+.wbkarte.zu { align-items: center; justify-content: center; border: 2px dashed #2a1c40; color: var(--dim); min-height: 90px; }
+.wbkopf { display: flex; gap: 10px; align-items: center; }
+#panel .wbkopf b { display: block; font: 13px Silkscreen, monospace; color: #fff3c8; }
+.wbkopf div > span { font-size: 14px; color: var(--dim); }
+#panel .wbkarte p { margin: 0; font-size: 15px; }
+.wbkarte ul { list-style: none; margin: 0; padding: 0; font-size: 14px; flex: 1; }
+.wbkarte li strong { color: #fff3c8; } .wbkarte li i { font-style: normal; color: #9fe3a0; }
+.wbbtn { display: flex; flex-direction: column; gap: 6px; } #panel .wbbtn button { width: 100%; margin: 0; padding: 7px 6px; font-size: 12px; letter-spacing: 0; }
+@media (max-width: 900px) { .wbkarten { grid-template-columns: 1fr; } .wbplaetze { grid-template-columns: repeat(2, 1fr); } }

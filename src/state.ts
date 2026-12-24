@@ -1,12 +1,13 @@
 // Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
 
-export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : 'kruemelbruch-save';
+export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : SLIM ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save';
 export const SAVE_VERSION = 3;
 /** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
-export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : 'kruemelbruch-backup';
+export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : SLIM ? 'kruemelbruch-schlank-backup' : 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
+import { fixBank, SLIM } from './data/schlank';
 import { fixBoons, mergeRule } from './data/boons';
 import { DEMO, fitsDemo } from './data/demo';
 import { fixWurm } from './data/wurm';
@@ -299,6 +300,7 @@ export function deserialize(raw: string): GameState | null {
     s.run.karte = fixKarte(s.run.karte); if (!s.run.karte) delete s.run.karte;
     s.run.ding = fixDing(s.run.ding); if (!s.run.ding) delete s.run.ding;
     s.run.gast = fixGast(s.run.gast); if (!s.run.gast) delete s.run.gast; // Runde 54
+    s.run.bank = fixBank(s.run.bank); if (!s.run.bank) delete s.run.bank; // schlanke Fassung
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];

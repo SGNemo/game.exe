@@ -1,0 +1,73 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+(globalThis as { SIM_SCHLANK?: number }).SIM_SCHLANK = 1; // schlanke Fassung nur in dieser Datei
+type S = typeof import('../src/data/schlank');
+let S: S, St: typeof import('../src/state'), U: typeof import('../src/data/upgrades'), F: typeof import('../src/world/field'), Un: typeof import('../src/data/unlocks'), C: typeof import('../src/data/cards');
+beforeAll(async () => {
+  S = await import('../src/data/schlank'); St = await import('../src/state'); U = await import('../src/data/upgrades');
+  F = await import('../src/world/field'); Un = await import('../src/data/unlocks'); C = await import('../src/data/cards');
+});
+
+describe('Schlanke Fassung', () => {
+  it('ist an und hat einen eigenen Spielstand', () => { expect(S.SLIM).toBe(true); expect(St.SAVE_KEY).toBe('kruemelbruch-schlank-save'); expect(St.BACKUP_KEY).toContain('schlank'); });
+  it('jede Decke liegt am Ende einer Ebene', () => {
+    const ends: number[] = []; let d = 0;
+    for (let l = 0; l < 20; l++) ends.push(d += U.layerSpanFor(l));
+    for (const k of S.DECKEN) expect(ends).toContain(k);
+  });
+  it('Decken sind hart, dahinter ist es weich', () => {
+    S.DECKEN.slice(0, 6).forEach((d, k) => {
+      const hp = (m: number) => F.hpAt(m) * S.slimHp(m);
+      expect(hp(d - 0.5)).toBeGreaterThan(hp(d - 1.5) * 4);
+      expect(hp(d + 0.2)).toBeLessThan(hp(d - 1.5) * 3.5);
+      expect(S.deckeAt(d - 0.5)).toBe(k);
+      expect(S.deckeAt(d)).toBe(-1);
+    });
+  });
+  it('Schwäche: erste ist Wucht, nie zweimal hintereinander gleich', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      expect(S.schwaeche(seed, 0)).toBe('wucht');
+      for (let k = 1; k < 7; k++) expect(S.schwaeche(seed, k)).not.toBe(S.schwaeche(seed, k - 1));
+    }
+  });
+  it('alle Namen in den Listen gibt es wirklich', () => {
+    for (const id of S.SLIM_UPS) expect(U.UPGRADE_BY_ID[id], id).toBeTruthy();
+    for (const [id] of S.HINTER) expect(Un.UNLOCK_BY_ID[id], id).toBeTruthy();
+    expect(C.CARDS.filter(c => S.slimCard(c.id)).length).toBeGreaterThanOrEqual(25);
+  });
+  it('Freischaltungen kommen nur mit den Decken', () => {
+    const s = St.newState();
+    s.totals.maxDepth = s.run.maxDepth = 6; Un.checkUnlocks(s);
+    expect(Un.isUnlocked(s, 'packs')).toBe(false);
+    s.totals.maxDepth = s.run.maxDepth = 60; Un.checkUnlocks(s);
+    for (const id of ['packs', 'dorf', 'monster', 'gamble']) expect(Un.isUnlocked(s, id), id).toBe(true);
+    for (const id of ['rubbel', 'ultra', 'fusion', 'erfolge', 'daily', 'expedition']) expect(Un.isUnlocked(s, id), id).toBe(false);
+  });
+  it('Plätze, Tausch, gemeinsamer Preis und Einschmelzen', () => {
+    const s = St.newState(); s.run.maxDepth = 5; s.ore = 1e9;
+    const b = S.bankOf(s);
+    expect(S.einspannen(s, 'hammer')).toBe(true);
+    expect(S.einspannen(s, 'kanone')).toBe(false); // noch nicht da
+    expect(S.einspannen(s, 'fass')).toBe(true); expect(b.eq).toEqual(['fass']); // nur ein Platz: ersetzt
+    const p = S.stufenPreis(b); S.stufeKaufen(s, 'gabel'); expect(S.stufenPreis(b)).toBeGreaterThan(p); // auch für alle anderen teurer
+    expect(S.einschmelzen(s)).toBe(false);
+    s.run.maxDepth = 7; expect(S.deckenPruefen(s)).toEqual([0]); expect(b.frei).toBe(S.GESCHENK); expect(S.deckenPruefen(s)).toEqual([]);
+    expect(S.einschmelzen(s)).toBe(true); expect(b.frei).toBe(S.GESCHENK + 1); expect(S.einschmelzen(s)).toBe(false);
+  });
+  it('passende Werkzeuge helfen gegen die Decke, andere nicht', () => {
+    const b = { ...S.newBank(3), eq: ['hammer'] };
+    expect(S.deckeMult(b, 0)).toBeGreaterThan(2);
+    expect(S.deckeMult({ ...b, eq: ['gabel'] }, 0)).toBe(1);
+  });
+  it('Spielstand behält die Werkbank', () => {
+    const s = St.newState(); S.bankOf(s).eq = ['hammer']; s.run.bank!.lv.hammer = 3;
+    const t = St.deserialize(St.serialize(s))!;
+    expect(t.run.bank).toEqual(s.run.bank);
+    expect(S.fixBank({ eq: ['quatsch', 'hammer', 'hammer'], lv: { x: 2 } })!.eq).toEqual(['hammer']);
+  });
+  it('das Feld malt eine geschlossene Decke', () => {
+    const f = new F.Field(15, 12, 2, 4, { gold: 0.05, bomb: 0, shard: 0, laser: 0, coin: 0, treasure: 0, giga: 0.05, veins: 3, oreTiers: 2 } as never, undefined, 3);
+    let n = 0;
+    for (let i = 0; i < f.hp.length; i++) if (f.deckeReihe(f.y(i)) >= 0 && !f.edge[i]) { n++; expect(f.solid[i]).toBe(false); expect(f.special[i]).toBe(''); expect(f.vein[i]).toBe(''); expect(f.hp[i]).toBeGreaterThan(0); }
+    expect(n).toBeGreaterThan(15);
+  });
+});

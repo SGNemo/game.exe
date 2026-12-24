@@ -12,6 +12,7 @@ import { ausstellungBonus } from './data/ausstellung';
 import { wonderSpeed } from './data/wonders';
 import { cosmosBonus } from './data/cosmos';
 import { boonStats, type BoonStats } from './data/boons';
+import { bankStats, SLIM } from './data/schlank';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
@@ -275,7 +276,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const AUS = ausstellungBonus(s.curio); // Runde 49: ausgestellte Kuriositäten
-  const BO = boonStats(s.run?.boon?.have, s.run?.boon?.theme); // Runde 34: Boni-Wahl für diesen Lauf
+  const BO = SLIM ? bankStats(s.run?.bank) : boonStats(s.run?.boon?.have, s.run?.boon?.theme); // Runde 34: Boni-Wahl für diesen Lauf
   ms.lootMult *= BO.loot; // Runde 46: Monster-Lauf
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
   const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) * (1 + AUS.kraft), cosmos: 1 + cosmosBonus(s).dmg, boon: BO.dmg };

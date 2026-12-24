@@ -8,6 +8,7 @@ import { drawSprite, hasAnim, sheets } from '../assets';
 import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
 import { MenuWorld } from './menuworld';
 import { openSaveTransfer } from './savexfer';
+import { setFassung, SLIM } from '../data/schlank';
 import { DEMO, DEMO_DEPTH, DEMO_END_KEY } from '../data/demo';
 import { makeCode } from '../savefile';
 import { fmtTime } from '../format';
@@ -470,7 +471,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   ui.className = 'mm-ui';
   ui.innerHTML = `
     <h1 class="mm-title" aria-label="Krümelbruch">${titleWord('Krümel')}${titleWord('bruch', 6, '<canvas class="mm-mascot" aria-hidden="true"></canvas>')}</h1>
-    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
+    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${SLIM ? '<p class="mm-demo">Schlanke Fassung · eigener Spielstand</p>' : ''}${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
     <nav class="mm-box" aria-label="Hauptmenü">
       ${save ? saveCard(save) : ''}
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
@@ -483,6 +484,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
         ${isSteam() || DEMO ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
       </div>
+      ${DEMO ? '' : `<button data-a="fassung" class="mm-small">${SLIM ? 'Zurück zum großen Spiel' : 'Schlanke Fassung ausprobieren'}</button>`}
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;
@@ -584,6 +586,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     };
     const act = (a: string) => {
       sfx('click');
+      if (a === 'fassung') { setFassung(!SLIM); location.replace(location.pathname); return; }
       if (a === 'continue') done(save ? 'continue' : 'new');
       else if (a === 'new' && save) confirmNew(save, () => done('new'));
       else if (a === 'fame') done('fame');

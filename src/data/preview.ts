@@ -2,6 +2,7 @@
 // Nur Anzeige: hier wird nichts gekauft, gezählt oder verändert. Die Anzeige steht in src/ui/preview.ts.
 import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 import { DEMO, DEMO_DEPTH, demoDone, demoHides } from './demo';
+import { SLIM } from './schlank';
 import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { KLANG_AB, toKern } from './klang';
@@ -116,6 +117,7 @@ export interface UnlockSoon { name: string; text: string; prog: number; def?: Un
  * Sind alle frei: was der nächste Kernbruch an Automatik bringt. Sonst null.
  */
 export function unlockSoon(s: GameState): UnlockSoon | null {
+  if (SLIM) return null; // steht schon in der Ziel-Leiste (hinter der nächsten Steindecke)
   let best: UnlockSoon | null = null;
   for (const u of UNLOCKS) {
     if (isUnlocked(s, u.id)) continue;

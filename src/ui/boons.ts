@@ -56,6 +56,13 @@ const ICONS: Record<string, string[]> = {
   monsterlauf: ['............', '....GGgg....', '...Gggggn...', '..GgSgSggn..', '..ggDgDggn..', '.Ggggggggnn.', '.ggwgwgwggn.', '.ggggggggnn.', '.ggggggggnn.', '..gn.gn.gn..', '..N..N..N...', '............'],
   goldadern: ['ddDDddDDddDD', 'dYyDddDDddDd', 'DyyoDdddDDdD', 'ddoyyDddddDD', 'dDdoyyoDdDdd', 'DddDoyyyoDdD', 'ddDddoYwyoDd', 'dDddDdoyyyoD', 'DddDddDdoyyo', 'ddDdDddDddoy', 'dDddDdDddDdo', 'DDddDDddDDdd'],
   gewitter: ['...SSss.....', '.SSwwwsss...', 'SwwwwwwsssD.', 'swwsswsssDD.', '.DDDDDDDDD..', '.....Cc.....', '....Cwc.....', '...Cwc......', '..CwwwwC....', '....Cwc.....', '...Cc.......', '..c.........'],
+  // Schlanke Fassung: Werkzeuge der Werkbank
+  wb_hammer: ['.SSSSSSSs...', 'SwSSSSssdD..', 'SSssssssdD..', 'sssssssddD..', '.ddDDBkDD...', '.....Bk.....', '.....Bk.....', '.....Bk.....', '.....Bk.....', '.....oO.....', '.....oO.....', '............'],
+  wb_gabel: ['..Cc....Cc..', '..Cc....Cc..', '..Cc....Cc..', '..Cc....Cc..', '..Cc....Cc..', '..Ccc..cce..', '...Ccccce...', '....Ccce....', '.....Ce.....', '.....Ce.....', '.....Ce.....', '.....ee.....'],
+  wb_kanone: ['.........Pp.', '........Pwpq', '.........pq.', '.SSssss.....', 'SssssssdD.Rr', 'sssdddddD.rx', 'sdddddddD...', '.dddDDDD....', '..kBbbk.....', '.kBokobk....', '.kbbbbbk....', '..kkkkk.....'],
+  wb_glocke: ['.....Yy.....', '....y..o....', '.....yo.....', '....Ywyo....', '...Ywyyoo...', '...Yyyyoo...', '...Yyyyoo...', '..YyyyyooO..', '.YyyyyyyooO.', '.oooooooOOO.', '.....yo.....', '.....OO.....'],
+  wb_kessel: ['....S..S....', '...S..S.....', '....S..S....', '............', '..SSssssdd..', '..sddddddD..', '.kSssssdddk.', '.kSsssssddk.', '..Sssssddd..', '..sssssddD..', '...dddddD...', '..Oo.yo.oO..'],
+  wb_donner: ['.....Yy.....', '....Yyyo....', '...Yyyyoo...', '...Yyyyoo...', '..YyyyyooO..', '..oooooOOO..', '....C.......', '...Cwc..C...', '..CwwC.Cc...', '...Cwc.Cwc..', '..Cc....c...', '..c.........'],
 };
 
 /** Bild eines Bonus als kleine Leinwand (14×14 mit Rand), per CSS ganzzahlig hochskaliert. */
