@@ -200,7 +200,7 @@ export class Village {
     const s = this.g.s;
     const winter = this.g.winter.on && isUnlocked(s, 'dorf');
     const ur = SLIM && s.kern.count >= WECKEN; // schlanke Fassung: der wache Ur-Krümel wohnt neben der Statue
-    const key = `${winter ? 'w|' : ''}${ur ? 'u|' : ''}${this.hatForscher() ? 'f|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
+    const key = `${winter ? 'w|' : ''}${ur ? 'u|' : ''}${ur && s.kern.ende ? 'a|' : ''}${this.hatForscher() ? 'f|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -210,6 +210,7 @@ export class Village {
     // Runde 12: Krümel-Statue gleich neben dem Schacht (von Anfang an da): hier gibt es die Arbeiter-Upgrades
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     if (ur) { const w = this.g.headless ? 80 : 126; this.props.push({ kind: 'urkruemel', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
+    if (ur && s.kern.ende && !this.g.headless) { const w = 78; this.props.push({ kind: 'urandenken', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
     if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
     // Runde 49: Forscherhaus daneben, sobald es Reisen oder den ersten kuriosen Fund gibt
@@ -423,7 +424,7 @@ export class Village {
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
-    if (p.kind === 'urkruemel') return -72;
+    if (p.kind === 'urkruemel' || p.kind === 'urandenken') return -72;
     if (p.kind === 'winterbaum') return -82;
     if (p.kind === 'forscher') return -64;
     if (p.kind === 'tiergarten') return -54; // Runde 53: Sterne und Pfeil über Bläschen und Bonus-Zeile
@@ -594,8 +595,9 @@ export class Village {
     if (p.kind === 'statue') this.drawStatue(ctx, p);
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
     if (p.kind === 'forscher') this.drawForscher(ctx, p);
+    if (p.kind === 'urandenken') { drawSprite(ctx, 'urfest', this.g.urfest.on ? 'torte' : 'andenken', this.g.time, Math.round(p.x), -41); return true; }
     if (p.kind === 'urkruemel') { // sein Bett: Kopfteil, er selbst, Fußteil mit Kuchentisch (Sheet `urplatz`)
-      const x = Math.round(p.x), pose = dark ? 'schlaf' : this.g.time % 17 < 0.4 ? 'blinzel' : 'wach';
+      const x = Math.round(p.x), pose = dark && !this.g.urfest.on ? 'schlaf' : this.g.time % 17 < 0.4 ? 'blinzel' : 'wach';
       drawSprite(ctx, 'urplatz', 'hinten', 0, x, -41);
       drawSprite(ctx, 'urkruemel', pose, this.g.time, x, -35);
       drawSprite(ctx, 'urplatz', 'vorn', 0, x, -41);
@@ -1281,6 +1283,7 @@ export class Village {
     this.drawWayLamps(ctx, x0, x1);
     this.drawHens(ctx, x0, x1);
     this.life.render(ctx, x0, x1);
+    this.g.urfest.render(ctx);
     { const fx = this.forscherX(); if (fx !== null) this.g.expedition.reisen.render(ctx, fx - 52); }
     for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
     for (const v of this.villagers) {
@@ -1868,6 +1871,11 @@ export class Village {
       title = 'Der Ur-Krümel';
       lines.push(SPRUCH[Math.floor(g.time / 20) % SPRUCH.length], `${da.length} von ${TRAEUME.length} Träumen erfüllt`);
       if (tr) lines.push(`Gerade: ${tr.name}`);
+    } else if (p.kind === 'urandenken') {
+      const f = this.g.urfest;
+      title = f.on ? 'Festkuchen' : 'Andenken';
+      lines.push(f.on ? 'Fünf Kerzen, drei Schichten, null Rosinen.' : 'Für alle, die den Ur-Krümel geweckt haben.');
+      return { title, lines, buttons: [{ label: 'Unsere Reise', act: () => this.g.onReise?.() }, ...(f.on ? [] : [{ label: 'Noch einmal feiern', act: () => { f.start(); } }])] };
     } else if (p.kind === 'jukebox') {
       title = 'Musik-Box';
       const now = currentTrack();
@@ -2548,7 +2556,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'urkruemel' || kind === 'jukebox' || kind === 'forscher' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
+    || kind === 'statue' || kind === 'urkruemel' || kind === 'urandenken' || kind === 'jukebox' || kind === 'forscher' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
 }
 
 /**

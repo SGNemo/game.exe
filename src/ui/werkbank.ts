@@ -3,6 +3,7 @@
 import { TRAUM_BY_ID, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, traumNehmen, traumOffen, traumVon, traumWahl, type Traum, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
 import { boonIcon } from './boons';
+import { openEnde } from './urende';
 import { hasAnim, spriteCanvas } from '../assets';
 import { zeichen } from './zeichen';
 import { loopCanvas } from './packs';
@@ -15,13 +16,13 @@ import './werkbank.css';
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Großes Werkzeug-Bild (Sheet `werkzeug`, 28×28 in 2×), Rückfall kleines Bonus-Icon. Geschenke heißen dort `ur_<id>`, Träume `traum_<id>`. */
-const bilderSetzen = (p: HTMLElement) => p.querySelectorAll<HTMLElement>('[data-ico]').forEach(el => {
+export const bilderSetzen = (p: HTMLElement) => p.querySelectorAll<HTMLElement>('[data-ico]').forEach(el => {
   const id = el.dataset.ico!, g = id.startsWith('ur_') ? UR_BY_ID[id.slice(3)] : id.startsWith('traum_') ? TRAUM_BY_ID[id.slice(6)] : WERKZEUG_BY_ID[id];
   el.appendChild(hasAnim('werkzeug', id) ? spriteCanvas('werkzeug', id, 2) : boonIcon(g.icon));
 });
 /** Gemalter Hintergrund (ein Bild je Sheet, einmal als Adresse gemerkt) für [data-bg]. */
 const bg = new Map<string, string>();
-const hintergrund = (p: HTMLElement) => p.querySelectorAll<HTMLElement>('[data-bg]').forEach(el => {
+export const hintergrund = (p: HTMLElement) => p.querySelectorAll<HTMLElement>('[data-bg]').forEach(el => {
   const [sheet, anim] = el.dataset.bg!.split('/');
   if (!hasAnim(sheet, anim)) return;
   if (!bg.has(sheet)) bg.set(sheet, `url(${spriteCanvas(sheet, anim, 1).toDataURL()})`);
@@ -114,7 +115,7 @@ export function openWerkbank(game: Game, neu = -1) {
 }
 
 /** Das Bild des Ur-Krümels in alle Plätze [data-ur] setzen. */
-function urBild(p: HTMLElement, pose: string, gross: number) {
+export function urBild(p: HTMLElement, pose: string, gross: number) {
   if (hasAnim('urkruemel', pose)) for (const el of p.querySelectorAll<HTMLElement>('[data-ur]')) el.replaceChildren(loopCanvas('urkruemel', pose, gross));
 }
 /** Kernbruch geschafft: man sieht ihn noch schlafen, ein Auge geht auf, dann ist er wach und es wird hell in seiner Höhle. */
@@ -134,16 +135,7 @@ export function openUr(game: Game, danach: () => void) {
   danach = () => openTraum(game, ende); // zum Schluss: wovon träumt er im nächsten Lauf?
   if (!urOffen(s)) {
     if (n !== WECKEN) { danach(); return; }
-    const p = openModal(`
-      <h2>Er bleibt wach!</h2>
-      <div class="urszene" data-bg="urstube/stube"><i data-ur></i></div>
-      <p class="urtext" data-keep>Diesmal schläft er nicht wieder ein. Im ganzen Dorf riecht es nach frischen Keksen.</p>
-      <p class="urtext"><b>Damit habt ihr es geschafft!</b> Er zieht zu euch ins Dorf. Und er erzählt von seinen Träumen: ${TRAEUME.length - fixTraeume(s.kern.traum).length} davon habt ihr noch nicht nachgegraben.</p>
-      <div class="row"><button class="primary" id="ur-ok">Weiter</button></div>`);
-    p.classList.add('bankpanel');
-    urBild(p, 'wach', 3); hintergrund(p);
-    sfx('relic', 0.8);
-    p.querySelector('#ur-ok')!.addEventListener('click', () => danach());
+    openEnde(game, danach);
     return;
   }
   const p = openModal(`

@@ -67,3 +67,16 @@
 .wbkarte.traum p { flex: 1; }
 .traumreihe { display: flex; justify-content: center; gap: 10px; margin: 6px 0 12px; }
 @media (max-width: 900px) { .wbkarten.zwei { grid-template-columns: 1fr; } .wbreihe { grid-template-columns: repeat(4, 1fr); } }
+
+/* Das Ende: die ganze Reise in Zahlen (ui/urende.ts) */
+.reisekopf { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; }
+.reisekopf .bpic, .bankpanel .reisekopf .bpic canvas { width: 84px; height: 84px; flex: none; }
+#panel .reisekopf p { margin: 0; font-size: 16px; }
+.rzahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.rzahl { padding: 10px 12px; background: var(--track); border: 2px solid var(--line); border-left: 4px solid var(--ore); }
+#panel .rzahl b { display: block; font: 16px Silkscreen, monospace; color: var(--ink); }
+.rzahl span { font-size: 14px; color: var(--dim); }
+.rlaeufe { list-style: none; margin: 0 0 12px; padding: 0; }
+.rlaeufe li { display: flex; gap: 14px; padding: 6px 2px; border-bottom: 2px solid var(--line); font-size: 16px; }
+#panel .rlaeufe b { font: 16px Silkscreen, monospace; color: var(--ore); width: 90px; }
+.rlaeufe span { width: 220px; } .rlaeufe em { font-style: normal; color: var(--ink); }

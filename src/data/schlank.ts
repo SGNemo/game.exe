@@ -73,7 +73,7 @@ export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
 export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 600, 300];
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
-export const ABSCHNITT_SPAETER = [3.5, 8, 14, 24, 14, 10, 7, 5];
+export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 60, 20];
 export const DECKE_SPAETER = 0.5;
 /** Härte-Faktor der schlanken Fassung. */
 export function slimHp(depth: number): number {

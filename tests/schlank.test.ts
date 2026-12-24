@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 (globalThis as { SIM_SCHLANK?: number }).SIM_SCHLANK = 1; // schlanke Fassung nur in dieser Datei
 type S = typeof import('../src/data/schlank');
-let S: S, St: typeof import('../src/state'), U: typeof import('../src/data/upgrades'), F: typeof import('../src/world/field'), Un: typeof import('../src/data/unlocks'), C: typeof import('../src/data/cards');
+let S: S, St: typeof import('../src/state'), U: typeof import('../src/data/upgrades'), F: typeof import('../src/world/field'), Un: typeof import('../src/data/unlocks'), C: typeof import('../src/data/cards'), Sets: typeof import('../src/data/sets'), P: typeof import('../src/data/progress');
 beforeAll(async () => {
   S = await import('../src/data/schlank'); St = await import('../src/state'); U = await import('../src/data/upgrades');
-  F = await import('../src/world/field'); Un = await import('../src/data/unlocks'); C = await import('../src/data/cards');
+  F = await import('../src/world/field'); Un = await import('../src/data/unlocks'); C = await import('../src/data/cards'); Sets = await import('../src/data/sets'); P = await import('../src/data/progress');
 });
 
 describe('Schlanke Fassung', () => {
@@ -166,6 +166,44 @@ describe('Schlanke Fassung', () => {
     expect(new Set([0, 1, 2, 3, 4, 5, 6].map(k => S.schwaechen(lied, k)[0])).size).toBe(1);
     expect(vgl('teig', x => S.deckeMult(x, 0))).toBeLessThan(1);
     expect(S.traumWeich({ ...b, traum: 'teig' })).toBeGreaterThan(1);
+  });
+  it('Traum vom Dickkopf: alles passend ist schneller, nichts passend viel langsamer', () => {
+    const b = { ...S.newBank(4), durch: 0 }, t = (eq: string[], traum: string) => S.rissTempo({ ...b, eq, traum }, 0);
+    expect(t(['hammer'], 'stur')).toBeGreaterThan(t(['hammer'], ''));
+    expect(t(['fass'], 'stur')).toBeLessThan(t(['fass'], ''));
+  });
+  it('Etappen machen das Gestein erst ab dem 2. Lauf weicher', () => {
+    const s = St.newState();
+    expect(S.etappeBroeckelt(s)).toBe(false);
+    s.kern.count = 1;
+    expect(S.etappeBroeckelt(s)).toBe(true);
+    expect(s.run.bank!.riss).toBeCloseTo(S.ETAPPE_RISS);
+  });
+  it('Album: jedes Set lässt sich voll sammeln, jede Karte steckt in genau einem, im ersten Lauf wirken nur die Helden', () => {
+    expect(Sets.SETS).toBe(Sets.SCHLANKE_SETS);
+    const alle = Sets.SETS.flatMap(x => x.cards);
+    expect([...alle].sort()).toEqual(C.CARDS.filter(c => S.slimCard(c.id)).map(c => c.id).sort());
+    expect(Sets.SETS.some(x => x.name === 'Werkbank')).toBe(false);
+    const voll = Object.fromEntries(alle.map(id => [id, 1]));
+    expect(Sets.setBonuses(voll, undefined, true)).toMatchObject({ dmg: 0.25, ore: 0.5, speed: 0, value: 0, bins: 0, shard: 0 });
+    expect(Sets.setBonuses(voll).value).toBeGreaterThan(0);
+  });
+  it('das Ende hält die Zahlen der Reise fest, nur einmal', () => {
+    const s = St.newState(); s.kern.count = S.WECKEN - 2; s.totals.blocks = 100;
+    let m = 300;
+    const bruch = () => { m += 50; s.run.maxDepth = m; s.totals.maxDepth = m; return P.doKernbruch(s); };
+    expect(bruch()).toBeGreaterThan(0); expect(s.kern.ende).toBeUndefined();
+    expect(bruch()).toBeGreaterThan(0); expect(s.kern.ende).toMatchObject({ depth: 400, blocks: 100 });
+    s.totals.blocks = 999; bruch(); expect(s.kern.ende!.blocks).toBe(100);
+    expect(St.deserialize(St.serialize(s))!.kern.ende).toEqual(s.kern.ende);
+  });
+  it('Reset löscht nur die schlanke Fassung, wenn das große Spiel hier einen Stand hat', () => {
+    const lager = (o: Record<string, string>) => { const m = new Map(Object.entries(o)); return { get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, removeItem: (k: string) => { m.delete(k); }, keys: () => [...m.keys()].sort() }; };
+    const a = lager({ [St.SAVE_KEY]: '{}', [St.BACKUP_KEY]: '{}', 'kruemelbruch-save': 'gross', 'kruemelbruch-backup': 'gross', 'kb-ui-size': '1', 'kb-fassung': 'schlank' });
+    expect(St.wipeAll(a)).toBe(2);
+    expect(a.keys()).toEqual(['kb-fassung', 'kb-ui-size', 'kruemelbruch-backup', 'kruemelbruch-save']);
+    const b = lager({ [St.SAVE_KEY]: '{}', 'kb-ui-size': '1', 'kb-fassung': 'schlank' });
+    St.wipeAll(b); expect(b.keys()).toEqual(['kb-fassung']);
   });
   it('nach dem Ende gibt es je Kernbruch noch ein Geschenk, bis alle sechs da sind', () => {
     expect([1, 3, 4, 5, 7, 12].map(S.urGeschenke)).toEqual([1, 3, 3, 4, 6, 6]);

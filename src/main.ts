@@ -88,6 +88,7 @@ import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
 import { initBankHud, updateBankHud } from './ui/werkbank';
 import { SLIM } from './data/schlank';
+import { openReise } from './ui/urende';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
 import { initDorfrunde, updateDorfrunde } from './ui/dorfrunde';
@@ -388,6 +389,7 @@ async function start() {
   window.setInterval(musicProgress, 3000);
   game.onJukebox = () => openJukebox();
   game.onForscher = () => openForscher(game);
+  game.onReise = () => openReise(game);
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);

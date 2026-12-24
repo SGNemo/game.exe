@@ -1,5 +1,5 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
-import { SLIM, slimKern, traumErfuellen } from './schlank';
+import { SLIM, slimKern, traumErfuellen, WECKEN } from './schlank';
 import { oreTxt } from '../coins';
 import { DEMO, DEMO_DEPTH } from './demo';
 import { fmt, pct } from '../format';
@@ -77,6 +77,8 @@ export interface KernState {
   ur?: string[];
   /** Schlanke Fassung: erfüllte Träume, und ob das Fest dafür schon war */
   traum?: string[]; traumFest?: boolean;
+  /** Schlanke Fassung: der Ur-Krümel ist wach, Zahlen der ganzen Reise; fest = das Kuchenfest war schon (world/urfest.ts) */
+  ende?: { sec: number; depth: number; blocks: number; balls: number; ore: number; fest?: number };
 }
 export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
@@ -236,7 +238,11 @@ export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: n
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);
   rememberRun(s);
-  if (SLIM) traumErfuellen(s);
+  if (SLIM) {
+    traumErfuellen(s);
+    const t = s.totals;
+    if (s.kern.count >= WECKEN) s.kern.ende ??= { sec: t.playSec, depth: s.kern.best, blocks: t.blocks, balls: t.balls, ore: t.ore };
+  }
   s.packs += 2 + autoPackBonus(s); // kleines Geschenk zum Neustart (Pack-Bote ab Stufe 2: mehr)
   startRun(s);
   return gain;

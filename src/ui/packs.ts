@@ -471,6 +471,7 @@ export function openPackMenu(game: Game) {
   // Sammel-Fortschritt je Seltenheit
   const rar = RARITIES.map(r => {
     const all = KARTEN.filter(c => c.rarity === r);
+    if (!all.length) return '';
     return `<span class="rarchip" style="--rc:${RGB[r]}" title="${esc(RARITY[r].name)}"><i></i>${all.filter(c => s.cards[c.id]).length}/${all.length}</span>`;
   }).join('');
   const chip = (id: string, name: string, n: number, total: number, tier: number) =>

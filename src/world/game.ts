@@ -96,6 +96,7 @@ import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE
 import { bruchStart, renderDecken } from './decken';
 import { renderTraum } from './traumwelt';
 import { Klopfstelle } from './klopf';
+import { Urfest } from './urfest';
 import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
@@ -2430,6 +2431,9 @@ export class Game {
   /** Schlanke Fassung: Decke durchbrochen? Geschenk, Feier und Hinweis (Fenster: ui/werkbank.ts). */
   deckenFest: number[] = [];
   klopf = new Klopfstelle(this);
+  urfest = new Urfest(this);
+  /** Schlanke Fassung: „Unsere Reise“ am Andenken */
+  onReise?: () => void;
   private deckenTick() {
     const neu = deckenPruefen(this.s);
     if (!neu.length) return;
@@ -4768,6 +4772,7 @@ export class Game {
     this.ding.update(dt);
     this.gaeste.update(dt);
     this.klopf.update(dt);
+    this.urfest.update(dt);
     this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
