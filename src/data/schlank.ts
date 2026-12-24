@@ -156,7 +156,7 @@ export interface BankState {
   rissAlt?: number;
   /** Geschenke des Ur-Krümels (Kopie aus s.kern.ur, gelten in jedem Lauf) */
   ur?: string[];
-  /** Traum dieses Laufs (ab dem 2. Lauf); vonSelbst = niemand hat gewählt */
+  /** Traum dieses Laufs (ab dem 2. Lauf) */
   traum?: string;
 }
 export const newBank = (seed = Math.floor(Math.random() * 1e6)): BankState => ({ eq: [], lv: {}, n: 0, frei: 0, durch: 0, schmelz: 0, seed });
@@ -227,7 +227,7 @@ export function einschmelzen(s: GameState): boolean {
 export function deckenPruefen(s: GameState): number[] {
   if (!SLIM) return [];
   const n = deckenDurch(s.run.maxDepth), out: number[] = [];
-  if (n > 0 && traumOffen(s)) traumNehmen(s, traumWahl(s)[0].id); // niemand hat gewählt: er träumt von selbst etwas
+  if (n > 0 && traumOffen(s)) traumNehmen(s, traumWahl(s).find(t => t.id !== 'klopf')?.id ?? ''); // niemand hat gewählt: er träumt von selbst etwas (nie den Traum, der Klicks braucht)
   const b = bankOf(s);
   while (b.durch < n) { out.push(b.durch); b.durch++; b.frei += geschenkVon(b); b.schmelz = hat(b, 'esse') ? 3 : 1; }
   return out;
@@ -381,7 +381,7 @@ export const TRAEUME: Traum[] = [
   { id: 'riese', name: 'Traum vom Riesen', icon: 'riese', plus: 'Jede Stufe wirkt ein Fünftel stärker.', haken: 'Nur nach der 1. Decke kommt ein Platz dazu.' },
   { id: 'gewusel', name: 'Traum vom Gewusel', icon: 'zwilling', plus: 'Zwei Plätze mehr an der Werkbank.', haken: 'Gleiche Sorten helfen sich nicht.' },
   { id: 'geschenk', name: 'Traum vom Geburtstag', icon: 'pack', plus: 'Hinter jeder Decke liegen 7 Gratis-Stufen statt 2.', haken: 'Stufen kaufen geht nicht.' },
-  { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen viermal so oft und sparen zwei Minuten.', haken: 'Von selbst wird das Gestein viel langsamer weich.' },
+  { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen viermal so oft und sparen zwei Minuten.', haken: 'Von selbst wird es viel langsamer weich, nur für Fleißige.' },
   { id: 'winter', name: 'Traum vom Winterschlaf', icon: 'nachtwache', plus: 'Das Gestein wird von selbst anderthalbmal so schnell weich.', haken: 'Es gibt keine goldenen Risse.' },
   { id: 'lied', name: 'Traum vom Ohrwurm', icon: 'kristallklang', plus: 'Alle Decken haben dieselbe Schwäche.', haken: 'Alle Decken sind dreimal so hart.' },
   { id: 'stur', name: 'Traum vom Dickkopf', icon: 'obsidian', plus: 'Passende Werkzeuge treffen Decken mehr als doppelt so hart.', haken: 'Mit unpassenden wird das Gestein langsamer weich.' },

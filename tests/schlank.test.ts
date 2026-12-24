@@ -141,7 +141,10 @@ describe('Schlanke Fassung', () => {
     const n = St.newState(); n.kern.count = 1; n.run.maxDepth = 40;
     S.deckenPruefen(n);
     expect(S.TRAUM_BY_ID[n.run.bank!.traum!]).toBeTruthy();
+    for (let k = 0; k < 40; k++) { const m = St.newState(); m.kern.count = 1; m.kern.total = k; m.run.maxDepth = 40; S.deckenPruefen(m); expect(m.run.bank!.traum).not.toBe('klopf'); }
     expect(St.deserialize(St.serialize(n))!.run.bank!.traum).toBe(n.run.bank!.traum);
+    const l = St.newState(); l.kern.count = 9; l.run.maxDepth = 40; l.kern.traum = S.TRAEUME.map(t => t.id).filter(id => id !== 'klopf');
+    S.deckenPruefen(l); expect(l.run.bank!.traum).toBeUndefined(); // nur noch der Klopf-Traum übrig: ohne Wahl ein Lauf ohne Traum
     s.kern.traum = S.TRAEUME.map(t => t.id); s.run.bank = undefined;
     expect(S.traumWahl(s)).toHaveLength(8); // alle erfüllt: freie Wahl
     expect(S.bankOf(s).frei).toBe(8);
