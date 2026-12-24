@@ -316,7 +316,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
 function confirmReset() {
   const p = openModal(`
     <h2>Wirklich alles löschen?</h2>
-    <p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>${andereFassung() ? `<p>${SLIM ? 'Gelöscht wird nur die schlanke Fassung. Dein großes Spiel und die Einstellungen bleiben.' : 'Gelöscht wird nur das große Spiel. Deine schlanke Fassung und die Einstellungen bleiben.'}</p>` : ''}
+    ${andereFassung() ? `<p>${SLIM ? 'Dein ganzer Fortschritt in der schlanken Fassung wird gelöscht. Dein großes Spiel und die Einstellungen bleiben.' : 'Dein ganzer Fortschritt im großen Spiel wird gelöscht. Deine schlanke Fassung und die Einstellungen bleiben.'} <b>Das lässt sich nicht rückgängig machen.</b></p>` : SLIM ? '<p>Dein ganzer Fortschritt und die Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>' : '<p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>'}
     <p>Zum Bestätigen <b>RESET</b> eintippen:</p>
     <input id="resetword" autocomplete="off" spellcheck="false" style="font:inherit;font-size:20px;padding:6px 10px;width:12em">
     <div class="row" style="margin-top:14px"><button id="resetno" class="primary">Abbrechen</button><button id="resetyes" class="danger" disabled>Endgültig löschen</button></div>`);

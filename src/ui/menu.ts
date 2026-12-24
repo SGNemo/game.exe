@@ -374,7 +374,7 @@ function menuSettings() {
 function confirmNew(save: GameState, go: () => void) {
   const p = openModal(`
     <h2>Neues Spiel beginnen?</h2>
-    <p>Dein jetziges Dorf (Level ${save.xp?.lvl ?? 1}, ${save.totals.maxDepth} m tief, ${esc(fmtTime(save.totals.playSec))} Spielzeit) mit Karten, Erfolgen und Ruhmeshalle wird ersetzt.</p>
+    ${SLIM ? `<p>Dein jetziges Dorf (Level ${save.xp?.lvl ?? 1}, ${save.totals.maxDepth} m tief, ${esc(fmtTime(save.totals.playSec))} Spielzeit) mit allen Karten, Werkzeugen und Geschenken wird ersetzt.</p>` : `<p>Dein jetziges Dorf (Level ${save.xp?.lvl ?? 1}, ${save.totals.maxDepth} m tief, ${esc(fmtTime(save.totals.playSec))} Spielzeit) mit Karten, Erfolgen und Ruhmeshalle wird ersetzt.</p>`}
     <p>Keine Sorge: Das Spiel hebt den alten Stand als <b>Sicherung</b> auf. Im Hauptmenü kannst du ihn zurückholen, solange du kein weiteres neues Spiel startest. Einstellungen bleiben.</p>
     <div class="row" style="margin-top:8px"><button id="nc-code">Spielstand-Code kopieren</button><span id="nc-msg" style="color:var(--ok)"></span></div>
     <div class="row" style="margin-top:14px"><button class="primary" id="nc-no">Lieber weiterspielen</button><button class="danger" id="nc-yes">Ja, neu anfangen</button></div>`, true);
@@ -476,7 +476,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       ${save ? saveCard(save) : ''}
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
-      ${save && fame ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
+      ${save && fame && !SLIM ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
       <div class="mm-more">
         <button data-a="settings">Einstellungen</button>
         <button data-a="news">Was ist neu?</button>
