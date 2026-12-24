@@ -12,6 +12,7 @@ import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 import { WURM_KERN } from './wurm';
 import { klangOpen } from './klang';
 import { KARTE_KERN } from './stollenkarte';
+import { slimUnlock } from './schlank';
 import { spaeterReif } from './spaeter';
 import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
@@ -206,7 +207,7 @@ export function nextUnlock(s: GameState): UnlockDef | null {
 export function checkUnlocks(s: GameState): UnlockDef[] {
   if (!s.unlocked) s.unlocked = {};
   const out: UnlockDef[] = [];
-  for (const u of UNLOCKS) if (!s.unlocked[u.id] && u.when(s)) { s.unlocked[u.id] = 1; out.push(u); }
+  for (const u of UNLOCKS) if (!s.unlocked[u.id] && (slimUnlock(s, u.id) ?? u.when(s))) { s.unlocked[u.id] = 1; out.push(u); }
   return out;
 }
 

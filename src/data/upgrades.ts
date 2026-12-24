@@ -26,6 +26,7 @@ import type { GameState } from '../state';
 import { anyBuyerActive, autoDiscount, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
 import { activeChallenge } from './challenges';
+import { slimUpgrade } from './schlank';
 
 
 // Runde 9 (Early Game kleiner): Feldgröße und Kugel-Speicher, auch von stats.ts benutzt
@@ -392,6 +393,7 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 
 /** Sichtbar in der Upgrade-Leiste? */
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
+  if (!slimUpgrade(u.id)) return false;
   return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && (!u.needDepth || (s.run?.maxDepth || 0) >= u.needDepth || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
     && groupUnlocked(s, u.group)
     && autoVisible(s, u)

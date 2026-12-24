@@ -4,6 +4,7 @@
 //   mit Pfeil auf das Neue. Gesehene Tipps merkt sich der Spielstand (s.tips), sie lassen sich im
 //   Nachschlagen-Bereich (Knopf „?“) jederzeit wieder zeigen. Abschaltbar in den Einstellungen.
 // Rein (ohne DOM), damit es testbar ist. Anzeige: ui/tutorial.ts.
+import { bankOffen, SLIM, ZIEL_SATZ } from './schlank';
 import type { GameState } from '../state';
 import { canKernbruch } from './progress';
 import { kernsHere } from './weltfx';
@@ -69,7 +70,7 @@ export const START_TIPS: TipDef[] = [
     where: 'Knopf „Kugeln einwerfen“', targets: ['#drop'], when: s => (s.store?.n || 0) > 0 || (s.totals.drops || 0) > 0 || (s.totals.balls || 0) >= 200,
     // Runde 14: nur selbst eingeworfene zählen (die Kugel-Quelle ließ den Schritt sonst still verschwinden). Alte Stände: nach 200 Kugeln gilt er als bekannt.
     done: s => (s.totals.drops || 0) >= 1 || (s.totals.balls || 0) >= 200 },
-  { id: 'start_ziel', kind: 'start', title: 'Dein Ziel', text: 'Hier steht immer der nächste Schritt. Sonst läuft alles von selbst.',
+  { id: 'start_ziel', kind: 'start', title: 'Dein Ziel', text: SLIM ? ZIEL_SATZ : 'Hier steht immer der nächste Schritt. Sonst läuft alles von selbst.',
     where: 'Ziel-Leiste oben', targets: ['#goal'], when: () => true },
 ];
 
@@ -177,6 +178,8 @@ export const BUILD_TIPS_VER = 1;
  * Alte Spielstände: was schon gilt, zählt als gesehen (Merker s.tips.mid_v).
  */
 export const MID_TIPS: TipDef[] = [
+  ...(SLIM ? [{ id: 'm_werkbank', kind: 'neu', title: 'Die Werkbank', text: 'Unter euch liegt eine Steindecke. Spann das passende Werkzeug ein: Jede Decke hat eine Schwäche.',
+    where: 'Knopf „Werkbank“ oben', targets: ['#btn-boon'], when: (s: GameState) => bankOffen(s) } as TipDef] : []),
   { id: 'm_stein', kind: 'neu', title: 'Stein gefunden', text: 'Stein fällt ab und zu beim Graben. Damit baust du Gebäude im Dorf.',
     where: 'Oben rechts bei den Materialien', targets: ['#mat-stein'], when: s => (s.mats?.stein || 0) > 0 },
   { id: 'm_wunder', kind: 'neu', title: 'Ein Wunder!', text: 'Wunder sind seltene Orte im Hintergrund. Jede Art macht dich etwas schneller.',

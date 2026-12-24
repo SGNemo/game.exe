@@ -86,6 +86,8 @@ import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
+import { initBankHud, updateBankHud } from './ui/werkbank';
+import { SLIM } from './data/schlank';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
 import { initDorfrunde, updateDorfrunde } from './ui/dorfrunde';
@@ -391,7 +393,7 @@ async function start() {
   game.onWheel = () => openWheel(game);
   game.onHero = h => showHeroFind(game, h); // Runde 38: Helden-Krümel
   initWurm(game); initKlang(game); initGeode(game); initDorfrunde(game); initKarte(game); // Runde 48
-  initBoonHud(game); // Runde 34: Boni-Wahl
+  if (SLIM) initBankHud(game); else initBoonHud(game); // Runde 34: Boni-Wahl
   initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
@@ -699,7 +701,7 @@ async function start() {
     updateGoals(game);
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
-    updateBoonHud(game, 0.1);
+    if (SLIM) updateBankHud(game, 0.1); else updateBoonHud(game, 0.1);
     updateWurmHud(game); updateKlangHud(game); updateGeodeHud(game); updateDorfrunde(game); updateKarteHud(game, 0.1);
     updateWeltKraft(game);
     updateCollectHud(game);

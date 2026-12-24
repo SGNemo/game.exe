@@ -1,4 +1,5 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
+import { SLIM } from './schlank';
 import { oreTxt } from '../coins';
 import { DEMO, DEMO_DEPTH } from './demo';
 import { fmt, pct } from '../format';
@@ -81,6 +82,8 @@ export interface RunState {
   pegXp?: Record<string, number>;
   /** Runde 17: Areal-Arten links/rechts hinter den Schluchten in diesem Lauf (data/areale.ts) */
   areas?: [string, string];
+  /** Schlanke Fassung: Werkbank dieses Laufs (data/schlank.ts) */
+  bank?: import('./schlank').BankState;
   /** Runde 34: Boni-Wahl bei neuen Ebenen (data/boons.ts), nur für diesen Lauf */
   boon?: import('./boons').BoonState;
   /** Runde 48: Grabwurm (data/wurm.ts) und Stollenkarte (data/stollenkarte.ts), nur für diesen Lauf */
@@ -385,6 +388,7 @@ export function currentGoal(s: GameState): number {
 
 /** Hakt geschaffte Ziele ab (höchstens 3 auf einmal) und gibt die Belohnungen. Gibt die geschafften Ziele zurück. */
 export function claimGoals(s: GameState): GoalDef[] {
+  if (SLIM) return []; // schlanke Fassung: ein einziges Ziel (Steindecken), siehe data/schlank.ts
   const done: GoalDef[] = [];
   if (!Array.isArray(s.goalAhead)) s.goalAhead = [];
   while (done.length < 3) {

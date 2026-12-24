@@ -93,6 +93,8 @@ import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_I
 import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { renderDecken } from './decken';
+import { DECKEN, deckeMult, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -867,7 +869,7 @@ export class Game {
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(ort: OrtDef | null = null): SpecialChances {
-    return ortChances({ gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), best: rhythmBest(this.s), ...this.expedition.chances() }, ort);
+    return ortChances({ gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: SLIM ? 0 : 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: SLIM ? 0 : this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), best: rhythmBest(this.s), ...this.expedition.chances() }, ort);
   }
 
   refreshStats() {
@@ -2421,10 +2423,27 @@ export class Game {
     }
   }
 
+  /** Schlanke Fassung: Decke durchbrochen? Geschenk, Feier und Hinweis (Fenster: ui/werkbank.ts). */
+  deckenFest: number[] = [];
+  private deckenTick() {
+    const neu = deckenPruefen(this.s);
+    if (!neu.length) return;
+    this.deckenFest.push(...neu);
+    this.refreshStats();
+    if (this.headless) return;
+    const k = neu[neu.length - 1], f = this.field;
+    this.shake = Math.max(this.shake, 6);
+    const y = Math.min(f.height, Math.max(0, (DECKEN[k] - f.depth0) / f.span * f.height));
+    for (let n = 0; n < 5; n++) this.boom(f.left + rnd() * f.width, y, 26, 1);
+    this.confetti(0, y, 80);
+    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
+  }
+  /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (nur Steindecken). */
+  deckeHilft(i: number): number { if (!SLIM) return 1; const k = this.field.decke(i); return k < 0 ? 1 : deckeMult(this.s.run.bank, k); }
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   tooHard(i: number, k: Krumel) {
     const f = this.field;
-    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.reachPower(k) * this.st.critMult * this.st.hardReach);
+    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.reachPower(k) * this.st.critMult * this.st.hardReach * this.deckeHilft(i));
   }
   denyFx = new Map<number, number>();
   private denyMsgT = 0;
@@ -3119,6 +3138,7 @@ export class Game {
     const f = this.field;
     if (f.special[i] === 'tree') dmg /= this.st.build.treeHpMult;
     if (this.frozen.size && (this.frozen.has(i) || this.frozen.has(f.anchor(i)))) dmg *= this.st.frostMult;
+    if (SLIM) dmg *= this.deckeHilft(i);
     if (f.marks.length && f.marks.includes(f.anchor(i))) dmg *= MARK_DMG * handLate(this.s.kern.count);
     if (f.damage(i, dmg)) {
       const fid = f.formOf(i);
@@ -3415,8 +3435,8 @@ export class Game {
     const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
-    if (themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme(); // Runde 43: Lauf-Thema
-    if (!again && boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
+    if (!SLIM && themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme(); // Runde 43: Lauf-Thema
+    if (!SLIM && !again && boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
     const f = this.field;
     this.shake = 10;
     for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
@@ -3450,6 +3470,7 @@ export class Game {
   boonZone(): number { return zoneIndex(this.field.depth0 + this.field.span / 2); }
   /** Runde 43: Lauf-Thema anbieten (ab dem 1. Kernbruch, einmal je Lauf). */
   offerTheme() {
+    if (SLIM) return;
     const b = this.boonState();
     // Runde 47: Regel läuft schon (alter Spielstand, vorgemerkt, Bot mit CHAL=…): sie ist das Thema
     if (this.s.chal.cur) { this.takeTheme(hardId(this.s.chal.cur), true); return; }
@@ -4456,7 +4477,7 @@ export class Game {
     let low = Infinity;
     for (const i of ex) {
       if (f.solid[i] || !f.isAlive(i) || f.isLocked(i)) continue;
-      const hp = f.effHp(i);
+      const hp = f.effHp(i) / this.deckeHilft(i);
       if (hp < low) low = hp;
     }
     return isFinite(low) ? low / reach : 0;
@@ -4471,7 +4492,7 @@ export class Game {
       const i = ex[j];
       if (f.solid[i]) continue;
       n++;
-      if (f.maxHp[f.anchor(i)] > reach) hard++;
+      if (f.maxHp[f.anchor(i)] > reach * this.deckeHilft(i)) hard++;
     }
     return n ? hard / n : 0;
   }
@@ -4766,6 +4787,7 @@ export class Game {
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
     for (const b of ready) this.explode(b.i, b.m, b.soft);
+    if (SLIM) this.deckenTick();
     if (this.st.boon.storm > 0) { // Runde 46: Gewitter (Rest mitnehmen, damit auch dt = 0,2 s stimmt)
       this.stormT += dt * this.st.boon.storm / 60;
       while (this.stormT >= 1) { this.stormT -= 1; this.lightning(); }
@@ -4905,6 +4927,7 @@ export class Game {
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
     this.renderField(ctx);
+    if (SLIM) renderDecken(ctx, this);
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);

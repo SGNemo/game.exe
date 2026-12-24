@@ -1,6 +1,7 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
 import { DEMO, demoHard } from '../data/demo';
+import { deckeAt, SLIM, slimHp } from '../data/schlank';
 import { rhythmHp } from '../data/rhythm';
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
@@ -245,7 +246,7 @@ export class Field {
   /** Runde 45: tiefster Kern bisher beim Erzeugen (bestimmt den Härte-Verlauf, data/rhythm.ts) */
   best = 0;
   /** Härte in dieser Tiefe, in diesem Lauf */
-  hpOf(depth: number): number { if (DEMO) depth += demoHard.m; return hpAt(depth) * rhythmHp(depth, this.best, hpAt); }
+  hpOf(depth: number): number { if (DEMO) depth += demoHard.m; return hpAt(depth) * rhythmHp(depth, this.best, hpAt) * (SLIM ? slimHp(depth) : 1); }
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
@@ -298,6 +299,7 @@ export class Field {
       this.placeCaches(chances.caches || 0, () => true);
       if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells, this.goalSide(chances.goal));
       if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
+      if (SLIM) this.paintDecke(() => true);
     }
     this.syncPockets();
     for (let i = 0; i < n; i++) {
@@ -535,6 +537,22 @@ export class Field {
     this.countAlive();
   }
   /** Härte, wie ein Krümel sie empfindet: zähe Blöcke schrecken nicht ab (sie sind nur langwierig). */
+  /** Schlanke Fassung: Nummer der Steindecke in dieser Zelle (-1 = keine, nur im Hauptfeld). */
+  decke(i: number): number { return SLIM && !this.solid[i] && (!this.wing.wl || this.sideOf(i) === 0) ? deckeAt(this.depth(i)) : -1; }
+  /** Decke in dieser Reihe (-1 = keine), ohne nach den Zellen zu sehen. */
+  deckeReihe(y: number): number { return deckeAt(this.rowDepth(y)); }
+  /** Schlanke Fassung: eine Decke ist eine geschlossene Schicht, ohne Löcher, Adern und Sonderblöcke. */
+  private paintDecke(ok: (i: number) => boolean) {
+    const band = (i: number) => deckeAt(this.depth(i)) >= 0 && (!this.wing.wl || this.sideOf(i) === 0);
+    for (let i = 0; i < this.special.length; i++) {
+      const l = this.link[i];
+      if (l >= 0 && (band(i) || band(l)) && (ok(i) || ok(l))) { this.special[l] = ''; for (let j = 0; j < this.link.length; j++) if (this.link[j] === l) this.link[j] = -1; }
+      if (!ok(i) || !band(i) || this.edge[i]) continue;
+      this.special[i] = ''; this.vein[i] = ''; this.density[i] = 1; this.shape[i] = -1; this.solid[i] = false; this.build[i] = 0;
+    }
+    this.caveCells = this.caveCells.filter(i => !(band(i) && ok(i)));
+    this.formDirty = true;
+  }
   effHp(i: number): number { const a = this.anchor(i), k = this.kindOf(a); return k ? this.maxHp[a] / BLOCK_KINDS[k].reachDiv : this.maxHp[a]; }
   /** Werkzeug gekauft / Schlüssel bekommen: neue offene Arten setzen. Gibt true zurück, wenn sich etwas geändert hat. */
   setOpenKinds(open: Set<string>): boolean {
@@ -1309,6 +1327,11 @@ export class Field {
     this.tintOf = new Float32Array(n);
   }
   private calcGeo(i: number) {
+    if (SLIM && deckeAt(this.depth(i)) >= 0) { // Steindecke: eine geschlossene Schicht aus dem Gestein zwei Zonen tiefer
+      this.rockOf[i] = ROCK_ORDER[Math.min(ROCK_ORDER.length - 1, ROCK_ORDER.indexOf(oreAt(this.depth(i))) + 2)];
+      this.tintOf[i] = 0;
+      return;
+    }
     const g = this.geo, mPerRow = this.span / this.rows;
     const x = this.x(i), y = this.y(i), xc = this.xc(x);
     // Runde 11b: Übergang folgt den Schichten und greift in weichen Zungen und Flecken über (Rauschen)
@@ -1531,6 +1554,7 @@ export class Field {
     else if (chances.blocks) this.fixReach();
     if (this.wing.ar) this.closeAreale(i => fresh[i]);
     if (chances.structure?.rock) { this.shapeEdges(i => fresh[i]); this.tidyIslands(i => fresh[i]); }
+    if (SLIM) this.paintDecke(i => fresh[i]);
     const opened = this.clearShaft(fresh);
     this.sealEnclosed(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
