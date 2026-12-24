@@ -1,4 +1,4 @@
-// Schlanke Fassung: weiche Stelle. Ab und zu zeigt sich im Gestein ein goldener Riss-Stern; ein Klick darauf macht das ganze Gestein
+// Schlanke Fassung: weiche Stelle. Ab und zu zeigt sich im Gestein ein goldener Riss; ein Klick darauf macht das ganze Gestein
 // bis zur nächsten Decke ein Stück weicher (Vorarbeit, Zahlen in data/schlank.ts). Der Handgriff für alle, die an einer Wand davorsitzen.
 // Von selbst passiert nichts, es geht auch nichts verloren: die Stelle wartet, bis man sie trifft oder der Block bricht.
 import { bankOffen, deckenDurch, klopfen, KLOPF_PAUSE, SLIM } from '../data/schlank';
@@ -11,21 +11,22 @@ import { drawPixelRing } from './pixelfx';
 import type { Game } from './game';
 
 export const KLOPF_COL = '#ffcf6a';
-/** Riss-Stern: o = Gold, g = dunkles Gold, h = hell, k = Loch */
+/** Riss: o = Gold, g = dunkles Gold, h = hell, k = Loch */
 const STERN = withOutline([
-  '......o......',
-  '......g......',
-  '..o...o...o..',
-  '...g..g..g...',
-  '....ohho.....',
-  '...ohkkho....',
-  'ogoohkkkhoogo',
-  '....hkkho....',
-  '....ohho.....',
-  '...g..g.g....',
-  '..o...o..o...',
-  '......g......',
-  '......o......',
+  '..o............',
+  '..go.......o...',
+  '...go.....og...',
+  '....gh...og....',
+  '....oh..hg.....',
+  '.....hhoh...ogo',
+  '......hkhhhhg..',
+  'og..hhkkho.....',
+  '.ghhg.hkh......',
+  '.....oh.hg.....',
+  '....og...ho....',
+  '....g....og....',
+  '...og.....g....',
+  '..........o....',
 ]);
 const FARBE: Record<string, string> = { o: '#d99a3c', g: '#8a5a2a', h: '#ffdf94', k: '#2a1420' };
 let bild: HTMLCanvasElement | null = null;
