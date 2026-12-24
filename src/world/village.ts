@@ -1,6 +1,6 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
-import { SLIM } from '../data/schlank';
+import { fixTraeume, SLIM, TRAEUME, traumVon, WECKEN } from '../data/schlank';
 import { drawBubbleBox } from './bubble';
 import { THEMES_ON } from './scenery';
 import { DORF_RANG, PLATZ_RANK, RANK_DECO, decoShown, dorfRang, FLOWER_SHARE, henCount, lampEvery, pathKind } from '../data/dorfrang';
@@ -198,7 +198,8 @@ export class Village {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
     const winter = this.g.winter.on && isUnlocked(s, 'dorf');
-    const key = `${winter ? 'w|' : ''}${this.hatForscher() ? 'f|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
+    const ur = SLIM && s.kern.count >= WECKEN; // schlanke Fassung: der wache Ur-Krümel wohnt neben der Statue
+    const key = `${winter ? 'w|' : ''}${ur ? 'u|' : ''}${this.hatForscher() ? 'f|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -207,6 +208,7 @@ export class Village {
     const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
     // Runde 12: Krümel-Statue gleich neben dem Schacht (von Anfang an da): hier gibt es die Arbeiter-Upgrades
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
+    if (ur) { const w = 80; this.props.push({ kind: 'urkruemel', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
     if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
     // Runde 49: Forscherhaus daneben, sobald es Reisen oder den ersten kuriosen Fund gibt
@@ -420,6 +422,7 @@ export class Village {
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
+    if (p.kind === 'urkruemel') return -58;
     if (p.kind === 'winterbaum') return -82;
     if (p.kind === 'forscher') return -64;
     if (p.kind === 'tiergarten') return -54; // Runde 53: Sterne und Pfeil über Bläschen und Bonus-Zeile
@@ -590,6 +593,7 @@ export class Village {
     if (p.kind === 'statue') this.drawStatue(ctx, p);
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
     if (p.kind === 'forscher') this.drawForscher(ctx, p);
+    if (p.kind === 'urkruemel') { drawSprite(ctx, 'urkruemel', dark ? 'schlaf' : 'wach', this.g.time, Math.round(p.x), -27); return true; }
     const done = p.kind === 'statue' || p.kind === 'jukebox' || p.kind === 'forscher' || this.drawPropInner(ctx, p, dark);
     if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;
@@ -1849,6 +1853,11 @@ export class Village {
       title = 'Krümel-Statue';
       lines.push(`${fmt(n)} Krümel im Trupp`, 'Hier gibt es alle Arbeiter-Upgrades (links in der Leiste).');
       lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);
+    } else if (p.kind === 'urkruemel') {
+      const da = fixTraeume(s.kern.traum), tr = traumVon(s), SPRUCH = ['„Früher war das hier alles Teig.“', '„Habt ihr noch ein Stück Kuchen?“', '„Unter meinem Bart ist es warm.“', '„Grabt nur, ich passe hier oben auf.“', '„Wer hat die sieben Decken wieder hingelegt?“'];
+      title = 'Der Ur-Krümel';
+      lines.push(SPRUCH[Math.floor(g.time / 20) % SPRUCH.length], `${da.length} von ${TRAEUME.length} Träumen erfüllt`);
+      if (tr) lines.push(`Gerade: ${tr.name}`);
     } else if (p.kind === 'jukebox') {
       title = 'Musik-Box';
       const now = currentTrack();
@@ -2529,7 +2538,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'jukebox' || kind === 'forscher' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
+    || kind === 'statue' || kind === 'urkruemel' || kind === 'jukebox' || kind === 'forscher' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
 }
 
 /**

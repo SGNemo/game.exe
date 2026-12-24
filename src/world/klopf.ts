@@ -1,7 +1,7 @@
 // Schlanke Fassung: weiche Stelle. Ab und zu zeigt sich im Gestein ein goldener Riss; ein Klick darauf macht das ganze Gestein
 // bis zur nächsten Decke ein Stück weicher (Vorarbeit, Zahlen in data/schlank.ts). Der Handgriff für alle, die an einer Wand davorsitzen.
 // Von selbst passiert nichts, es geht auch nichts verloren: die Stelle wartet, bis man sie trifft oder der Block bricht.
-import { bankOffen, deckenDurch, klopfen, KLOPF_PAUSE, SLIM } from '../data/schlank';
+import { bankOffen, deckenDurch, klopfen, KLOPF_PAUSE, klopfPause, klopfSek, SLIM } from '../data/schlank';
 import { sfx } from '../sfx';
 import { withOutline } from './dorfplatz';
 import { BLOCK, type Field } from './field';
@@ -51,10 +51,12 @@ export class Klopfstelle {
     const g = this.g, f = g.field;
     if (f !== this.feld) { this.feld = f; this.zelle = -1; }
     if (!bankOffen(g.s) || f.appear < 1) return;
-    this.t = Math.min(KLOPF_PAUSE, this.t + dt);
+    const pause = klopfPause(g.s.run.bank);
+    this.t = Math.min(pause, this.t + dt);
+    if (pause === Infinity) { this.zelle = -1; return; }
     if (this.zelle >= 0 && f.isAlive(this.zelle) && !f.isLocked(this.zelle)) return;
     this.zelle = -1;
-    if (this.t >= KLOPF_PAUSE) this.zelle = this.platz();
+    if (this.t >= pause) this.zelle = this.platz();
   }
   /** Der zäheste freie Block, am liebsten dort, wo man gerade hinschaut. */
   private platz(): number {
@@ -78,7 +80,7 @@ export class Klopfstelle {
     if (g.headless) return true;
     const [x, y] = g.field.center(i);
     if (!g.wucht.schlag(x, y, KLOPF_COL, 2)) { g.ring(x, y, KLOPF_COL, BLOCK * 2, true); sfx('wucht'); }
-    g.float(x, y - 22, 'Weicher! Eine Minute gespart', KLOPF_COL, 11);
+    g.float(x, y - 22, `Weicher! ${klopfSek(g.s.run.bank) > 60 ? 'Zwei Minuten' : 'Eine Minute'} gespart`, KLOPF_COL, 11);
     return true;
   }
   private da(x: number, y: number): boolean {

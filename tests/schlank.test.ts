@@ -80,7 +80,7 @@ describe('Schlanke Fassung', () => {
     expect(S.urWahl(s).map(w => w.id)).toEqual(wahl.map(w => w.id)); // neu laden würfelt nicht neu
     expect(S.urNehmen(s, wahl[0].id)).toBe(true);
     expect(S.urNehmen(s, wahl[1].id)).toBe(false);
-    s.kern.count = 9;
+    s.kern.count = S.WECKEN;
     expect(S.urOffen(s)).toBe(S.WECKEN - 2);
     expect(S.urPose(s, 130)).toBe('wach');
     expect(S.fixUr(['platz', 'platz', 'quatsch', 3])).toEqual(['platz']);
@@ -125,6 +125,47 @@ describe('Schlanke Fassung', () => {
     expect(mit(['hammer'], true)).toBeGreaterThan(mit([], true));
     const s = St.newState(); s.run.maxDepth = 5; S.rissStep(s, 0);
     expect(S.klopfen(s)).toBeGreaterThan(1);
+  });
+  it('Träume: erst ab dem 2. Lauf, zwei zur Wahl, erfüllt mit dem Kernbruch, ohne Wahl nimmt die erste Decke einen', () => {
+    const s = St.newState();
+    expect(S.traumOffen(s)).toBe(false); // der erste Lauf bleibt, wie er ist
+    s.kern.count = 1;
+    const w = S.traumWahl(s);
+    expect(w).toHaveLength(2);
+    expect(S.traumNehmen(s, S.TRAEUME.find(t => !w.includes(t))!.id)).toBe(false);
+    expect(S.traumNehmen(s, w[1].id)).toBe(true);
+    expect(S.traumOffen(s)).toBe(false);
+    S.traumErfuellen(s);
+    expect(s.kern.traum).toEqual([w[1].id]);
+    expect(S.traumWahl(s)).not.toContain(w[1]);
+    const n = St.newState(); n.kern.count = 1; n.run.maxDepth = 40;
+    S.deckenPruefen(n);
+    expect(S.TRAUM_BY_ID[n.run.bank!.traum!]).toBeTruthy();
+    expect(St.deserialize(St.serialize(n))!.run.bank!.traum).toBe(n.run.bank!.traum);
+    s.kern.traum = S.TRAEUME.map(t => t.id); s.run.bank = undefined;
+    expect(S.traumWahl(s)).toHaveLength(8); // alle erfüllt: freie Wahl
+    expect(S.bankOf(s).frei).toBe(8);
+  });
+  it('jeder Traum hat einen Vorteil und einen Haken in Zahlen', () => {
+    const b = S.newBank(4), mit = (traum: string, f: (x: typeof b) => number) => f({ ...b, eq: ['hammer', 'stiefel'], lv: { hammer: 6 }, durch: 5, traum });
+    const vgl = (t: string, f: (x: typeof b) => number) => mit(t, f) / mit('', f);
+    expect(vgl('riese', x => S.staerke(x, 'hammer'))).toBeGreaterThan(1);
+    expect(vgl('riese', x => S.plaetze(7, x))).toBeLessThan(1);
+    expect(vgl('gewusel', x => S.plaetze(7, x))).toBeGreaterThan(1);
+    expect(vgl('gewusel', x => S.staerke(x, 'hammer'))).toBeLessThan(1);
+    expect(mit('geschenk', S.stufenPreis)).toBe(Infinity);
+    expect(mit('geschenk', S.geschenkVon)).toBeGreaterThan(S.GESCHENK);
+    expect(mit('klopf', S.klopfPause)).toBeLessThan(S.KLOPF_PAUSE);
+    expect(vgl('klopf', x => S.rissTempo(x, 0))).toBeLessThan(1);
+    expect(mit('winter', S.klopfPause)).toBe(Infinity);
+    expect(vgl('winter', x => S.rissTempo(x, 0))).toBeGreaterThan(1);
+    const lied = { ...b, traum: 'lied' };
+    expect(new Set([0, 1, 2, 3, 4, 5, 6].map(k => S.schwaechen(lied, k)[0])).size).toBe(1);
+    expect(vgl('teig', x => S.deckeMult(x, 0))).toBeLessThan(1);
+    expect(S.traumWeich({ ...b, traum: 'teig' })).toBeGreaterThan(1);
+  });
+  it('nach dem Ende gibt es je Kernbruch noch ein Geschenk, bis alle sechs da sind', () => {
+    expect([1, 3, 4, 5, 7, 12].map(S.urGeschenke)).toEqual([1, 3, 3, 4, 6, 6]);
   });
   it('in der Mine gibt es nur die Reiter Arbeiter und Feld', async () => {
     const P = await import('../src/data/places');

@@ -95,7 +95,7 @@ import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { renderDecken } from './decken';
 import { Klopfstelle } from './klopf';
-import { DECKEN, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { DECKEN, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -2440,13 +2440,13 @@ export class Game {
     const y = Math.min(f.height, Math.max(0, (deckenLage()[k] - f.depth0) / f.span * f.height));
     for (let n = 0; n < 5; n++) this.boom(f.left + rnd() * f.width, y, 26, 1);
     this.confetti(0, y, 80);
-    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? '2 Gratis-Stufen · das Gestein darunter ist weich' : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
+    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? `${geschenkVon(this.s.run.bank)} Gratis-Stufen · das Gestein darunter ist weich` : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
   }
   /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (Steindecken), dazu die Vorarbeit im ganzen Abschnitt. */
   deckeHilft(i: number): number {
     if (!SLIM) return 1;
     const b = this.s.run.bank, k = this.field.decke(i);
-    return (k < 0 ? 1 : deckeMult(b, k)) * rissMult(b, deckenDurch(this.field.depth(i)));
+    return (k < 0 ? traumWeich(b) : deckeMult(b, k)) * rissMult(b, deckenDurch(this.field.depth(i)));
   }
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   tooHard(i: number, k: Krumel) {

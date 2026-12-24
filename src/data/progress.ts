@@ -1,5 +1,5 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
-import { SLIM, slimKern } from './schlank';
+import { SLIM, slimKern, traumErfuellen } from './schlank';
 import { oreTxt } from '../coins';
 import { DEMO, DEMO_DEPTH } from './demo';
 import { fmt, pct } from '../format';
@@ -75,6 +75,8 @@ export interface KernState {
   autos?: string[]; autoWish?: string;
   /** Schlanke Fassung: Geschenke des Ur-Krümels (data/schlank.ts) */
   ur?: string[];
+  /** Schlanke Fassung: erfüllte Träume, und ob das Fest dafür schon war */
+  traum?: string[]; traumFest?: boolean;
 }
 export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
@@ -234,6 +236,7 @@ export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: n
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);
   rememberRun(s);
+  if (SLIM) traumErfuellen(s);
   s.packs += 2 + autoPackBonus(s); // kleines Geschenk zum Neustart (Pack-Bote ab Stufe 2: mehr)
   startRun(s);
   return gain;

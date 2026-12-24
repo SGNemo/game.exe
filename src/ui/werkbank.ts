@@ -1,6 +1,6 @@
 // Schlanke Fassung: Fenster „Werkbank“, der Knopf im HUD (nutzt den Bonus-Knopf des großen Spiels) und die Ziel-Leiste.
 // Regeln und Zahlen in data/schlank.ts. Karten-Bilder aus ui/boons.ts, damit alles gleich aussieht.
-import { passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, PLAETZE_NACH, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
+import { fixTraeume, geschenkVon, plaetzeNach, TRAEUME, traumNehmen, traumOffen, traumVon, traumWahl, type Traum, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
 import { boonIcon } from './boons';
 import { hasAnim } from '../assets';
@@ -28,15 +28,26 @@ function deckeHtml(game: Game): string {
     <i data-ur></i><b>${DECKE_NAME[t]}</b> <span class="dim">Steindecke ${k + 1} von ${DECKEN.length} · ${fehlt > 0 ? `noch ${Math.ceil(fehlt)} m` : 'ihr steht darauf'}</span>
     <p>${DECKE_TIPP[t]} ${schw}</p>
     ${vorarbeit}
-    <p>Dahinter: <strong>${s.kern.count ? 'weiches Gestein und 2 Gratis-Stufen' : HINTER[k][1]}</strong></p></div>`;
+    <p>Dahinter: <strong>${s.kern.count ? `weiches Gestein und ${geschenkVon(b)} Gratis-Stufen` : HINTER[k][1]}</strong></p></div>`;
+}
+
+/** Ab dem 2. Lauf: alle sieben Decken mit ihrer Schwäche auf einen Blick, damit man vorausplanen kann, dazu der Traum dieses Laufs. */
+function laufHtml(game: Game): string {
+  const s = game.s, b = bankOf(s), d = deckenDurch(s.run.maxDepth), tr = traumVon(s);
+  if (!s.kern.count) return '';
+  const reihe = DECKEN.map((_, k) => {
+    const ts = schwaechen(b, k);
+    return `<li class="${k < d ? 'durch' : k === d ? 'dran' : ''}" style="--tc:${TAG_COLOR[ts[0]]}"><b>${k + 1}</b>${ts.map(t => `<span style="color:${TAG_COLOR[t]}">${TAG_NAME[t]}</span>`).join('')}</li>`;
+  }).join('');
+  return `${tr ? `<div class="wbtraum"><span class="bpic" data-ico="${tr.icon}"></span><div><b>${tr.name}</b><p>${tr.plus} <span class="dim">${tr.haken}</span></p></div></div>` : ''}<ol class="wbreihe">${reihe}</ol>`;
 }
 
 function plaetzeHtml(game: Game): string {
-  const s = game.s, b = bankOf(s), d = deckenDurch(s.run.maxDepth), n = plaetze(d, b), mehr = plaetze(0, b);
+  const s = game.s, b = bankOf(s), d = deckenDurch(s.run.maxDepth), n = plaetze(d, b), mehr = plaetze(0, b), nach = plaetzeNach(b);
   let out = '';
-  for (let i = 0; i < mehr + PLAETZE_NACH.length; i++) {
+  for (let i = 0; i < mehr + nach.length; i++) {
     const w = WERKZEUG_BY_ID[b.eq[i]];
-    if (i >= n) out += `<div class="wbslot zu">nach Steindecke ${PLAETZE_NACH[i - mehr]}</div>`;
+    if (i >= n) out += `<div class="wbslot zu">nach Steindecke ${nach[i - mehr]}</div>`;
     else if (w) out += `<button class="wbslot${raus === w.id ? ' raus' : ''}" data-slot="${w.id}" style="--tc:${TAG_COLOR[w.tag]}" title="Anklicken: dieses Werkzeug wird als Nächstes ersetzt"><span class="bpic" data-ico="${w.icon}"></span><span>${w.name}</span></button>`;
     else out += '<div class="wbslot frei">freier Platz</div>';
   }
@@ -55,19 +66,21 @@ function karteHtml(game: Game, w: WerkzeugDef): string {
     <p>${w.text}${schwaechen(b, deckenDurch(s.run.maxDepth)).includes(w.tag) ? ' <strong class="wbpasst">Passt!</strong>' : ''}</p>
     <ul>${jetzt.map(([n, v]) => { const z = dann.find(x => x[0] === n)?.[1]; return `<li>${n} <strong>${v}</strong>${z && z !== v ? ` <i>→ ${z}</i>` : ''}</li>`; }).join('')}</ul>
     <div class="wbbtn"><button data-eq="${w.id}">${on ? 'Ablegen' : voll && alt ? `Gegen ${alt.name} tauschen` : 'Einspannen'}</button>
-    <button data-up="${w.id}"${on ? ' class="primary"' : ' title="Wirkt erst, wenn das Werkzeug eingespannt ist"'}${b.frei > 0 || s.ore >= preis ? '' : ' disabled'}>${b.frei > 0 ? '+1 Stufe gratis' : `+1 Stufe für ${oreTxt(preis)}`}</button></div></div>`;
+    <button data-up="${w.id}"${on ? ' class="primary"' : ' title="Wirkt erst, wenn das Werkzeug eingespannt ist"'}${b.frei > 0 || s.ore >= preis ? '' : ' disabled'}>${b.frei > 0 ? '+1 Stufe gratis' : isFinite(preis) ? `+1 Stufe für ${oreTxt(preis)}` : 'Nur geschenkt'}</button></div></div>`;
 }
 
 export function openWerkbank(game: Game, neu = -1) {
   const s = game.s, b = bankOf(s);
   if (urOffen(s)) { openUr(game, () => openWerkbank(game)); return; }
-  if (!bankOffen(s)) return;
+  if (traumOffen(s)) { openTraum(game, () => openWerkbank(game)); return; }
+  if (!bankOffen(s)) { closeModal(); return; }
   const p = openModal(`
     <h2>Werkbank</h2>
-    ${neu >= 0 ? `<p class="wbneu"><b>Durchbrochen!</b> ${SCHLAF[neu]} ${s.kern.count ? '' : `Neu: ${HINTER[neu][1]}. `}Dazu 2 Gratis-Stufen.</p>` : ''}
+    ${neu >= 0 ? `<p class="wbneu"><b>Durchbrochen!</b> ${SCHLAF[neu]} ${s.kern.count ? '' : `Neu: ${HINTER[neu][1]}. `}Dazu ${geschenkVon(b)} Gratis-Stufen.</p>` : ''}
     ${deckeHtml(game)}
+    ${laufHtml(game)}
     <div class="wbplaetze" style="--n:${plaetze(9, b)}">${plaetzeHtml(game)}</div>
-    <p class="bsub">${b.frei > 0 ? `<b>${b.frei} Gratis-Stufen frei.</b> ` : ''}Jede gekaufte Stufe macht alle nächsten teurer. Werkzeuge derselben Sorte stärken sich gegenseitig.</p>
+    <p class="bsub">${b.frei > 0 ? `<b>${b.frei} Gratis-Stufen frei.</b> ` : ''}${b.traum === 'geschenk' ? 'Stufen gibt es in diesem Traum nur geschenkt.' : 'Jede gekaufte Stufe macht alle nächsten teurer.'}${b.traum === 'gewusel' ? '' : ' Werkzeuge derselben Sorte stärken sich gegenseitig.'}</p>
     <div class="wbkarten">${WERKZEUGE.map(w => karteHtml(game, w)).join('')}</div>
     <div class="row"><button id="wb-schmelz"${kannSchmelzen(s) ? '' : ' disabled'}>Einschmelzen: alle Stufen neu verteilen</button><span class="dim">${b.schmelz > 0 ? (b.schmelz > 1 ? `noch ${b.schmelz}-mal möglich` : 'einmal möglich') : 'wieder nach der nächsten Steindecke'}</span></div>
     ${b.ur?.length ? `<p class="bsub">Geschenke des Ur-Krümels: ${b.ur.map(id => `<b title="${UR_BY_ID[id].text}">${UR_BY_ID[id].name}</b>`).join(', ')}</p>` : ''}`);
@@ -93,13 +106,15 @@ function urBild(p: HTMLElement, pose: string, gross: number) {
 /** Nach dem Kernbruch: er ist kurz wach und verschenkt etwas (eins aus drei), beim letzten Mal bleibt er wach. */
 export function openUr(game: Game, danach: () => void) {
   const s = game.s, n = s.kern.count;
+  const ende = danach;
+  danach = () => openTraum(game, ende); // zum Schluss: wovon träumt er im nächsten Lauf?
   if (!urOffen(s)) {
     if (n !== WECKEN) { danach(); return; }
     const p = openModal(`
       <h2>Er bleibt wach!</h2>
       <div class="urszene"><i data-ur></i></div>
       <p class="urtext" data-keep>Diesmal schläft er nicht wieder ein. Im ganzen Dorf riecht es nach frischen Keksen.</p>
-      <p class="urtext"><b>Damit habt ihr die schlanke Fassung geschafft.</b> Weiterspielen könnt ihr, so lange ihr wollt.</p>
+      <p class="urtext"><b>Damit habt ihr es geschafft!</b> Er zieht zu euch ins Dorf. Und er erzählt von seinen Träumen: ${TRAEUME.length - fixTraeume(s.kern.traum).length} davon habt ihr noch nicht nachgegraben.</p>
       <div class="row"><button class="primary" id="ur-ok">Weiter</button></div>`);
     p.classList.add('bankpanel');
     urBild(p, 'wach', 5);
@@ -108,9 +123,9 @@ export function openUr(game: Game, danach: () => void) {
     return;
   }
   const p = openModal(`
-    <h2>Der Ur-Krümel ist wach</h2>
-    <div class="urszene"><i data-ur></i><div class="urtext" data-keep><p><b>„Schon Zeit für Kuchen?“</b></p><p>Er gähnt, kramt unter der Decke und schenkt euch etwas. Dann rollt er sich tiefer im Berg wieder ein.</p>
-      <p>${n} von ${WECKEN} Mal geweckt. ${WECKEN - n === 1 ? 'Beim nächsten Mal' : `Nach ${WECKEN - n} weiteren Malen`} bleibt er wach.</p></div></div>
+    <h2>${n < WECKEN ? 'Der Ur-Krümel ist wach' : 'Noch ein Geschenk'}</h2>
+    <div class="urszene"><i data-ur></i><div class="urtext" data-keep><p><b>„Schon Zeit für Kuchen?“</b></p>${n < WECKEN ? `<p>Er gähnt, kramt unter der Decke und schenkt euch etwas. Dann rollt er sich tiefer im Berg wieder ein.</p>
+      <p>${n} von ${WECKEN} Mal geweckt. ${WECKEN - n === 1 ? 'Beim nächsten Mal' : `Nach ${WECKEN - n} weiteren Malen`} bleibt er wach.</p>` : '<p>Er kramt in seinem alten Bett tief im Berg und findet noch etwas für euch.</p>'}</div></div>
     <h3>Sucht euch eins aus, es gilt für immer</h3>
     <div class="wbkarten">${urWahl(s).map(g => `<div class="wbkarte" style="--tc:#ffcf6a"><div class="wbkopf"><span class="bpic" data-ico="${g.icon}"></span><div><b>${g.name}</b></div></div><p>${g.text}</p><div class="wbbtn"><button class="primary" data-urg="${g.id}">Nehmen</button></div></div>`).join('')}</div>`);
   p.classList.add('bankpanel');
@@ -119,17 +134,53 @@ export function openUr(game: Game, danach: () => void) {
   p.querySelectorAll<HTMLButtonElement>('[data-urg]').forEach(el => el.addEventListener('click', () => {
     if (!urNehmen(s, el.dataset.urg!)) return;
     game.refreshStats(); sfx('milestone');
-    if (urOffen(s)) openUr(game, danach); else danach();
+    if (urOffen(s) || n === WECKEN) openUr(game, ende); else danach();
+  }));
+}
+
+const traumKarte = (t: Traum, da: boolean, knopf: string) => `<div class="wbkarte traum${da ? ' an' : ''}" style="--tc:#b89aff"><div class="wbkopf"><span class="bpic" data-ico="${t.icon}"></span><div><b>${t.name}</b></div></div><p><strong class="gut">Gut:</strong> ${t.plus}</p><p><strong class="matt">Haken:</strong> ${t.haken}</p>${knopf}</div>`;
+/** Ab dem 2. Lauf: einen von zwei Träumen wählen, er gilt bis zum nächsten Kernbruch. Sind alle acht erfüllt, gibt es einmal ein Fest und danach freie Wahl. */
+export function openTraum(game: Game, danach: () => void) {
+  const s = game.s, da = fixTraeume(s.kern.traum), alle = da.length >= TRAEUME.length, wach = s.kern.count >= WECKEN;
+  if (!traumOffen(s)) { danach(); return; }
+  if (alle && !s.kern.traumFest) {
+    s.kern.traumFest = true;
+    const p = openModal(`
+      <h2>Alle acht Träume!</h2>
+      <div class="urszene"><i data-ur></i><div class="urtext" data-keep><p><b>„So gut habe ich noch nie geschlafen.“</b></p><p>Ihr habt jeden seiner Träume nachgegraben. Mehr gibt es nicht zu wecken und nicht zu träumen, nur noch Kuchen.</p></div></div>
+      <div class="traumreihe">${TRAEUME.map(t => `<span class="bpic" data-ico="${t.icon}" title="${t.name}"></span>`).join('')}</div>
+      <p class="urtext">Ab jetzt sucht ihr euch in jedem Lauf frei aus, wovon er träumt.</p>
+      <div class="row"><button class="primary" id="ur-ok">Weiter</button></div>`);
+    p.classList.add('bankpanel');
+    urBild(p, 'wach', 5);
+    p.querySelectorAll<HTMLElement>('[data-ico]').forEach(el => el.appendChild(boonIcon(el.dataset.ico!)));
+    sfx('relic', 0.8);
+    p.querySelector('#ur-ok')!.addEventListener('click', () => openTraum(game, danach));
+    return;
+  }
+  const p = openModal(`
+    <h2>${wach ? 'Welchen Traum grabt ihr nach?' : 'Wovon träumt er?'}</h2>
+    <div class="urszene"><i data-ur></i><div class="urtext" data-keep><p>${wach ? 'Er sitzt im Dorf und erzählt. Sein Bett im Berg träumt noch weiter.' : 'Er schnarcht schon wieder, und sein Traum verändert die ganze Mine.'}</p>
+      <p>Der Traum gilt für diesen Lauf. Kommt ihr bis zu ihm hinunter, ist er erfüllt: <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>
+      <p class="dim">${da.length} von ${TRAEUME.length} Träumen erfüllt</p></div></div>
+    <div class="wbkarten${alle ? '' : ' zwei'}">${traumWahl(s).map(t => traumKarte(t, false, `<div class="wbbtn"><button class="primary" data-traum="${t.id}">Diesen Traum</button></div>`)).join('')}</div>`);
+  p.classList.add('bankpanel');
+  urBild(p, wach ? 'wach' : 'schlaf', 4);
+  p.querySelectorAll<HTMLElement>('[data-ico]').forEach(el => el.appendChild(boonIcon(el.dataset.ico!)));
+  p.querySelectorAll<HTMLButtonElement>('[data-traum]').forEach(el => el.addEventListener('click', () => {
+    if (!traumNehmen(s, el.dataset.traum!)) return;
+    game.refreshStats(); sfx('milestone');
+    danach();
   }));
 }
 
 let warte = 0;
 /** Knopf im HUD: Zahl = Gratis-Stufen und freie Plätze. Nach einer Steindecke geht das Fenster von selbst auf, wenn jemand da ist. */
 export function updateBankHud(game: Game, dt: number) {
-  const btn = $('btn-boon'), s = game.s, on = bankOffen(s) || urOffen(s) > 0;
+  const btn = $('btn-boon'), s = game.s, on = bankOffen(s) || urOffen(s) > 0 || traumOffen(s);
   if (btn.hidden === on) btn.hidden = !on;
   if (!on) return;
-  if (urOffen(s)) { btn.classList.add('waiting'); return; }
+  if (urOffen(s) || traumOffen(s)) { btn.classList.add('waiting'); return; }
   const b = bankOf(s), da = WERKZEUGE.filter(w => werkzeugDa(s, w)).length;
   const n = b.frei + Math.max(0, Math.min(da, plaetze(deckenDurch(s.run.maxDepth), b)) - b.eq.length);
   const em = $('booncount');
@@ -161,7 +212,7 @@ export function slimGoal(game: Game) {
   if (el.title !== ZIEL_SATZ) el.title = ZIEL_SATZ;
   const von = k ? deckenLage()[k - 1] : 0, bis = k < DECKEN.length ? deckenLage()[k] : kern;
   $('goaltxt').textContent = k < DECKEN.length ? `Durch Steindecke ${k + 1} von ${DECKEN.length}` : s.kern.count >= WECKEN ? 'Besucht den Ur-Krümel' : `Weckt den Ur-Krümel${s.kern.count ? ` (${s.kern.count + 1}. Mal)` : ''}`;
-  $('goalrew').textContent = `noch ${Math.max(0, Math.ceil(bis - d))} m · ${k < DECKEN.length ? `dahinter: ${s.kern.count ? 'weiches Gestein' : HINTER[k][1]}` : s.kern.count >= WECKEN ? 'er wartet mit Kuchen' : 'er schläft im Kern'}`;
+  $('goalrew').textContent = `noch ${Math.max(0, Math.ceil(bis - d))} m · ${k < DECKEN.length ? `${s.kern.count ? traumVon(s)?.name ?? 'dahinter: weiches Gestein' : `dahinter: ${HINTER[k][1]}`}` : s.kern.count >= WECKEN ? 'er wartet mit Kuchen' : 'er schläft im Kern'}`;
   // sein Bild steht immer in der Ziel-Leiste: er schläft, blinzelt, ist wach
   const pose = urPose(s, kern);
   if (el.dataset.ur !== pose && hasAnim('urkruemel', pose)) {
