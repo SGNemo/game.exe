@@ -54,7 +54,7 @@ function laufHtml(game: Game): string {
     const ts = schwaechen(b, k);
     return `<li class="${k < d ? 'durch' : k === d ? 'dran' : ''}" style="--tc:${TAG_COLOR[ts[0]]}"><b>${k + 1}</b>${ts.map(t => `<span style="color:${TAG_COLOR[t]}">${TAG_NAME[t]}</span>`).join('')}</li>`;
   }).join('');
-  return `${tr.map(tr => `<div class="wbtraum"><span class="bpic" data-ico="traum_${tr.id}"></span><div><b>${tr.name}</b><p>${tr.plus} <span class="dim">${tr.haken}</span></p></div></div>`).join('')}<ol class="wbreihe">${reihe}</ol>`;
+  return `${tr.length > 1 ? '<div class="wbzwei">' : ''}${tr.map(tr => `<div class="wbtraum"><span class="bpic" data-ico="traum_${tr.id}"></span><div><b>${tr.name}</b><p>${tr.plus} <span class="dim">${tr.haken}</span></p></div></div>`).join('')}${tr.length > 1 ? '</div>' : ''}<ol class="wbreihe">${reihe}</ol>`;
 }
 
 function plaetzeHtml(game: Game): string {
@@ -187,8 +187,8 @@ export function openTraum(game: Game, danach: () => void) {
     return;
   }
   const p = openModal(`
-    <h2>${wach ? 'Welchen Traum grabt ihr nach?' : 'Wovon träumt er?'}</h2>
-    <div class="urszene" data-bg="urstube/stube"><i data-ur></i></div>
+    <h2>${wach ? 'Welche Träume grabt ihr nach?' : 'Wovon träumt er?'}</h2>
+    ${wach ? '' : '<div class="urszene" data-bg="urstube/stube"><i data-ur></i></div>'}
     <div class="urtext" data-keep><p>${wach ? 'Er sitzt im Dorf und nickt ständig ein. Jetzt träumt er zwei Träume auf einmal.' : 'Er schnarcht schon wieder, und sein Traum verändert die ganze Mine.'}</p>
       ${wach ? `<p>Beides gilt für diesen Lauf. ${alle ? `Je ${MISCH_JE} neue Mischungen bringen` : 'Jeder neue Traum bringt'} <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>` : '<p>Der Traum gilt für diesen Lauf. Kommt ihr bis zu ihm hinunter, ist er erfüllt: <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>'}
       <p class="dim">${da.length} von ${TRAEUME.length} Träumen erfüllt${misch ? ` · ${misch} von ${MISCHUNGEN.length} Mischungen` : ''}</p></div>

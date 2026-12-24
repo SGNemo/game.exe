@@ -324,7 +324,7 @@ export function bankStats(b: BankState | undefined): BoonStats {
   st.chain = Math.min(0.2, st.chain);
   return st;
 }
-const mal = (v: number) => '×' + (v >= 10 ? v.toFixed(0) : v.toFixed(v >= 3 ? 1 : 2).replace(/0$/, '')).replace('.', ',');
+const mal = (v: number) => '×' + (v >= 10 ? v.toFixed(0) : v.toFixed(v >= 3 ? 1 : 2).replace(/\.?0+$/, '')).replace('.', ',');
 /** Wirkung als kurze Zeilen: [Name, Wert]. */
 export function wirkung(w: WerkzeugDef, e: number): [string, string][] {
   const f = w.fx(e), out: [string, string][] = [];

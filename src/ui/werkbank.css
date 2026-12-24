@@ -88,3 +88,6 @@
 .wbfunke { position: absolute; left: 50%; top: 58px; width: 4px; height: 4px; background: var(--tc); box-shadow: 0 0 0 1px #120c1c; opacity: 0; pointer-events: none; animation: wbfunke .6s .24s steps(12) both; }
 @keyframes wbfall { 0% { transform: translateY(-40px); } 55% { transform: translateY(4px); } 75% { transform: translateY(-6px); } 100% { transform: none; } }
 @keyframes wbfunke { 0% { opacity: 1; transform: none; } 60% { opacity: 1; transform: translate(var(--fx), var(--fy)); } 100% { opacity: 0; transform: translate(var(--fx), calc(var(--fy) + 14px)); } }
+/* zwei Träume auf einmal: nebeneinander, und die Karten passen ohne Scrollen ins Fenster */
+.wbzwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; } .wbzwei .wbtraum { margin: 0; }
+.wbtraum .bpic { flex: 0 0 auto; min-width: 84px; }
