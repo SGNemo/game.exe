@@ -258,7 +258,7 @@ export function updateBankHud(game: Game, dt: number) {
       warte = 0;
       const k = game.deckenFest[game.deckenFest.length - 1];
       game.deckenFest = [];
-      if (game.afkT < 45 && !isModalOpen() && !game.cinema.active) openWerkbank(game, k);
+      if (game.afkT < 45 && !game.deepVista.breaking && !isModalOpen() && !game.cinema.active) openWerkbank(game, k);
     }
   }
 }
