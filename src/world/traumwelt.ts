@@ -86,7 +86,7 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
       if (bo && unten >= 0 && (f.isAlive(unten) || f.solid[unten]) && !g.rockscape.dingAuf(x, y + 1) && !g.rockscape.sceneNear(x, y, 1) && !f.build[f.at(x, y)] && !g.rockscape.busyAbove({ id: '' as never, x, y: y + 1, w: 1 })) drawSprite(ctx, 'traumdeko', von(x + y) + '_boden', 0, cx, cy);
       else if (de && oben >= 0 && (f.isAlive(oben) || f.solid[oben])) drawSprite(ctx, 'traumdeko', von(x + y) + '_decke', 0, cx, cy);
       else continue;
-      scheine.push(cx, cy, 34, 0.3);
+      scheine.push(cx, cy, 24, 0.24);
     }
   }
   const [bw, bh] = BLASEN_FELD;
@@ -104,7 +104,7 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
     // vor einem Hindernis wird sie blass, statt auf einmal zu verschwinden
     ctx.globalAlpha = Math.max(0.2, Math.round(b.a * (platz(Y - 8) + platz(Y + 8) + platz(Y - 14) + platz(Y + 14))) / 4) * 0.9;
     drawSprite(ctx, 'traumdeko', von(fx + fy) + '_blase', 0, Math.round(X), Math.round(Y));
-    scheine.push(X, Y, 26, 0.36 * ctx.globalAlpha);
+    scheine.push(X, Y, 18, 0.3 * ctx.globalAlpha);
     ctx.globalAlpha = 1;
   }
 }

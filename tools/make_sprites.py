@@ -2160,6 +2160,8 @@ def main():
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     import sprites_hommagen55  # Runde 55: sechs Kuriositäten als eigene Krümel-Parodie
     sprites_hommagen55.add_hommagen55(sheets)
+    import sprites_rueckwand60  # Polish 25.12.: Silhouetten der Rückwand mit Volumen statt flacher Stäbe
+    sprites_rueckwand60.add_rueckwand60(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}

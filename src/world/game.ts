@@ -2980,7 +2980,7 @@ export class Game {
       ctx.font = '5px "Pixelify Sans", monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = h.color;
-      outlined(ctx, h.name, x, top - 4);
+      outlined(ctx, h.name, x, top - 6);
       ctx.restore();
     }
   }

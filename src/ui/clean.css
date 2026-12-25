@@ -280,3 +280,27 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 /* Runde 50: Zahlen der Krümel-Leiste mit fester Breite, damit „59 → 60“ die Wörter daneben nicht verschiebt */
 .res.crew .cs b { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
 .res.crew { box-sizing: border-box; align-content: flex-start; }
+
+/* Polish 25.12.: goldene Knöpfe, die gerade nicht gehen, sind dunkel und ruhig statt milchig grau */
+button.primary:disabled { opacity: 1; filter: none; background: var(--panel2); border-color: var(--line); color: var(--dim); box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
+.up .lv { white-space: nowrap; }
+/* Glücks-Balken im Pack-Fenster: „noch 7“ sitzt in der Zeile (erbte Hüpfen und Schatten vom Zähler-Abzeichen) */
+.luckstrip .luckbar > em { animation: none; box-shadow: none; }
+/* Kartenrahmen: Stufe und Kopien auf dunklen Schildchen statt dunkler Schrift auf dem Rahmen */
+.pcard:not(.fullart) .pl, .pcard:not(.fullart) .pc { height: calc(4 * var(--u)); padding: 0 calc(1 * var(--u)); background: #1a1228; color: #f0e4ff; box-shadow: 0 0 0 calc(.5 * var(--u)) #120c1c; }
+.pcard:not(.fullart) .pl { left: calc(2 * var(--u)); }
+.pcard:not(.fullart) .pc { right: calc(2 * var(--u)); }
+/* Set-Knöpfe in gleich breiten Spalten, Zahl im Sammel-Balken lesbar, Überschrift auf einer Höhe mit dem Balken */
+.setchips { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.setchip { grid-template-columns: 1fr auto; text-align: left; }
+.colbar > b { padding: 1px 6px 0; background: rgba(18, 12, 28, .78); text-shadow: none; }
+#panel .albumtop h3, .albumtop h3 { margin: 0; align-self: center; }
+/* Kern-Baum: Vorher und Nachher wie in der Upgrade-Leiste, ohne Durchstreichen */
+#panel .kt-eff s { text-decoration: none; color: #9a8db8; }
+#panel .kt-eff b.nx { color: #9af07a; }
+#panel .kt-eff i.to { font-style: normal; color: var(--dim); margin: 0 4px; }
+/* HUD: alle fünf Rohstoffe und „arbeiten/ruhen/warten“ passen in eine Zeile */
+#hudmain .res.mats { column-gap: 7px; }
+.res.crew { column-gap: 6px; }
+.res.crew .cs { gap: 4px; }
+.res.crew .cs b { min-width: 1.7em; }

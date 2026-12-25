@@ -246,6 +246,11 @@ export class MenuWorld {
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : this.g.krumel[0];
   }
 
+  /** Schon aufgedeckt? Sonst schaute die Kamera in schwarzen Nebel. */
+  private hell(x: number, y: number): boolean {
+    return !this.g.fogAt(this.g.field.left + (x + 0.5) * BLOCK, (y + 0.5) * BLOCK);
+  }
+
   /** Offene Zellen auf einer Areal-Seite. */
   private arealOpen(sd: -1 | 1): number {
     const f = this.g.field;
@@ -253,7 +258,7 @@ export class MenuWorld {
     for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) {
       if (f.side(x, y) !== sd) continue;
       const i = f.at(x, y);
-      if (i >= 0 && !f.solid[i]) n++;
+      if (i >= 0 && !f.solid[i] && this.hell(x, y)) n++;
     }
     return n;
   }
@@ -268,7 +273,7 @@ export class MenuWorld {
       if (f.side(x, y) !== sd) continue;
       const i = f.at(x, y);
       m++; mx += x; my += y;
-      if (i >= 0 && !f.solid[i]) { n++; sx += x; sy += y; }
+      if (i >= 0 && !f.solid[i] && this.hell(x, y)) { n++; sx += x; sy += y; }
     }
     const [cx, cy] = n > 6 ? [sx / n, sy / n] : m ? [mx / m, my / m] : [sd < 0 ? 2 : f.cols - 3, f.rows / 2];
     this.arealAt = { x: f.left + (cx + 0.5) * BLOCK, y: (cy + 0.5) * BLOCK, name: f.arealOf(sd)?.name ?? '' };

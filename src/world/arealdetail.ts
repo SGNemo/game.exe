@@ -288,6 +288,12 @@ export function paintAreal(kind: ArealDetailKind, x: CanvasRenderingContext2D, W
     x.fillStyle = bs.top; x.fillRect(px, y, 2, 1);
     x.fillStyle = bs.body; x.fillRect(px, y + 1, 2, b.th);
     x.fillStyle = bs.bot; x.fillRect(px, y + 1 + b.th, 2, 1);
+    // Rohre und Balken enden mit einer Muffe statt glatt abgeschnitten (sonst wirken sie wie lose Striche)
+    if (bs.shape === 'flat' && (px < 2 || !bandOn(px - 2, b.y, seed + 3) || !bandOn(px + 2, b.y, seed + 3) || !inside(px - 2, y) || !inside(px + 2, y))) {
+      x.fillStyle = sp.pal[0]; x.fillRect(px - 2, y - 2, 6, b.th + 6);
+      x.fillStyle = sp.pal[1]; x.fillRect(px - 1, y - 1, 4, b.th + 4);
+      x.fillStyle = sp.pal[2]; x.fillRect(px - 1, y - 1, 1, b.th + 3); x.fillRect(px - 1, y - 1, 4, 1);
+    }
     if (bs.joints && Math.floor(px / 2) % Math.floor(bs.joints / 2) === Math.floor(hh(b.y, 3, seed) * 6)) { x.fillStyle = bs.bot; x.fillRect(px, y - bs.gap / 2 + 2, 1, bs.gap / 2 - 2); }
   }
   if (sp.glow) {
