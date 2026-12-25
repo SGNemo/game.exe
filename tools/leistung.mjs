@@ -33,7 +33,7 @@ await new Promise(r => server.listen(0, r));
 const url = `http://127.0.0.1:${server.address().port}/${arg("frage") ? "?" + arg("frage") : ""}`; // --frage=winterfest=0
 
 const save = JSON.parse(readFileSync(STAND, 'utf8'));
-save.lastSave = Date.now(); // kein Offline-Fortschritt beim Laden
+save.lastSave = Date.now() - Number(arg('pause', 0)) * 3600e3; // sonst kein Offline-Fortschritt; --pause=3: drei Stunden weg gewesen
 const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).version;
 
 // --gpu: Canvas über SwiftShader im GPU-Prozess (näher an einem echten PC: Zeichnen läuft nicht im Haupt-Thread)

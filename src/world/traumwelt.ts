@@ -77,8 +77,9 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
   for (let y = r0; y <= r1; y++) {
     const reihe = f.layer * 41 + y;
     for (let x = c0; x <= c1; x++) {
+      if (!frei(x, y)) continue; // zuerst: das meiste ist Fels, die Platz-Frage rechnet sechs Sinuswerte
       const bo = y < f.rows - 1 && traumPlatz(x, reihe, 'boden'), de = y > 0 && traumPlatz(x, reihe, 'decke');
-      if ((!bo && !de) || !frei(x, y)) continue;
+      if (!bo && !de) continue;
       const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
       if (g.fogAt(cx, cy) || fackeln.some(([X, Y]) => Math.abs(X - cx) < BLOCK * 1.2 && Math.abs(Y - cy) < BLOCK * 1.2)) continue;
       const unten = f.at(x, y + 1), oben = f.at(x, y - 1);
