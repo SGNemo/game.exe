@@ -543,7 +543,7 @@ export class Ambience {
     traumSchein(d, g);
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.shownTorches()) {
-      if (!vis(x, y, 60)) continue;
+      if (!vis(x, y, 60) || g.intro?.hidesTorch(x, y)) continue;
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
       glow(d, x, y - 4, (g.calm ? 40 : 52) + fl * 4, WARM, g.calm ? 0.17 : 0.22); // Runde 22: ruhige Tiefe, kleinerer Hof
       glow(d, x, y - 5, 14 + fl * 2, WARM_CORE, 0.35);

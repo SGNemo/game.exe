@@ -1,5 +1,6 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
+import { HUEGEL_H, HUEGEL_PAL, HUEGEL_W, huegelPixel } from './vorhuegel';
 import { wrapX } from './weather';
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { BIOME_ANIMALS, BIOME_LOOKS, CARAVAN_TIME, animalCount, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
@@ -200,6 +201,7 @@ export class Surface {
     const skyA = stageAlpha(L, tal ? PART_STAGE.skyline : PART_STAGE.backdrop);
     if (!tal) tile('skyline', 'mid_' + b.id, 0.82, 28, skyA);
     // Runde 10: Burg (Stufe 6) und Sternwarte (Stufe 8) stehen fern auf den Hügeln, zwischen Bergen und Wald
+    this.renderVorhuegel(ctx, x0, x1);
     this.renderLandmark(ctx, 'castle', PART_STAGE.castle, 300, 0.8, 18);
     this.renderLandmark(ctx, 'observatory', PART_STAGE.observatory, -320, 0.8, 16);
     tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near));
@@ -263,6 +265,19 @@ export class Surface {
     // Runde 49: deckend, sonst schimmern Mond, Sonne und Sterne durch den Berg
     ctx.fill(path);
     ctx.restore();
+  }
+
+  /** Waldhügel vor den Bergen, solange die eigenen Hügel des Bioms noch fehlen (vorhuegel.ts). */
+  private huegel: HTMLCanvasElement | null = null;
+  private renderVorhuegel(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    if (stageAlpha(this.level, PART_STAGE.near) >= 1) return;
+    if (!this.huegel) {
+      const c = this.huegel = document.createElement('canvas'); c.width = HUEGEL_W; c.height = HUEGEL_H;
+      const k = c.getContext('2d')!;
+      huegelPixel().forEach((v, i) => { if (v) { k.fillStyle = HUEGEL_PAL[v]; k.fillRect(i % HUEGEL_W, Math.floor(i / HUEGEL_W), 1, 1); } });
+    }
+    const off = this.g.camX * 0.75;
+    for (let x = Math.floor((x0 - off) / HUEGEL_W) * HUEGEL_W; x < x1 - off; x += HUEGEL_W) ctx.drawImage(this.huegel, Math.round((x + off) * 4) / 4, -HUEGEL_H);
   }
 
   /** Ein fernes Bauwerk (Sheet surface_late): sitzt bei Kamera über dem Dorf `dx` neben dem Schacht, wandert mit Parallaxe. */

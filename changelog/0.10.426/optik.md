@@ -13,3 +13,6 @@
 - Ein Treffer auf die weiche Stelle lässt einen goldenen Riss in den Stein springen, mit eigenem Klang.
 - Werkzeuge fallen beim Einspannen auf die Bank und rasten hörbar ein. Passt eins zur Steindecke, springen Funken und es klingt warm nach.
 - Der Bruch einer Steindecke hat einen eigenen Klang, danach fällt warmes Licht durch das Loch und die Krümel jubeln.
+- Mürbes Gestein erkennt man jetzt sofort: An der Abbaukante laufen lange Spalten in die Tiefe, Ecken brechen aus, und auf dem Boden liegen Steinchen
+- Kommst du nach einer Pause zurück, bröckelt die Blockade einmal vor deinen Augen, warmes Licht läuft durch die Spalten und es rieselt leise
+- Der allererste Anblick ist schöner: Vor den Bergen liegt ein dunkler Waldhügel statt einer geraden Linie, die Sprechblase passt zum Dorf, und nichts leuchtet oder weht mehr in der Luft, bevor der Förderturm steht

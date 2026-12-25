@@ -94,6 +94,7 @@ import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { bruchStart, renderDecken } from './decken';
+import { renderMuerb } from './muerb';
 import { renderTraum, traumLicht } from './traumwelt';
 import { Klopfstelle } from './klopf';
 import { Urfest } from './urfest';
@@ -4941,7 +4942,7 @@ export class Game {
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
     this.renderField(ctx);
-    if (SLIM) renderDecken(ctx, this);
+    if (SLIM) { renderDecken(ctx, this); renderMuerb(ctx, this); }
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);

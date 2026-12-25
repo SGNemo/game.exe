@@ -1391,7 +1391,7 @@ export class Village {
     if (b && this.rushT > 0) out.push([b.x, -14, 90]);
     // Runde 11 (Polish): Laternen am Förderturm
     const sh = this.find('shaft');
-    if (sh && hasSheet('env_shaft')) { out.push([sh.x - 32, -24, 16]); out.push([sh.x + 32, -24, 16]); }
+    if (sh && hasSheet('env_shaft') && (this.g.intro?.propVis('shaft') ?? 1) >= 1) { out.push([sh.x - 32, -24, 16]); out.push([sh.x + 32, -24, 16]); }
     // Runde 11 (Polish): warmes Licht aus der Ruhmeshalle
     const hall = this.find('ruhmeshalle');
     if (hall) out.push([hall.x + hallParts(this.g.s).off, -14, 30]);

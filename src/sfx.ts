@@ -410,7 +410,7 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   // Runde 54: großer Treffer / wichtiger Kauf (tief, weich)
   | 'wucht'
   // Schlanke Fassung: weiche Stelle getroffen, Werkzeug eingespannt / abgelegt, Steindecke bricht
-  | 'klopf' | 'einspann' | 'passt' | 'ablegen' | 'deckenbruch'
+  | 'klopf' | 'einspann' | 'passt' | 'ablegen' | 'deckenbruch' | 'broeckeln'
   // Runde 19: Tier streicheln (weiches Schnurren + zwei helle Töne)
   | 'pet'
   // Runde 43: Glücksspiel unten – Beinahe-Treffer (zwei fallende Töne) und Würfel auf Filz (dumpfes Klacken)
@@ -519,6 +519,10 @@ export function sfx(name: SfxName, pitch = 1) {
       noise(0.9, 0.028, 520, 'lowpass', 0.5);
       [262, 392, 523, 659].forEach((f, i) => pluck(f, 0.7, 0.032, 1.45 + i * 0.09)); pad([131, 196, 262], 1.8, 0.012, 1.4); break;
     }
+    case 'broeckeln': // nach einer Pause: tiefes Grollen, dann rieselt es (leiser als der Decken-Bruch, ohne Akkord)
+      noise(0.5, 0.07, 220, 'lowpass'); tone(62, 0.6, 'sine', 0.1, 0.7);
+      for (let k = 0, t = 0.2; k < 11; k++, t += 0.09 + k * 0.018) noise(0.03, 0.04 * (1 - k * 0.07), 700 + (k % 4) * 330, 'bandpass', t, 1.6);
+      noise(1.1, 0.018, 480, 'lowpass', 0.6); break;
     case 'unlock': [784, 988, 1319].forEach((f, i) => pluck(f, 0.18, 0.05, i * 0.05)); break;
     case 'deny': tone(196, 0.08, 'triangle', 0.08, 0.85); tone(165, 0.1, 'triangle', 0.07, 0.85, 0.09); break;
     case 'toggle': tone(pitch >= 1 ? 660 : 440, 0.06, 'triangle', 0.06, pitch >= 1 ? 1.3 : 0.75); break;
