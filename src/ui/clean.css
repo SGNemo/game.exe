@@ -164,7 +164,7 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 
 /* Runde 37: eine Knopf-Schrift. Schriften liegen jetzt im Spiel (src/fonts.css), damit nie eine
    Ersatz-Schrift auftaucht; die letzten Knöpfe mit Fließtext-Schrift bekommen Silkscreen. */
-.mm-box button.mm-small { font: 12px Silkscreen, monospace; letter-spacing: .03em; }
+.mm-box button.mm-small.mm-small { font: 12px Silkscreen, monospace; letter-spacing: .03em; text-align: center; justify-content: center; }
 .cabbtn b { font: 12px Silkscreen, monospace; letter-spacing: .03em; }
 .cabbtn.fresh { animation: none; box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
 #savegoal .sg-cost { white-space: nowrap; }
