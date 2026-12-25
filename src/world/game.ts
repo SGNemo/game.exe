@@ -631,10 +631,10 @@ export class Game {
    * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
    * und überdeckt weder HUD noch Feld-Mitte. `game.banner = {...}` bleibt als Schreibweise gültig.
    */
-  set banner(b: { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null) {
-    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2, quiet: b.quiet, keep: b.keep });
+  set banner(b: { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean; art?: string } | null) {
+    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2, quiet: b.quiet, keep: b.keep, art: b.art });
   }
-  get banner(): { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null { return null; }
+  get banner(): { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean; art?: string } | null { return null; }
   /**
    * Ruhiger Anfang (Runde 39): in den ersten Minuten eines neuen Spiels landen Stimmungs-Meldungen
    * (neue Höhle, Seitenhöhle, Oberwelt) nur im Verlauf, damit Tipps und Ziele nicht untergehen.

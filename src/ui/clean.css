@@ -304,3 +304,9 @@ button.primary:disabled { opacity: 1; filter: none; background: var(--panel2); b
 .res.crew { column-gap: 6px; }
 .res.crew .cs { gap: 4px; }
 .res.crew .cs b { min-width: 1.7em; }
+
+/* 25.12. schlanke Fassung ab Lauf 2: Wichtiges sticht heraus, Sammel-Meldung bleibt leise */
+.toast.wichtig { border-color: var(--c); border-left-width: calc(var(--strip) + 3px); padding: 7px 12px 8px; }
+.toast.wichtig b { font-size: 15px; }
+.toast.leise { opacity: .82; }
+.toast.leise b { color: var(--dim); }

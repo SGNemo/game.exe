@@ -5,6 +5,8 @@ import { DEMO } from '../data/demo';
 import { handLate } from '../data/hand';
 import { ORB_CROWD, ORB_R } from './crowd';
 import { CalmLane } from '../data/calmtoast';
+import { Buendel, istWichtig, routineArt } from '../data/meldruhe';
+import { SLIM } from '../data/schlank';
 import { boosted, CAPPED_SPECIALS } from '../data/specialcap';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
@@ -52,7 +54,7 @@ interface Burst { x: number; y: number; t: number; sheet: string; anim: string; 
 export interface Celebrate { kind: 'level' | 'feat'; lvl?: number; step?: number; last?: boolean }
 /** quiet: nur in den Verlauf, nicht in die Meldungs-Spur (ruhiger Anfang, Runde 39). */
 /** quiet = nur Verlauf; keep = immer in der Spur (große Funde, Jackpots, Freischaltungen), sonst entscheidet `CalmLane`. */
-export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean; keep?: boolean; /** Runde 52: Klick auf die Meldung (z. B. Kamera hin) */ go?: () => void }
+export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean; keep?: boolean; /** Routine-Art für die Sammel-Meldung (data/meldruhe.ts) */ art?: string; /** Aussehen in der Spur */ look?: 'wichtig' | 'leise'; /** Runde 52: Klick auf die Meldung (z. B. Kamera hin) */ go?: () => void }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
 const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: number) => string }[] = [
@@ -95,7 +97,14 @@ export class Rewards {
 
   onToast(fn: (t: Toast) => void) { this.toastFns.push(fn); }
   private calm = new CalmLane();
+  private buendel = new Buendel();
   toast(t: Toast) {
+    // 25.12.: ab Lauf 2 der schlanken Fassung Routine still und gesammelt, Wichtiges immer sichtbar
+    if (SLIM && this.g.s.kern.count > 0 && !t.quiet && !t.go && !t.look) {
+      const art = routineArt(t.text, t.art);
+      if (istWichtig(t.text) || (t.keep && !art)) t = { ...t, keep: true, look: 'wichtig' };
+      else if (art) { this.buendel.add(art, this.g.s.totals.playSec); t = { ...t, quiet: true }; }
+    }
     // Runde 46: häufige/gleiche Meldungen nur in den Verlauf (Kritiker: 18-25 Meldungen in 20 s nach dem Laden)
     if (!t.quiet && !this.calm.pass(t.text, performance.now() / 1000, t.keep)) t = { ...t, quiet: true };
     for (const fn of this.toastFns) fn(t);
@@ -350,6 +359,10 @@ export class Rewards {
   // ---------------- Takt ----------------
   update(dt: number) {
     const g = this.g, s = g.s, rs = g.st.rewards;
+    if (SLIM && s.kern.count > 0) {
+      const sub = this.buendel.take(s.totals.playSec);
+      if (sub) this.toast({ text: 'Unterwegs', sub, color: '#b9a8d8', life: 4, look: 'leise', keep: true }); // einmal je 10 min, nie verschluckt
+    }
     // XP-Kugeln: kurz herausspringen, dann zur XP-Leiste fliegen
     if (this.pendingXp) { this.gainXp(this.pendingXp); this.pendingXp = 0; }
     if (this.orbs.length) {
