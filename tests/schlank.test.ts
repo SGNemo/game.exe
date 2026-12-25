@@ -181,6 +181,7 @@ describe('Schlanke Fassung', () => {
     const e = St.newState(); e.run.maxDepth = 60; e.totals.playSec = 3700;
     expect(S.schlafBroeckeln(e, 3 * 3600)).toBeGreaterThan(4); expect(S.schlafRisse(e, 2 * 3600)).toBe(2);
     expect(e.run.bank!.rissPause).toBeGreaterThan(2); expect(S.fixBank(JSON.parse(JSON.stringify(e.run.bank)))!.rissPause).toBeUndefined();
+    expect(S.fixBank({ eq: [], risse: 9 })!.risse).toBe(S.SCHLAF_RISSE);
     const weg = (sec: number) => { const m = St.newState(); m.kern.count = 1; m.run.maxDepth = 60; return S.schlafBroeckeln(m, sec); };
     expect(weg(3 * 3600)).toBeGreaterThan(4);
     expect(weg(3 * 3600)).toBeGreaterThan(weg(3600));

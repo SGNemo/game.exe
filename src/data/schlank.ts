@@ -154,6 +154,8 @@ export interface BankState {
   riss?: number; rissK?: number;
   /** Stand der Vorarbeit, als die letzte Decke brach: gilt weiter für den Rest darüber, sonst bliebe er zu hart */
   rissAlt?: number;
+  /** goldene Risse, die nach einer Pause noch direkt hintereinander warten */
+  risse?: number;
   /** nur fürs Bild, nicht gespeichert: so viele Verdopplungen brachte die letzte Pause (das Gestein bröselt dann einmal sichtbar) */
   rissPause?: number;
   /** Geschenke des Ur-Krümels (Kopie aus s.kern.ur, gelten in jedem Lauf) */
@@ -353,6 +355,7 @@ export function fixBank(v: unknown): BankState | undefined {
   for (const [k, n] of Object.entries(o.lv || {})) if (WERKZEUG_BY_ID[k] && num(n)) lv[k] = num(n);
   const eq = [...new Set((Array.isArray(o.eq) ? o.eq : []).filter(id => WERKZEUG_BY_ID[id]))];
   return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur), ...(typeof o.traum === 'string' && (TRAUM_BY_ID[o.traum] || MISCHUNGEN.includes(o.traum)) && { traum: o.traum }),
+    ...(num(o.risse) && { risse: Math.min(SCHLAF_RISSE, num(o.risse)) }),
     ...(Number(o.riss) > 0 && { riss: Math.min(40, Number(o.riss)), rissK: num(o.rissK), rissAlt: Math.max(0, Math.min(40, Number(o.rissAlt) || 0)) }) };
 }
 
