@@ -95,7 +95,7 @@ import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { bruchStart, renderDecken } from './decken';
 import { renderMuerb } from './muerb';
-import { renderTraum, traumLicht } from './traumwelt';
+import { FARBE_FELS, FARBE_WAND, renderTraum, traumFarbe, traumLicht } from './traumwelt';
 import { Klopfstelle } from './klopf';
 import { Urfest } from './urfest';
 import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, urgestein, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
@@ -4942,7 +4942,7 @@ export class Game {
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
     this.renderField(ctx);
-    if (SLIM) { renderDecken(ctx, this); renderMuerb(ctx, this); }
+    if (SLIM) { renderDecken(ctx, this); renderMuerb(ctx, this); traumFarbe(ctx, this, FARBE_FELS); }
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);
@@ -5566,6 +5566,7 @@ export class Game {
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
     this.scenery.renderBack(ctx);
+    if (SLIM) traumFarbe(ctx, this, FARBE_WAND);
     // Runde 20: Mehrblock-Motive in der Rückwand, sichtbar wo die Blöcke davor abgebaut sind
     this.funde.sync(f, `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`);
     this.funde.drawBack(ctx, f, this.view);

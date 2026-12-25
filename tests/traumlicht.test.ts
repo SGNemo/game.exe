@@ -16,6 +16,9 @@ describe('Schlanke Fassung: Lichtstimmung je Traum und Goldriss', () => {
     for (let a = 0; a < farben.length; a++) for (let b = a + 1; b < farben.length; b++) {
       const d = Math.hypot(...farben[a].schatten.map((v, i) => v - farben[b].schatten[i]));
       expect(d, TRAEUME[a].id + ' gegen ' + TRAEUME[b].id).toBeGreaterThan(0.12);
+      // die Farbe über Rückwand und Gestein trennt die Träume auch von weitem und ohne Grafikkarten-Licht
+      const f = (l: { farbe: string }) => l.farbe.split(',').map(Number), A = f(farben[a]), B = f(farben[b]);
+      expect(Math.hypot(...A.map((v, i) => v - B[i])), TRAEUME[a].id + ' gegen ' + TRAEUME[b].id).toBeGreaterThan(60);
     }
   });
   it('Goldriss: feste Wege aus der Mitte, höchstens gut zwei Blöcke weit', () => {

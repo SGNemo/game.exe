@@ -16,3 +16,4 @@
 - Mürbes Gestein erkennt man jetzt sofort: An der Abbaukante laufen lange Spalten in die Tiefe, Ecken brechen aus, und auf dem Boden liegen Steinchen
 - Kommst du nach einer Pause zurück, bröckelt die Blockade einmal vor deinen Augen, warmes Licht läuft durch die Spalten und es rieselt leise
 - Der allererste Anblick ist schöner: Vor den Bergen liegt ein dunkler Waldhügel statt einer geraden Linie, die Sprechblase passt zum Dorf, und nichts leuchtet oder weht mehr in der Luft, bevor der Förderturm steht
+- Jeder Traum taucht die Mine jetzt deutlich in seine eigene Farbe: Man erkennt ihn sofort, auch von weit weg und mit Licht „Einfach“

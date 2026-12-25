@@ -8,7 +8,7 @@ import { glow } from './glow';
 import { BLOCK } from './field';
 import type { Game } from './game';
 
-export const BODEN_ANTEIL = 0.26, DECKE_ANTEIL = 0.22, BLASEN_FELD: readonly [number, number] = [9, 7], BLASEN_SEC = 16;
+export const BODEN_ANTEIL = 0.34, DECKE_ANTEIL = 0.3, BLASEN_FELD: readonly [number, number] = [9, 7], BLASEN_SEC = 16;
 const h3 = (a: number, b: number, c: number) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 
 /** Rein: gehört an diese Zelle etwas aus dem Traum? Nie zwei gleiche Dinge direkt nebeneinander. */
@@ -31,6 +31,22 @@ export function traumSchein(c: CanvasRenderingContext2D, g: Game) {
   if (l) for (let i = 0; i < scheine.length; i += 4) glow(c, scheine[i], scheine[i + 1], scheine[i + 2], l.schein, scheine[i + 3]);
   scheine.length = 0;
 }
+/** Färbt alles, was schon gemalt ist, in die Traumfarbe: nur Farbton, die Helligkeit bleibt (gemütlich dunkel, nichts wird flach).
+ *  Einmal kräftig über die Rückwand, einmal sanfter über das Gestein; Krümel, Fackeln und Lichter kommen danach und bleiben wie sie sind.
+ *  Läuft oben unter dem Dorf und unten vor der Halle weich aus. */
+export const FARBE_WAND = 0.6, FARBE_FELS = 0.36;
+export function traumFarbe(ctx: CanvasRenderingContext2D, g: Game, stark: number) {
+  const l = traumLicht(g), v = g.view, h = g.field.height, oben = 8, unten = h + 24;
+  if (!l || v.y1 < oben || v.y0 > unten) return;
+  const gr = ctx.createLinearGradient(0, oben, 0, unten), c = (a: number) => `rgba(${l.farbe},${a})`, w = unten - oben;
+  gr.addColorStop(0, c(0)); gr.addColorStop(Math.min(0.4, 70 / w), c(stark)); gr.addColorStop(Math.max(0.6, 1 - 60 / w), c(stark)); gr.addColorStop(1, c(0));
+  const y0 = Math.max(oben, v.y0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'color';
+  ctx.fillStyle = gr;
+  ctx.fillRect(v.x0, y0, v.x1 - v.x0, Math.min(unten, v.y1) - y0);
+  ctx.restore();
+}
 /** Staub des Traums: feste Plätze in der Welt, nur in offener, aufgedeckter Höhle. */
 const STAUB_W = 5, STAUB_H = 5;
 function renderStaub(ctx: CanvasRenderingContext2D, g: Game, l: TraumLicht, c0: number, c1: number, r0: number, r1: number, frei: (x: number, y: number) => boolean) {
@@ -51,7 +67,7 @@ function renderStaub(ctx: CanvasRenderingContext2D, g: Game, l: TraumLicht, c0: 
 export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
   scheine.length = 0;
   const tr = traeumeVon(g.s), f = g.field, v = g.view;
-  if (!tr.length || !hasAnim('traumdeko', tr[0].id + '_boden') || g.zoom < 1.4 || v.y1 < 0 || v.y0 > f.height) return;
+  if (!tr.length || !hasAnim('traumdeko', tr[0].id + '_boden') || g.zoom < 0.9 || v.y1 < 0 || v.y0 > f.height) return;
   const c0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK)), c1 = Math.min(f.cols - 1, Math.floor((v.x1 - f.left) / BLOCK));
   const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.floor(v.y1 / BLOCK));
   const frei = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
@@ -69,7 +85,7 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
       if (bo && unten >= 0 && (f.isAlive(unten) || f.solid[unten]) && !g.rockscape.dingAuf(x, y + 1) && !g.rockscape.sceneNear(x, y, 1) && !f.build[f.at(x, y)] && !g.rockscape.busyAbove({ id: '' as never, x, y: y + 1, w: 1 })) drawSprite(ctx, 'traumdeko', von(x + y) + '_boden', 0, cx, cy);
       else if (de && oben >= 0 && (f.isAlive(oben) || f.solid[oben])) drawSprite(ctx, 'traumdeko', von(x + y) + '_decke', 0, cx, cy);
       else continue;
-      scheine.push(cx, cy, 30, 0.2);
+      scheine.push(cx, cy, 34, 0.3);
     }
   }
   const [bw, bh] = BLASEN_FELD;
@@ -87,7 +103,7 @@ export function renderTraum(ctx: CanvasRenderingContext2D, g: Game) {
     // vor einem Hindernis wird sie blass, statt auf einmal zu verschwinden
     ctx.globalAlpha = Math.max(0.2, Math.round(b.a * (platz(Y - 8) + platz(Y + 8) + platz(Y - 14) + platz(Y + 14))) / 4) * 0.9;
     drawSprite(ctx, 'traumdeko', von(fx + fy) + '_blase', 0, Math.round(X), Math.round(Y));
-    scheine.push(X, Y, 26, 0.26 * ctx.globalAlpha);
+    scheine.push(X, Y, 26, 0.36 * ctx.globalAlpha);
     ctx.globalAlpha = 1;
   }
 }
