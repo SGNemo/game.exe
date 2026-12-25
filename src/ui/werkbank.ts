@@ -1,7 +1,8 @@
 // Schlanke Fassung: Fenster „Werkbank“, der Knopf im HUD (nutzt den Bonus-Knopf des großen Spiels) und die Ziel-Leiste.
 // Regeln und Zahlen in data/schlank.ts. Karten-Bilder aus ui/boons.ts, damit alles gleich aussieht.
-import { TRAUM_BY_ID, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, fixMischungen, MISCH_JE, MISCHUNGEN, traeumeVon, traeumt, traumName, traumNehmen, traumOffen, traumWahl, type Traum, type BankState, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
+import { TRAUM_BY_ID, UR_GESCHENKE, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, fixMischungen, MISCH_JE, MISCHUNGEN, traeumeVon, traeumt, traumName, traumNehmen, traumOffen, traumWahl, type Traum, type BankState, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
+import type { GameState } from '../state';
 import { boonIcon } from './boons';
 import { openEnde } from './urende';
 import { hasAnim, spriteCanvas } from '../assets';
@@ -140,10 +141,11 @@ function aufwachen(p: HTMLElement) {
   dann(2300, () => { urBild(p, 'wach', 3); sz!.classList.remove('daemmer'); tx?.classList.remove('stumm'); sfx('relic', 0.8); });
 }
 /** Nach dem Kernbruch: er ist kurz wach und verschenkt etwas (eins aus drei), beim letzten Mal bleibt er wach. */
-export function openUr(game: Game, danach: () => void) {
+export function openUr(game: Game, danach: () => void, zwischen?: (weiter: () => void) => void) {
   const s = game.s, n = s.kern.count;
   const ende = danach;
-  danach = () => openTraum(game, ende); // zum Schluss: wovon träumt er im nächsten Lauf?
+  const traum = () => openTraum(game, ende);
+  danach = () => (zwischen ? zwischen(traum) : traum()); // zum Schluss: wovon träumt er im nächsten Lauf?
   if (!urOffen(s)) {
     if (n !== WECKEN) { danach(); return; }
     openEnde(game, danach);
@@ -155,14 +157,14 @@ export function openUr(game: Game, danach: () => void) {
     <div class="urtext" data-keep><p><b>„Schon Zeit für Kuchen?“</b></p>${n < WECKEN ? `<p>Er gähnt, kramt unter der Decke und schenkt euch etwas. Dann rollt er sich tiefer im Berg wieder ein.</p>
       <p>${n} von ${WECKEN} Mal geweckt. ${WECKEN - n === 1 ? 'Beim nächsten Mal' : `Nach ${WECKEN - n} weiteren Malen`} bleibt er wach.</p>` : '<p>Er kramt in seinem alten Bett tief im Berg und findet noch etwas für euch.</p>'}</div>
     <h3>Sucht euch eins aus, es gilt für immer</h3>
-    <div class="wbkarten">${urWahl(s).map(g => `<div class="wbkarte" style="--tc:var(--ore)"><div class="wbkopf"><span class="bpic" data-ico="ur_${g.id}"></span><div><b>${g.name}</b></div></div><p>${g.text}</p><div class="wbbtn"><button class="primary" data-urg="${g.id}">Nehmen</button></div></div>`).join('')}</div>`);
+    <div class="wbkarten">${urWahl(s).map(g => `<div class="wbkarte" style="--tc:var(--ore)"><div class="wbkopf"><span class="bpic" data-ico="ur_${g.id}"></span><div><b>${g.name}</b></div></div><p>${g.text}</p><div class="wbbtn"><button class="primary" data-urg="${g.id}">Nehmen</button></div></div>`).join('')}</div>`, true, game.hold ? danach : undefined);
   p.classList.add('bankpanel');
   if (n < WECKEN && geweckt !== s.kern.total) { geweckt = s.kern.total; aufwachen(p); } else urBild(p, 'wach', 3);
   bilderSetzen(p); hintergrund(p);
   p.querySelectorAll<HTMLButtonElement>('[data-urg]').forEach(el => el.addEventListener('click', () => {
     if (!urNehmen(s, el.dataset.urg!)) return;
     game.refreshStats(); sfx('milestone');
-    if (urOffen(s) || n === WECKEN) openUr(game, ende); else danach();
+    if (urOffen(s) || n === WECKEN) openUr(game, ende, zwischen); else danach();
   }));
 }
 
@@ -193,7 +195,7 @@ export function openTraum(game: Game, danach: () => void) {
     <div class="urtext" data-keep><p>${wach ? 'Er sitzt im Dorf und nickt ständig ein. Jetzt träumt er zwei Träume auf einmal.' : 'Er schnarcht schon wieder, und sein Traum verändert die ganze Mine.'}</p>
       ${wach ? `<p>Beides gilt für diesen Lauf. ${alle ? `Je ${MISCH_JE} neue Mischungen bringen` : 'Jeder neue Traum bringt'} <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>` : '<p>Der Traum gilt für diesen Lauf. Kommt ihr bis zu ihm hinunter, ist er erfüllt: <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>'}
       <p class="dim">${da.length} von ${TRAEUME.length} Träumen erfüllt${misch ? ` · ${misch} von ${MISCHUNGEN.length} Mischungen` : ''}</p></div>
-    <div class="wbkarten${alle ? '' : ' zwei'}">${traumWahl(s).map(traumKarte).join('')}</div>`);
+    <div class="wbkarten${alle ? '' : ' zwei'}">${traumWahl(s).map(traumKarte).join('')}</div>`, true, game.hold ? danach : undefined);
   p.classList.add('bankpanel');
   urBild(p, wach ? 'wach' : 'schlaf', 3);
   bilderSetzen(p); hintergrund(p);
@@ -202,6 +204,23 @@ export function openTraum(game: Game, danach: () => void) {
     game.refreshStats(); sfx('milestone');
     danach();
   }));
+}
+
+/** Fenster vor dem neuen Lauf: was ihr mitnehmt und was jetzt anders ist. */
+export function mitnahmeHtml(s: GameState, auto: string | undefined, wind: number): string {
+  const ur = s.kern.ur ?? [], g = UR_GESCHENKE.find(x => x.id === ur[ur.length - 1]);
+  const karte = (ico: string, art: string, name: string, text: string) => `<div><span class="bpic" data-ico="${ico}"></span><p><i>${art}</i><b>${name}</b><small>${text}</small></p></div>`;
+  return `<div class="mitnahme"><div>
+    ${g ? karte('ur_' + g.id, 'Geschenk, für immer', g.name, g.text) : ''}
+    ${traeumeVon(s).map(t => karte('traum_' + t.id, 'Nur in diesem Lauf', t.name, t.plus)).join('')}
+    </div><p>Neu in Lauf ${s.kern.count + 1}: Bis ${wind} m schiebt euch Rückenwind, und hinter jeder Decke liegen ${geschenkVon(s.run.bank)} Gratis-Stufen.${auto ? ` Neu von selbst: <b>${auto}</b>.` : ''}</p></div>`;
+}
+/** Der neue Lauf geht los: Kamera zum Schacht, dazu ein Schriftzug mit dem Traum. */
+export function laufBeginnt(game: Game) {
+  const s = game.s, t = traeumeVon(s);
+  game.onPlace?.('statue'); // Leiste auf die Krümel, dort gibt es zuerst etwas zu kaufen
+  game.focusRect([-170, -70, 170, 80]);
+  game.splash = { label: `Lauf ${s.kern.count + 1} beginnt`, text: t.length ? traumName(t) : 'Auf zum Ur-Krümel!', sub: `Diesmal schläft er in ${kernDepth(s)} m Tiefe`, color: '#b89aff', life: 4.2, max: 4.2 };
 }
 
 let warte = 0;

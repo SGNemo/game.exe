@@ -96,7 +96,7 @@ function animate(root: HTMLElement) {
  * Zeigt den Rückblick eines Laufs. after = was beim Schließen passiert (z. B. Kern-Menü öffnen).
  * fresh = direkt nach dem Kernbruch (mit Fanfare und "Das bleibt"-Liste).
  */
-export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => void) {
+export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => void, knopf = 'Weiter zum Kern-Baum') {
   const s = game.s;
   const recs = r.records.map(id => RECORDS[id].name);
   const p = openModal(`
@@ -111,7 +111,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
       </div>
       <div class="rc-honor-slot"></div>
       ${fresh ? '<div class="rc-keep"><h3>Das bleibt für immer</h3><div class="rc-chips"></div></div>' : ''}
-      <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? 'Weiter zum Kern-Baum' : 'Schließen'}</button></div>
+      <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? knopf : 'Schließen'}</button></div>
     </div>`, true, after);
   // Sprites vom Grafik-Thread: Samtband hinter der Überschrift, kreisender Kern-Splitter darüber (nur frisch)
   const tw = p.querySelector('.rc-titlewrap')!;

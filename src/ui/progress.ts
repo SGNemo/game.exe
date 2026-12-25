@@ -14,7 +14,7 @@ import { sfx } from '../sfx';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
 import { SLIM, WECKEN } from '../data/schlank';
-import { openUr, slimGoal } from './werkbank';
+import { bilderSetzen, laufBeginnt, mitnahmeHtml, openUr, slimGoal } from './werkbank';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
@@ -92,6 +92,7 @@ export function startHeldRun(game: Game) {
   if (!game.hold) return;
   game.hold = false;
   sfx('ultra', 1.2);
+  if (SLIM) { laufBeginnt(game); return; }
   game.banner = { text: 'Neuer Lauf!', sub: `Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(game.s)} m`, life: 4, color: '#ff9a5a' };
 }
 
@@ -160,7 +161,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const p = openModal(`
     <h2>Kernbruch</h2>
     ${head}
-    ${SLIM ? '' : unterwegsHtml(s, hold)}
+    ${SLIM ? (hold ? mitnahmeHtml(s, owned[owned.length - 1]?.name, tailwindDepth(s)) : '') : unterwegsHtml(s, hold)}
     <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
     ${pane('lauf', sec(SLIM ? '' : kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
@@ -182,6 +183,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       for (const x of p.querySelectorAll<HTMLElement>('.kb-pane')) x.hidden = x.dataset.pane !== kernTab;
     });
   }
+  if (SLIM && hold) bilderSetzen(p);
   p.querySelector('#kb-go')?.addEventListener('click', () => closeModal());
   const kshards = p.querySelector<HTMLElement>('.kb-shards');
   const tree = p.querySelector<HTMLElement>('#kerntree');
@@ -252,8 +254,10 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
         const rc = s.kern.hist?.[s.kern.hist.length - 1];
-        const weiter = SLIM ? () => openUr(game, () => openKernMenu(game, 'baum')) : () => openKernMenu(game, 'baum');
-        if (rc) openRecap(game, rc, true, weiter);
+        const weiter = () => openKernMenu(game, 'baum');
+        // Schlanke Fassung: zuerst wacht der Ur-Krümel auf (darum ging es den ganzen Lauf), dann die Zahlen, dann sein Traum
+        if (SLIM) openUr(game, weiter, traum => (rc ? openRecap(game, rc, true, traum, 'Und wovon träumt er jetzt?') : traum()));
+        else if (rc) openRecap(game, rc, true, weiter);
         else weiter();
       }, (BREAK_END - BREAK_PEAK) * 1000 * 0.75);
     }, BREAK_PEAK * 1000);
