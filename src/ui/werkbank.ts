@@ -70,7 +70,7 @@ function plaetzeHtml(game: Game): string {
   let out = '';
   for (let i = 0; i < mehr + nach.length; i++) {
     const w = WERKZEUG_BY_ID[b.eq[i]];
-    if (i >= n) out += `<div class="wbslot zu"><span class="wbleer">${zeichen('schloss', 1, 2)}</span><span>nach Steindecke ${nach[i - mehr]}</span></div>`;
+    if (i >= n) out += `<div class="wbslot zu"><span class="wbleer">${zeichen('schloss', 1, 2)}</span><span>nach Decke ${nach[i - mehr]}</span></div>`;
     else if (w) out += `<button class="wbslot${raus === w.id ? ' raus' : ''}" data-slot="${w.id}" style="--tc:${TAG_COLOR[w.tag]}" title="Anklicken: dieses Werkzeug wird als Nächstes ersetzt"><span class="bpic" data-ico="${w.id}"></span><span>${w.name}</span></button>`;
     else out += '<div class="wbslot frei"><span class="wbleer">+</span><span>freier Platz</span></div>';
   }
