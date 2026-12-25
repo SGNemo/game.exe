@@ -837,7 +837,7 @@ export class Game {
   restartRun() {
     this.relicRun.flushAll(); // Runde 20: getragene Fundstücke gehen nie verloren
     this.st = computeStats(this.s);
-    if (SLIM) deckenLegen(this.s.kern.count, kernDepth(this.s));
+    if (SLIM) { deckenLegen(this.s.kern.count, kernDepth(this.s)); this.deckenFest = []; } // Decken des alten Laufs nicht mehr feiern
     this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
     this.balls = [];
