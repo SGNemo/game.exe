@@ -31,7 +31,7 @@ export const hintergrund = (p: HTMLElement) => p.querySelectorAll<HTMLElement>('
 });
 let raus = ''; // angeklickter Platz: wird beim Einspannen ersetzt
 /** Stand, den das offene Fenster zeigt: ändert er sich (neue Decke, Stufe jetzt bezahlbar, neues Werkzeug), zeichnet es sich neu. */
-let gezeigt = '';
+let gezeigt = '', gezeigtNeu = -1;
 function bankStand(game: Game): string {
   const s = game.s, b = bankOf(s);
   return `${deckenDurch(s.run.maxDepth)}|${b.frei > 0}|${s.ore >= stufenPreis(b)}|${WERKZEUGE.filter(w => werkzeugDa(s, w)).length}|${s.run.maxDepth >= kernDepth(s)}`;
@@ -111,8 +111,8 @@ export function openWerkbank(game: Game, neu = -1) {
     <div class="row"><button id="wb-schmelz"${kannSchmelzen(s) ? '' : ' disabled'}>Einschmelzen: alle Stufen neu verteilen</button><span class="dim">${b.schmelz > 0 ? (b.schmelz > 1 ? `noch ${b.schmelz}-mal möglich` : 'einmal möglich') : 'wieder nach der nächsten Steindecke'}</span></div>
     ${b.ur?.length ? `<p class="bsub">Geschenke des Ur-Krümels: ${b.ur.map(id => `<b title="${UR_BY_ID[id].text}">${UR_BY_ID[id].name}</b>`).join(', ')}</p>` : ''}`);
   urBild(p, urPose(s, kernDepth(s)), 2);
-  p.classList.add('bankpanel');
-  gezeigt = bankStand(game);
+  p.classList.add('bankpanel', 'wbfenster'); // wbfenster = nur dieses Fenster, bankpanel haben auch Geschenk und Traumwahl
+  gezeigt = bankStand(game); gezeigtNeu = neu;
   bilderSetzen(p); hintergrund(p);
   if (gesetzt) { // eben eingespannt: das Werkzeug fällt auf die Bank und sitzt; passt es, springen Funken in seiner Farbe
     const id = gesetzt, pl = p.querySelector<HTMLElement>(`[data-slot="${id}"]`); gesetzt = '';
@@ -244,9 +244,9 @@ export function updateBankHud(game: Game, dt: number) {
   em.hidden = n <= 0;
   btn.classList.toggle('waiting', n > 0 || s.ore >= stufenPreis(b));
   // offenes Fenster aktuell halten (sonst blieben Knöpfe grau, obwohl das Erz längst reicht, und die Decke veraltet)
-  if (document.querySelector('.bankpanel') && isModalOpen() && bankStand(game) !== gezeigt) {
-    const neu = game.deckenFest.length ? game.deckenFest[game.deckenFest.length - 1] : -1;
-    if (neu >= 0) { game.deckenFest = []; warte = 0; }
+  if (document.querySelector('.wbfenster') && isModalOpen() && bankStand(game) !== gezeigt) {
+    const neu = game.deckenFest.length ? game.deckenFest[game.deckenFest.length - 1] : gezeigtNeu;
+    if (game.deckenFest.length) { game.deckenFest = []; warte = 0; }
     openWerkbank(game, neu);
   }
   if (game.deckenFest.length) {
