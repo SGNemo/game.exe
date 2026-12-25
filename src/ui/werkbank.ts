@@ -7,6 +7,7 @@ import { boonIcon } from './boons';
 import { openEnde } from './urende';
 import { hasAnim, spriteCanvas } from '../assets';
 import { zeichen } from './zeichen';
+import { traumBild } from './bergschnitt';
 import { loopCanvas } from './packs';
 import { closeModal, isModalOpen, openModal } from './modal';
 import { sfx } from '../sfx';
@@ -71,7 +72,7 @@ function plaetzeHtml(game: Game): string {
   for (let i = 0; i < mehr + nach.length; i++) {
     const w = WERKZEUG_BY_ID[b.eq[i]];
     if (i >= n) out += `<div class="wbslot zu"><span class="wbleer">${zeichen('schloss', 1, 2)}</span><span>nach Decke ${nach[i - mehr]}</span></div>`;
-    else if (w) out += `<button class="wbslot${raus === w.id ? ' raus' : ''}" data-slot="${w.id}" style="--tc:${TAG_COLOR[w.tag]}" title="Anklicken: dieses Werkzeug wird als Nächstes ersetzt"><span class="bpic" data-ico="${w.id}"></span><span>${w.name}</span></button>`;
+    else if (w) out += `<button class="wbslot${raus === w.id ? ' raus' : ''}" data-slot="${w.id}" style="--tc:${TAG_COLOR[w.tag]}" title="Anklicken: dieses Werkzeug wird als Nächstes ersetzt"><span class="bpic" data-ico="${w.id}"></span><span>${mehr + nach.length > 5 && w.id === 'hammer' ? 'Hammer' : w.name}</span></button>`;
     else out += '<div class="wbslot frei"><span class="wbleer">+</span><span>freier Platz</span></div>';
   }
   return out;
@@ -105,7 +106,7 @@ export function openWerkbank(game: Game, neu = -1) {
     ${neu >= 0 ? `<p class="wbneu"><b>Durchbrochen!</b> ${SCHLAF[neu]} ${s.kern.count ? '' : `Neu: ${HINTER[neu][1]}. `}Dazu ${geschenkVon(b)} Gratis-Stufen.</p>` : ''}
     ${deckeHtml(game)}
     ${laufHtml(game)}
-    <div class="wbplaetze" data-bg="werkholz/wand" style="--n:${plaetze(9, b)}">${plaetzeHtml(game)}</div>
+    <div class="wbplaetze${plaetze(9, b) > 5 ? ' eng' : ''}" data-bg="werkholz/wand" style="--n:${plaetze(9, b)}">${plaetzeHtml(game)}</div>
     <p class="bsub">${b.frei > 0 ? `<b>${b.frei} Gratis-Stufen frei.</b> ` : ''}${traeumt(b, 'geschenk') ? 'Stufen gibt es in diesem Traum nur geschenkt.' : 'Jede gekaufte Stufe macht alle nächsten teurer.'}${traeumt(b, 'gewusel') ? '' : ' Werkzeuge derselben Sorte stärken sich gegenseitig.'}</p>
     <div class="wbkarten">${WERKZEUGE.map(w => karteHtml(game, w)).join('')}</div>
     <div class="row"><button id="wb-schmelz"${kannSchmelzen(s) ? '' : ' disabled'}>Einschmelzen: alle Stufen neu verteilen</button><span class="dim">${b.schmelz > 0 ? (b.schmelz > 1 ? `noch ${b.schmelz}-mal möglich` : 'einmal möglich') : 'wieder nach der nächsten Steindecke'}</span></div>
@@ -175,7 +176,7 @@ export function openUr(game: Game, danach: () => void, zwischen?: (weiter: () =>
   }));
 }
 
-const traumKarte = (l: Traum[]) => `<div class="wbkarte traum" style="--tc:#b89aff">${l.map(t => `<div class="wbkopf"><span class="bpic" data-ico="traum_${t.id}"></span><div><b>${t.name}</b></div></div><p><strong class="gut">Gut:</strong> ${t.plus}</p><p><strong class="matt">Haken:</strong> ${t.haken}</p>`).join('')}<div class="wbbtn"><button class="primary" data-traum="${l.map(t => t.id).join('+')}">${l.length > 1 ? 'Diese Mischung' : 'Diesen Traum'}</button></div></div>`;
+const traumKarte = (l: Traum[]) => `<div class="wbkarte traum" style="--tc:#b89aff">${l.map(t => `<div class="traumbild" data-traumbild="${t.id}"><b>${t.name}</b></div><p><strong class="gut">Gut:</strong> ${t.plus}</p><p><strong class="matt">Haken:</strong> ${t.haken}</p>`).join('')}<div class="wbbtn"><button class="primary" data-traum="${l.map(t => t.id).join('+')}">${l.length > 1 ? 'Diese Mischung' : 'Diesen Traum'}</button></div></div>`;
 /** Ab dem 2. Lauf: einen von zwei Träumen wählen, er gilt bis zum nächsten Kernbruch. Nach dem Ende träumt er zwei auf einmal; sind alle acht erfüllt, gibt es einmal ein Fest, danach zählen die Mischungen. */
 export function openTraum(game: Game, danach: () => void) {
   const s = game.s, da = fixTraeume(s.kern.traum), misch = fixMischungen(s.kern.misch).length, alle = da.length >= TRAEUME.length, wach = s.kern.count >= WECKEN;
@@ -202,9 +203,10 @@ export function openTraum(game: Game, danach: () => void) {
     <div class="urtext" data-keep><p>${wach ? 'Er sitzt im Dorf und nickt ständig ein. Jetzt träumt er zwei Träume auf einmal.' : 'Er schnarcht schon wieder, und sein Traum verändert die ganze Mine.'}</p>
       ${wach ? `<p>Beides gilt für diesen Lauf. ${alle ? `Je ${MISCH_JE} neue Mischungen bringen` : 'Jeder neue Traum bringt'} <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>` : '<p>Der Traum gilt für diesen Lauf. Kommt ihr bis zu ihm hinunter, ist er erfüllt: <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>'}
       <p class="dim">${da.length} von ${TRAEUME.length} Träumen erfüllt${misch ? ` · ${misch} von ${MISCHUNGEN.length} Mischungen` : ''}</p></div>
-    <div class="wbkarten${alle ? '' : ' zwei'}">${traumWahl(s).map(traumKarte).join('')}</div>`, !game.hold); // vor dem neuen Lauf ohne X: es führte sonst ungefragt weiter
+    <div class="wbkarten${alle ? '' : ' zwei'}${wach ? ' misch' : ''}">${traumWahl(s).map(traumKarte).join('')}</div>`, !game.hold); // vor dem neuen Lauf ohne X: es führte sonst ungefragt weiter
   p.classList.add('bankpanel');
   urBild(p, wach ? 'wach' : 'schlaf', 3);
+  p.querySelectorAll<HTMLElement>('[data-traumbild]').forEach(el => el.prepend(traumBild(el.dataset.traumbild!, wach ? 156 : 236, wach ? 50 : 62)));
   bilderSetzen(p); hintergrund(p);
   p.querySelectorAll<HTMLButtonElement>('[data-traum]').forEach(el => el.addEventListener('click', () => {
     if (!traumNehmen(s, el.dataset.traum!)) return;
