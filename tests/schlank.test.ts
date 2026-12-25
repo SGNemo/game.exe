@@ -185,7 +185,7 @@ describe('Schlanke Fassung', () => {
     expect(s.kern.misch!.length).toBeGreaterThan(20);
     expect(St.deserialize(St.serialize(s))!.kern.misch).toEqual(s.kern.misch);
     const b = { ...S.newBank(4), eq: ['hammer'], durch: 5, traum: 'geschenk+klopf' };
-    expect(S.stufenPreis(b)).toBe(Infinity); expect(S.klopfPause(b)).toBe(60);
+    expect(S.stufenPreis(b)).toBe(Infinity); expect(S.klopfPause(b)).toBe(90);
     expect(S.fixMischungen(['riese+gewusel', 'quatsch', 'riese+winter'])).toEqual(['riese+winter']);
   });
   it('unter dem Kern bremst ab Lauf 2 Urgestein, bis zum Kern ändert sich nichts', () => {

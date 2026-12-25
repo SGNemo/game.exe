@@ -73,7 +73,7 @@ export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
 export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 700, 330];
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
-export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 100, 38];
+export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 100, 14]; // zuletzt 38: der Rest vor dem Kern fraß ohne Klicks ein Drittel des Laufs
 export const DECKE_SPAETER = 0.5;
 /** Härte-Faktor der schlanken Fassung. */
 export function slimHp(depth: number): number {
@@ -260,10 +260,12 @@ export const RISS_TEMPO = [0.4, 2];
 /** Dieser Anteil der Vorarbeit bleibt nach einer Decke: wer lange stand, kommt danach leichter weiter. */
 export const RISS_BLEIBT = 0.5;
 export const passende = (b: BankState, k: number) => { const t = schwaechen(b, k); return b.eq.filter(id => t.includes(WERKZEUG_BY_ID[id]?.tag)).length; };
+/** Traum vom Klopfen: so schnell wird es von selbst noch weich (0,6 machte Läufe ohne Klicks um die Hälfte länger). */
+const KLOPF_TRAUM = 0.8;
 export const rissTempo = (b: BankState, k: number) => {
   const teil = Math.min(1, passende(b, k) / (plaetze(b.durch, b) - (traeumt(b, 'gewusel') ? GEWUSEL : traeumt(b, 'riese') && b.durch > 2 ? -1 : 0))); // mehr oder weniger Plätze verschieben das Tempo nicht von allein
   const [von, bis] = traeumt(b, 'stur') ? STUR : RISS_TEMPO;
-  return (von + (bis - von) * (traeumt(b, 'stur') ? Math.pow(teil, 1.5) : teil)) * (traeumt(b, 'klopf') ? 0.6 : traeumt(b, 'winter') ? WINTER : 1);
+  return (von + (bis - von) * (traeumt(b, 'stur') ? Math.pow(teil, 1.5) : teil)) * (traeumt(b, 'klopf') ? KLOPF_TRAUM : traeumt(b, 'winter') ? WINTER : 1);
 };
 /** Minuten bis zur nächsten Verdopplung beim jetzigen Tempo. */
 export const rissMinuten = (b: BankState, k: number) => (lage === DECKEN ? RISS_MIN : RISS_MIN_SPAETER)[Math.min(k, RISS_MIN.length - 1)] / rissTempo(b, k);
@@ -315,7 +317,7 @@ export const schlafRisse = (s: GameState, sec: number) => (pauseZaehlt(s) && Num
 /** Weiche Stelle: alle so viele Sekunden zeigt sich eine im Gestein; ein Klick darauf bringt so viele Sekunden Vorarbeit auf einmal. Von selbst passiert nichts. */
 export const KLOPF_PAUSE = 180;
 export const KLOPF_SEK = 60;
-export const klopfPause = (b?: BankState) => (traeumt(b, 'winter') ? Infinity : traeumt(b, 'klopf') ? 60 : KLOPF_PAUSE);
+export const klopfPause = (b?: BankState) => (traeumt(b, 'winter') ? Infinity : traeumt(b, 'klopf') ? 90 : KLOPF_PAUSE);
 export const klopfSek = (b?: BankState) => (traeumt(b, 'klopf') ? 120 : KLOPF_SEK);
 /** Stelle getroffen: Vorarbeit springt vor. Gibt die neue Wirkung gegenüber vorher zurück (z. B. 1,3 = 30 % weicher). */
 export function klopfen(s: GameState): number {
@@ -436,7 +438,7 @@ export const TRAEUME: Traum[] = [
   { id: 'riese', name: 'Traum vom Riesen', icon: 'riese', plus: 'Jede Stufe wirkt 15 % stärker.', haken: 'Nur nach der 1. Decke kommt ein Platz dazu.' },
   { id: 'gewusel', name: 'Traum vom Gewusel', icon: 'zwilling', plus: 'Drei Plätze mehr an der Werkbank.', haken: 'Gleiche Sorten helfen sich nicht.' },
   { id: 'geschenk', name: 'Traum vom Geburtstag', icon: 'pack', plus: 'Hinter jeder Decke liegen 7 Gratis-Stufen statt 2.', haken: 'Stufen kaufen geht nicht.' },
-  { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen dreimal so oft und sparen zwei Minuten.', haken: 'Von selbst wird es viel langsamer weich, nur für Fleißige.' },
+  { id: 'klopf', name: 'Traum vom Klopfen', icon: 'hacke', plus: 'Goldene Risse kommen doppelt so oft und sparen zwei Minuten.', haken: 'Von selbst wird es langsamer weich, nur für Fleißige.' },
   { id: 'winter', name: 'Traum vom Winterschlaf', icon: 'nachtwache', plus: 'Das Gestein wird von selbst ein Drittel schneller weich.', haken: 'Es gibt keine goldenen Risse.' },
   { id: 'lied', name: 'Traum vom Ohrwurm', icon: 'kristallklang', plus: 'Alle Decken haben dieselbe Schwäche.', haken: 'Alle Decken sind dreimal so hart.' },
   { id: 'stur', name: 'Traum vom Dickkopf', icon: 'obsidian', plus: 'Passt alles, trifft es Decken doppelt so hart, und das Gestein wird anderthalbmal so schnell weich.', haken: 'Mit unpassenden Werkzeugen wird es kaum weich.' },

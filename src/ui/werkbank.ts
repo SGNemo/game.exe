@@ -164,7 +164,7 @@ export function openUr(game: Game, danach: () => void, zwischen?: (weiter: () =>
     <div class="urtext" data-keep><p><b>„Schon Zeit für Kuchen?“</b></p>${n < WECKEN ? `<p>Er gähnt, kramt unter der Decke und schenkt euch etwas. Dann rollt er sich tiefer im Berg wieder ein.</p>
       <p>${n} von ${WECKEN} Mal geweckt. ${WECKEN - n === 1 ? 'Beim nächsten Mal' : `Nach ${WECKEN - n} weiteren Malen`} bleibt er wach.</p>` : '<p>Er kramt in seinem alten Bett tief im Berg und findet noch etwas für euch.</p>'}</div>
     <h3>Sucht euch eins aus, es gilt für immer</h3>
-    <div class="wbkarten">${urWahl(s).map(g => `<div class="wbkarte" style="--tc:var(--ore)"><div class="wbkopf"><span class="bpic" data-ico="ur_${g.id}"></span><div><b>${g.name}</b></div></div><p>${g.text}</p><div class="wbbtn"><button class="primary" data-urg="${g.id}">Nehmen</button></div></div>`).join('')}</div>`, true, game.hold ? danach : undefined);
+    <div class="wbkarten">${urWahl(s).map(g => `<div class="wbkarte" style="--tc:var(--ore)"><div class="wbkopf"><span class="bpic" data-ico="ur_${g.id}"></span><div><b>${g.name}</b></div></div><p>${g.text}</p><div class="wbbtn"><button class="primary" data-urg="${g.id}">Nehmen</button></div></div>`).join('')}</div>`, !game.hold);
   p.classList.add('bankpanel');
   if (n < WECKEN && geweckt !== s.kern.total) { geweckt = s.kern.total; aufwachen(p); } else urBild(p, 'wach', 3);
   bilderSetzen(p); hintergrund(p);
@@ -202,7 +202,7 @@ export function openTraum(game: Game, danach: () => void) {
     <div class="urtext" data-keep><p>${wach ? 'Er sitzt im Dorf und nickt ständig ein. Jetzt träumt er zwei Träume auf einmal.' : 'Er schnarcht schon wieder, und sein Traum verändert die ganze Mine.'}</p>
       ${wach ? `<p>Beides gilt für diesen Lauf. ${alle ? `Je ${MISCH_JE} neue Mischungen bringen` : 'Jeder neue Traum bringt'} <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>` : '<p>Der Traum gilt für diesen Lauf. Kommt ihr bis zu ihm hinunter, ist er erfüllt: <b>eine Gratis-Stufe mehr zu Beginn jedes Laufs.</b></p>'}
       <p class="dim">${da.length} von ${TRAEUME.length} Träumen erfüllt${misch ? ` · ${misch} von ${MISCHUNGEN.length} Mischungen` : ''}</p></div>
-    <div class="wbkarten${alle ? '' : ' zwei'}">${traumWahl(s).map(traumKarte).join('')}</div>`, true, game.hold ? danach : undefined);
+    <div class="wbkarten${alle ? '' : ' zwei'}">${traumWahl(s).map(traumKarte).join('')}</div>`, !game.hold); // vor dem neuen Lauf ohne X: es führte sonst ungefragt weiter
   p.classList.add('bankpanel');
   urBild(p, wach ? 'wach' : 'schlaf', 3);
   bilderSetzen(p); hintergrund(p);
