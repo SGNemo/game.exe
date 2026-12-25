@@ -38,6 +38,7 @@ function deckeHtml(game: Game): string {
   const schw = `${ts.length > 1 ? 'Schwächen' : 'Schwäche'}: ${sorten}`;
   // zwei kurze Zeilen: was passt (= wie schnell es weich wird) und was dahinter wartet
   const vorarbeit = `<p><strong class="${pass ? 'gut' : 'matt'}">${pass} von ${pl} ${pl === 1 ? 'Platz passt' : 'Plätzen passen'}.</strong> ${rissSatz(b, k)}${weich >= 1.1 || m > 1 ? ` <span class="dim">Jetzt: Gestein ${malText(weich)} weicher${m > 1 ? `, Decke noch ${malText(m)}` : ''}</span>` : ''}</p>`;
+  if (s.run.maxDepth >= kernDepth(s)) return `<div class="wbdecke"><i data-ur></i><b>Ihr seid beim Ur-Krümel</b> <span class="dim">Alle Decken sind durch</span><p>Brecht jetzt den Kern.${s.kern.count ? ' Darunter liegt Urgestein, dort geht es kaum weiter.' : ''}</p></div>`;
   if (k >= DECKEN.length) return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}"><i data-ur></i><b>Die Schale</b> <span class="dim">Nur sie trennt euch noch vom Ur-Krümel</span><p>${schw}</p>${vorarbeit}</div>`;
   return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}">
     <i data-ur></i><b>${DECKE_NAME[t]}</b> <span class="dim">Steindecke ${k + 1} von ${DECKEN.length} · ${fehlt > 0 ? `noch ${Math.ceil(fehlt)} m` : 'ihr steht darauf'}</span>
@@ -241,7 +242,7 @@ export function slimGoal(game: Game) {
   if (el.title !== ZIEL_SATZ) el.title = ZIEL_SATZ;
   const von = k ? deckenLage()[k - 1] : 0, bis = k < DECKEN.length ? deckenLage()[k] : kern;
   $('goaltxt').textContent = k < DECKEN.length ? `Durch Steindecke ${k + 1} von ${DECKEN.length}` : s.kern.count >= WECKEN ? 'Besucht den Ur-Krümel' : `Weckt den Ur-Krümel${s.kern.count ? ` (${s.kern.count + 1}. Mal)` : ''}`;
-  $('goalrew').textContent = `noch ${Math.max(0, Math.ceil(bis - d))} m · ${k < DECKEN.length ? `${s.kern.count ? (traeumeVon(s).length ? traumName(traeumeVon(s)) : null) ?? 'dahinter: weiches Gestein' : `dahinter: ${HINTER[k][1]}`}` : s.kern.count >= WECKEN ? 'er wartet mit Kuchen' : 'er schläft im Kern'}`;
+  $('goalrew').textContent = d >= kern ? 'ihr seid da: Kern brechen' : `noch ${Math.max(0, Math.ceil(bis - d))} m · ${k < DECKEN.length ? `${s.kern.count ? (traeumeVon(s).length ? traumName(traeumeVon(s)) : null) ?? 'dahinter: weiches Gestein' : `dahinter: ${HINTER[k][1]}`}` : s.kern.count >= WECKEN ? 'er wartet mit Kuchen' : 'er schläft im Kern'}`;
   // sein Bild steht immer in der Ziel-Leiste: er schläft, blinzelt, ist wach
   const pose = urPose(s, kern);
   if (el.dataset.ur !== pose && hasAnim('urkruemel', pose)) {

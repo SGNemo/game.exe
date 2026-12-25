@@ -174,10 +174,14 @@ describe('Schlanke Fassung', () => {
     expect(S.urgestein(0, 100)).toBe(1); expect(S.urgestein(3, 5)).toBe(1);
     expect(S.urgestein(3, 18)).toBeLessThan(0.01);
   });
-  it('Wiederkommen: erst ab dem 2. Lauf, spürbar, gedeckelt, nie schneller als zuschauen', () => {
+  it('Wiederkommen: im 1. Lauf erst nach einer Stunde Spielzeit, spürbar, gedeckelt, nie schneller als zuschauen', () => {
     const s = St.newState(); s.run.maxDepth = 60;
     expect(S.schlafBroeckeln(s, 8 * 3600)).toBe(1); expect(S.schlafRisse(s, 8 * 3600)).toBe(0);
-    expect(s.run.bank).toBeUndefined(); // der erste Lauf bleibt, wie er ist
+    expect(s.run.bank).toBeUndefined(); // die erste Stunde bleibt, wie sie ist
+    const e = St.newState(); e.run.maxDepth = 60; e.totals.playSec = 3700;
+    expect(S.schlafBroeckeln(e, 3 * 3600)).toBeGreaterThan(4); expect(S.schlafRisse(e, 2 * 3600)).toBe(2);
+    expect(e.run.bank!.rissPause).toBeGreaterThan(2); expect(S.fixBank(JSON.parse(JSON.stringify(e.run.bank)))!.rissPause).toBeUndefined();
+    expect(S.fixBank({ eq: [], risse: 9 })!.risse).toBe(S.SCHLAF_RISSE);
     const weg = (sec: number) => { const m = St.newState(); m.kern.count = 1; m.run.maxDepth = 60; return S.schlafBroeckeln(m, sec); };
     expect(weg(3 * 3600)).toBeGreaterThan(4);
     expect(weg(3 * 3600)).toBeGreaterThan(weg(3600));

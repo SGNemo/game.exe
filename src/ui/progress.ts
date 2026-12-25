@@ -155,7 +155,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ? `<div class="kb-head kb-wait"><div><b>Neuer Lauf wartet</b><small>Das Spiel steht still. Gib in Ruhe deine Kernsplitter aus und starte dann.</small></div>
         <button class="primary" id="kb-go">Lauf starten</button></div>`
     : `<div class="kb-head${can ? ' kb-ready' : ''}"><div><b>${can ? `Kern erreicht · ${s.run.maxDepth} m` : `Kern ab ${kernDepth(s)} m`}</b>
-        <small>${can ? `Bringt ${oreTxt(gain, 'Kernsplitter')}. Tiefer graben = mehr.` : `Bisher in diesem Lauf: ${s.run.maxDepth} m.`}</small></div>
+        <small>${can ? `Bringt ${oreTxt(gain, 'Kernsplitter')}. ${SLIM && s.kern.count ? 'Darunter liegt Urgestein, dort geht es kaum weiter.' : 'Tiefer graben = mehr.'}` : `Bisher in diesem Lauf: ${s.run.maxDepth} m.`}</small></div>
         <button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button></div>`;
   const p = openModal(`
     <h2>Kernbruch</h2>

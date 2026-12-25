@@ -1,7 +1,7 @@
 // Schlanke Fassung: weiche Stelle. Ab und zu zeigt sich im Gestein ein goldener Riss; ein Klick darauf macht das ganze Gestein
 // bis zur nächsten Decke ein Stück weicher (Vorarbeit, Zahlen in data/schlank.ts). Der Handgriff für alle, die an einer Wand davorsitzen.
 // Von selbst passiert nichts, es geht auch nichts verloren: die Stelle wartet, bis man sie trifft oder der Block bricht.
-import { bankOffen, deckenDurch, klopfen, KLOPF_PAUSE, klopfPause, klopfSek, SLIM } from '../data/schlank';
+import { bankOf, bankOffen, deckenDurch, klopfen, KLOPF_PAUSE, klopfPause, klopfSek, SLIM } from '../data/schlank';
 import { sfx } from '../sfx';
 import { withOutline } from './dorfplatz';
 import { BLOCK, type Field } from './field';
@@ -94,7 +94,8 @@ export class Klopfstelle {
   zelle = -1;
   private t = KLOPF_PAUSE - 60; // die erste kommt bald
   /** nach einer Pause: so viele kommen direkt hintereinander */
-  private vorrat = 0;
+  private get vorrat() { return this.g.s.run.bank?.risse || 0; }
+  private set vorrat(n: number) { if (n > 0 || this.g.s.run.bank?.risse) bankOf(this.g.s).risse = n; }
   private feld: Field | null = null;
   private maus = false;
   constructor(private g: Game) {}
@@ -102,6 +103,7 @@ export class Klopfstelle {
   update(dt: number) {
     if (!SLIM) return;
     const g = this.g, f = g.field;
+    if (!this.feld && this.vorrat) this.t = KLOPF_PAUSE; // aus dem Spielstand: die versprochenen warten noch
     if (f !== this.feld) { this.feld = f; this.zelle = -1; }
     if (!bankOffen(g.s) || f.appear < 1) return;
     const pause = klopfPause(g.s.run.bank);
@@ -117,6 +119,13 @@ export class Klopfstelle {
     if (this.zelle < 0) this.zelle = this.platz();
     if (this.zelle < 0) return;
     const [x, y] = this.g.field.center(this.zelle);
+    this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
+  }
+  /** Nach einer Pause: Kamera zur Blockade, ohne eine neue Stelle zu verschenken. */
+  blockade() {
+    const z = this.zelle >= 0 ? this.zelle : this.platz();
+    if (z < 0) return;
+    const [x, y] = this.g.field.center(z);
     this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
   }
   /** Der zäheste freie Block, am liebsten dort, wo man gerade hinschaut. */
