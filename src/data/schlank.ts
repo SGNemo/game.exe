@@ -154,9 +154,10 @@ export interface BankState {
   riss?: number; rissK?: number;
   /** Stand der Vorarbeit, als die letzte Decke brach: gilt weiter für den Rest darüber, sonst bliebe er zu hart */
   rissAlt?: number;
+  /** nur fürs Bild, nicht gespeichert: so viele Verdopplungen brachte die letzte Pause (das Gestein bröselt dann einmal sichtbar) */
+  rissPause?: number;
   /** Geschenke des Ur-Krümels (Kopie aus s.kern.ur, gelten in jedem Lauf) */
   ur?: string[];
-  /** Traum dieses Laufs (ab dem 2. Lauf) */
   /** Traum dieses Laufs; nach dem Ende zwei auf einmal: `riese+lied` */
   traum?: string;
 }
@@ -272,18 +273,20 @@ export function etappeBroeckelt(s: GameState): boolean {
   b.riss = Math.min(40, (b.riss || 0) + ETAPPE_RISS);
   return true;
 }
-/** Wiederkommen (ab Lauf 2): während das Spiel zu ist, bröckelt das Gestein an der jetzigen Stelle weiter, nie schneller als beim Zuschauen
+/** Wiederkommen (im 1. Lauf erst nach der ersten Stunde Spielzeit, danach immer): während das Spiel zu ist, bröckelt das Gestein an der jetzigen Stelle weiter, nie schneller als beim Zuschauen
  *  und höchstens SCHLAF_MAX Verdopplungen. Durch eine Decke kommt dabei niemand, das machen die Krümel danach. Gibt zurück, wievielmal weicher es ist. */
-export const SCHLAF_JE = 1.5, SCHLAF_MAX = 4, SCHLAF_RISSE = 3;
+export const SCHLAF_JE = 1.5, SCHLAF_MAX = 4, SCHLAF_RISSE = 3, SCHLAF_AB = 3600;
+export const pauseZaehlt = (s: GameState) => SLIM && (s.kern.count > 0 || s.totals.playSec >= SCHLAF_AB);
 export function schlafBroeckeln(s: GameState, sec: number): number {
-  if (!SLIM || s.kern.count < 1 || !(sec > 0)) return 1;
+  if (!pauseZaehlt(s) || !(sec > 0)) return 1;
   rissStep(s, 0);
   const b = bankOf(s), alt = b.riss || 0;
   b.riss = Math.min(40, alt + Math.min(SCHLAF_MAX, SCHLAF_JE * Math.sqrt(sec / 3600), sec / 60 / rissMinuten(b, deckenDurch(s.run.maxDepth))));
-  return pow(2, b.riss - alt);
+  b.rissPause = b.riss - alt;
+  return pow(2, b.rissPause);
 }
 /** Dazu warten nach einer Pause goldene Risse direkt hintereinander: einer je Stunde. */
-export const schlafRisse = (s: GameState, sec: number) => (SLIM && s.kern.count > 0 && Number.isFinite(klopfPause(s.run.bank)) ? Math.min(SCHLAF_RISSE, Math.floor(sec / 3600)) : 0);
+export const schlafRisse = (s: GameState, sec: number) => (pauseZaehlt(s) && Number.isFinite(klopfPause(s.run.bank)) ? Math.min(SCHLAF_RISSE, Math.floor(sec / 3600)) : 0);
 /** Weiche Stelle: alle so viele Sekunden zeigt sich eine im Gestein; ein Klick darauf bringt so viele Sekunden Vorarbeit auf einmal. Von selbst passiert nichts. */
 export const KLOPF_PAUSE = 180;
 export const KLOPF_SEK = 60;

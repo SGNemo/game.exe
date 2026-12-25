@@ -119,6 +119,13 @@ export class Klopfstelle {
     const [x, y] = this.g.field.center(this.zelle);
     this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
   }
+  /** Nach einer Pause: Kamera zur Blockade, ohne eine neue Stelle zu verschenken. */
+  blockade() {
+    const z = this.zelle >= 0 ? this.zelle : this.platz();
+    if (z < 0) return;
+    const [x, y] = this.g.field.center(z);
+    this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
+  }
   /** Der zäheste freie Block, am liebsten dort, wo man gerade hinschaut. */
   private platz(): number {
     const g = this.g, f = g.field;

@@ -121,6 +121,7 @@ const STRATS: Record<string, Strat> = {
 Object.assign(STRATS, {
   aktiv: { desc: 'sitzt davor: schaut jede Minute rein und löst alles von Hand aus', every: early(10, 60), clicks: early(2, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '1' },
   nebenbei: { desc: 'Spiel läuft nebenher, schaut alle 15 Minuten kurz rein, löst nichts von Hand aus', every: early(20, 900), clicks: early(1, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '0' },
+  frust: { desc: 'wie aktiv, macht aber nach 1 h immer 45 Minuten Spiel und 4 h Pause (Spiel zu)', every: early(10, 60), clicks: early(2, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '1', session: { active: 2700, away: 14400, offline: true, first: 3900 } },
   selten: { desc: 'Spiel läuft, schaut nur alle 3 Stunden für 5 Minuten rein', every: early(20, 60), clicks: early(1, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '0', session: { active: 300, away: 10500, offline: false, first: 1800 } },
 } satisfies Record<string, Strat>);
 const strat = STRATS[STRAT];
@@ -336,7 +337,7 @@ function await_bank() {
 let deckN = 0;
 function deckeLog() {
   const d = S.deckenDurch(s.run.maxDepth);
-  while (deckN < d) { const b = S.bankOf(s); console.log(`DECKE ${++deckN} nach ${(t / 60).toFixed(1)} min | Erz ges. ${fmt(s.totals.ore)} | Stufen ${b.n} | ${b.eq.map(i => i + (b.lv[i] || 0)).join(' ')} | Käufe ${Object.values(bought).reduce((a, v) => a + v, 0)} | Dmg ${fmt(g.st.dmg)} Krümel ${g.crewSize()}`); }
+  while (deckN < d) { const b = S.bankOf(s); console.log(`DECKE ${++deckN} nach ${(t / 60).toFixed(1)} min | gespielt ${(s.totals.playSec / 60).toFixed(0)} | Erz ges. ${fmt(s.totals.ore)} | Stufen ${b.n} | ${b.eq.map(i => i + (b.lv[i] || 0)).join(' ')} | Käufe ${Object.values(bought).reduce((a, v) => a + v, 0)} | Dmg ${fmt(g.st.dmg)} Krümel ${g.crewSize()}`); }
 }
 function kernShop() {
   for (;;) {
@@ -581,6 +582,12 @@ function sampleRate() {
 const t0 = uhr();
 let hing = 0; // Runde 53: längster Stillstand seit dem letzten Reinschauen (wer selten schaut, trifft sonst fast nie den Moment)
 let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
+/** Schlanke Fassung: Pause wie in main.ts applyOffline (PAUSE=0 = ohne, zum Vergleich) */
+function pauseSlim(sec: number) {
+  if (process.env.PAUSE === '0') return;
+  const weich = S.schlafBroeckeln(s, sec), risse = S.schlafRisse(s, sec);
+  if (weich > 1) { g.forgetHard(); (g as any).klopf.warten(risse); console.log(`PAUSE bei ${s.run.maxDepth} m: ${weich.toFixed(1)}-mal weicher, ${risse} Risse`); }
+}
 let away = false, lastDiag = 0;
 log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}${START ? `, Start ${START} (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})` : ''}`);
 try {
@@ -593,6 +600,7 @@ try {
         const r = computeOffline(s, S.away * 1000, g.st.offlineCapH, g.st.offlineEff);
         s.ore += r.ore; s.totals.ore += r.ore; s.run.ore += r.ore; s.shards += r.shards; s.packs += r.giftPacks;
         s.mats.stein = (s.mats.stein || 0) + r.stein; s.mats.holz = (s.mats.holz || 0) + r.holz; // Runde 34: Werke
+        if (process.env.SCHLANK) pauseSlim(r.seconds);
         log(`(offline ${fmtTime(S.away)}: +${fmt(r.ore)} Erz, +${r.giftPacks} Packs)`);
         t += S.away; sessStart = t; next = t;
         continue;

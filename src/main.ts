@@ -144,7 +144,7 @@ function applyOffline(s: GameState, now: number) {
     const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
     s.expRank.done += heim;
   }
-  // Schlanke Fassung, ab Lauf 2: das Gestein ist weiter gebröckelt, und goldene Risse warten
+  // Schlanke Fassung (nach der ersten Stunde): das Gestein ist weiter gebröckelt, und goldene Risse warten
   const weich = schlafBroeckeln(s, r.seconds), risse = schlafRisse(s, r.seconds);
   if (weich > 1) { game?.forgetHard(); game?.klopf.warten(risse); }
   s.lastSave = now;
