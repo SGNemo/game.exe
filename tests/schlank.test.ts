@@ -269,4 +269,15 @@ describe('Schlanke Fassung', () => {
     const tabs = new Set(U.UPGRADES.filter(u => S.slimUpgrade(u.id)).map(u => P.placeOf(u, () => true).tab));
     for (const t of ['welt', 'bau', 'kampf', 'auto']) expect(tabs.has(t as never)).toBe(false);
   });
+
+  it('Käfige gibt es erst hinter der 6. Decke, Funde werden nicht zweimal versprochen', async () => {
+    const { fundText } = await import('../src/ui/layerbar');
+    const s = St.newState();
+    s.totals.maxDepth = 85;
+    expect(S.kaefigeDa(s)).toBe(false);
+    s.totals.maxDepth = 90;
+    expect(S.kaefigeDa(s)).toBe(true);
+    expect(fundText(0.14, 1)).toBe('Fund in 6 %');
+    expect(fundText(0.14, 2)).toBe('');
+  });
 });

@@ -17,6 +17,7 @@ import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { openZooAlbum } from '../ui/zoo';
+import { SLIM, kaefigeDa } from '../data/schlank';
 import type { Game } from './game';
 import { outlined } from './label';
 import { dayPhase, daylight } from './sky';
@@ -92,7 +93,7 @@ export class Zoo {
 
   private get z() { return this.g.s.zoo; }
   /** Steht der Tiergarten schon im Dorf? */
-  hasGarden(): boolean { return (this.z?.freed || 0) > 0 || (this.g.s.totals?.maxDepth || 0) >= GARDEN_TEASE; }
+  hasGarden(): boolean { return (this.z?.freed || 0) > 0 || ((this.g.s.totals?.maxDepth || 0) >= GARDEN_TEASE && kaefigeDa(this.g.s)); }
   /** Erz-Faktor durch Streichel-Glück */
   valueMult(): number { return this.buff > 0 ? 1 + this.g.st.zoo.petBuff : 1; }
 
@@ -100,11 +101,14 @@ export class Zoo {
   /** Neues Feld: Käfig-Blöcke verteilen (nur ab ZOO_DEPTH, eher in der unteren Hälfte). */
   seed(f: Field) {
     const depth = f.depth0 + f.rows / 2;
+    if (!kaefigeDa(this.g.s, f.depth0)) return;
     const n = cagesPerField(depth, this.g.s.upgrades.kaefigspur || 0);
     let want = Math.floor(n) + (rnd() < n - Math.floor(n) ? 1 : 0);
+    const erster = SLIM && !this.z.freed; // versprochen hinter der 6. Decke: der erste Käfig kommt sicher und liegt weit oben
+    if (erster) want = 1;
     for (let tries = 0; want > 0 && tries < 200; tries++) {
-      const y = Math.floor(2 + (f.rows - 2) * (0.35 + 0.65 * rnd()));
-      const i = f.at(Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
+      const y = erster ? 1 + Math.floor(rnd() * 3) : Math.floor(2 + (f.rows - 2) * (0.35 + 0.65 * rnd()));
+      const i = f.at(erster ? Math.floor(f.cols / 2 + (rnd() - 0.5) * 10) : Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
       if (i < 0 || !f.isMinable(i) || f.special[i] || f.link[i] >= 0 || f.formOf(i) >= 0) continue;
       f.special[i] = SPECIAL_OF[rollRescue(f.depth(i))];
       want--;

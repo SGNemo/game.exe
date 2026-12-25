@@ -673,7 +673,7 @@ async function start() {
     txt('ultracount', String(s.ultra));
     const f = game.field;
     txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m${s.kern.count > 0 ? ` · Kern ${kernDepth(s)} m` : ''}`);
-    layerBar.update(f, true, fundEbene(s, f.depth0, kernDepth(s)));
+    layerBar.update(f, true, fundEbene(s, f.depth0, kernDepth(s)), s.run.etappe?.l === f.layer ? s.run.etappe.n : 0);
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
     const bonusN = s.store.bn || 0;

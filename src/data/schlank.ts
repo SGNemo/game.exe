@@ -516,4 +516,6 @@ export function slimUnlock(s: GameState, id: string): boolean | null {
   if (id in AB) return (s.totals.maxDepth || 0) >= AB[id];
   return WEITER.has(id) ? null : false;
 }
+/** Tiere sind die Belohnung hinter der 6. Decke: vorher gibt es keine Käfige (alte Stände behalten ihre Tiere). */
+export const kaefigeDa = (s: GameState, tiefe = s.totals.maxDepth || 0): boolean => !SLIM || !!s.unlocked?.tiergarten || tiefe >= AB.tiergarten;
 export const slimAb = (id: string): number | null => AB[id] ?? null;
