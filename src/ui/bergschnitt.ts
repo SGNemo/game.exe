@@ -33,13 +33,22 @@ interface Licht { x: number; y: number; r: number; c: RGB; s: number }
 function licht(ls: Licht[], x: number, y: number): RGB {
   const o: RGB = [0, 0, 0], b = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
   for (const l of ls) {
-    const d = Math.hypot(x - l.x, y - l.y) / l.r;
-    if (d >= 1) continue;
+    const u = x - l.x, w = y - l.y;
+    if (u * u + w * w >= l.r * l.r) continue;
+    const d = Math.sqrt(u * u + w * w) / l.r;
     const v = Math.floor((1 - d) * (1 - d) * 5 * l.s + b) / 5;
     if (v > 0) for (let i = 0; i < 3; i++) o[i] += v * l.c[i] / 255;
   }
   return o;
 }
+/** Fels-Muster hängen nur an Sorte, Größe und Saat: beim zweiten Öffnen sind sie schon da (wenige KB je Muster). */
+const FEST = new Map<string, Uint8Array>();
+const fest = (tag: Tag, w: number, h: number, sd: number) => {
+  const k = `${tag},${w},${h},${sd}`;
+  let v = FEST.get(k);
+  if (!v) { if (FEST.size > 48) FEST.clear(); FEST.set(k, v = deckenPixel(tag, w, h, sd)); }
+  return v;
+};
 const WARM: RGB = [255, 168, 92];
 
 export interface SchnittOpt { w?: number; h?: number; tiefe: number; pose: string; reise?: boolean }
@@ -63,9 +72,13 @@ export function bergschnitt(s: GameState, o: SchnittOpt): HTMLCanvasElement {
   if (!da) ls.push({ x: mx, y: tief - 6, r: 34, c: WARM, s: 1 });
   ls.push({ x: mx, y: boden, r: 40, c: WARM, s: 0.8 });
   // Gestein: ein Bild aus kantigen Brocken, je Abschnitt eigene Farbleiter; Decken im selben Muster wie in der Mine
-  const fels = deckenPixel('wucht', W, H, 58), stufen = SCHICHTEN.map(([a, z]) => { const p = hex(a), q = hex(z); return Array.from({ length: 7 }, (_, i) => p.map((v, k) => v + (q[k] - v) * (i / 6)) as RGB); });
-  const dPix = tags.map((t, k) => deckenPixel(t, W, DICK + 4, 90 + k)), dPal = Object.fromEntries(Object.entries(DECKEN_PAL).map(([k, v]) => [k, v.map(hex)])) as Record<Tag, RGB[]>;
+  const fels = fest('wucht', W, H, 58), stufen = SCHICHTEN.map(([a, z]) => { const p = hex(a), q = hex(z); return Array.from({ length: 7 }, (_, i) => p.map((v, k) => v + (q[k] - v) * (i / 6)) as RGB); });
+  const dPix = tags.map((t, k) => fest(t, W, DICK + 4, 90 + k)), dPal = Object.fromEntries(Object.entries(DECKEN_PAL).map(([k, v]) => [k, v.map(hex)])) as Record<Tag, RGB[]>;
   const im = x.createImageData(W, H), d = im.data;
+  // Höhle, Gang, Schacht und Deckenränder einmal ausrechnen (mit Rand), statt fünfmal je Pixel
+  const MW = W + 2, maske = new Uint8Array(MW * (H + 2)), an = (px: number, y: number) => maske[(y + 1) * MW + px + 1], K = 1, G = 2, S = 4;
+  for (let y = boden; y <= H; y++) for (let px = -1; px <= W; px++) maske[(y + 1) * MW + px + 1] = (imKern(px, y) ? K : 0) | (imGang(px, y) ? G : 0) | (schacht(px, y) ? S : 0);
+  const rand = decke.map((_, k) => Int8Array.from({ length: W }, (_, px) => grenze(px, k)));
   for (let y = 0; y < H; y++) for (let px = 0; px < W; px++) {
     let c: RGB, l = licht(ls, px, y), grund = 0.62;
     if (y < boden + (h2(px >> 1, 2) > 0.5 ? 1 : 0)) {
@@ -79,15 +92,15 @@ export function bergschnitt(s: GameState, o: SchnittOpt): HTMLCanvasElement {
       grund = 1; l = [l[0] * 0.35, l[1] * 0.35, l[2] * 0.35];
     } else if (y < boden + 3) { c = y < boden + 2 ? [96, 142, 84] : [52, 88, 62]; grund = 0.8; }
     else {
-      let i = 0; while (i < n && y >= decke[i] + DICK + grenze(px, i)) i++;
-      const lv = fels[y * W + px], k = decke.findIndex((dy, q) => y >= dy + grenze(px, q) && y < dy + DICK + grenze(px, q));
+      let i = 0; while (i < n && y >= decke[i] + DICK + rand[i][px]) i++;
+      const lv = fels[y * W + px], k = decke.findIndex((dy, q) => y >= dy + rand[q][px] && y < dy + DICK + rand[q][px]), da0 = an(px, y);
       c = stufen[i][Math.min(6, lv)];
-      const offen = (schacht(px, y) && y < tief) || imGang(px, y), kernHier = imKern(px, y);
+      const offen = ((da0 & S) && y < tief) || (da0 & G), kernHier = da0 & K;
       if (kernHier) { c = stufen[7][Math.min(6, lv)].map(v => v * 0.62) as RGB; if (y > H - 12) c = [98, 58, 46]; }
       else if (offen) {
         c = stufen[i][Math.max(0, lv - 1)].map(v => v * 0.5) as RGB; grund = 0.75;
         // Holzstützen und Leiter im Schacht
-        if (schacht(px, y)) {
+        if (da0 & S) {
           const u = Math.abs(px - mx + 0.5);
           if (u > 6 && u < 7.6) c = px < mx ? [128, 84, 52] : [98, 62, 42];
           else if (u < 3 && (u > 2 || y % 4 === 0)) c = y % 4 === 0 ? [150, 102, 62] : [112, 74, 48];
@@ -95,9 +108,9 @@ export function bergschnitt(s: GameState, o: SchnittOpt): HTMLCanvasElement {
         }
       } else {
         // dunkler Rand zur offenen Höhle, darüber eine helle Kante
-        const auf = (a: number, z: number) => imKern(px + a, y + z) || imGang(px + a, y + z) || (schacht(px + a, y + z) && y + z < tief);
+        const auf = (a: number, z: number) => { const m = an(px + a, y + z); return (m & (K | G)) || ((m & S) && y + z < tief); };
         if (k >= 0) {
-          const v = dPix[k][Math.max(0, y - decke[k] - grenze(px, k)) * W + px], oben = y === decke[k] + grenze(px, k), unten = y === decke[k] + DICK - 1 + grenze(px, k);
+          const v = dPix[k][Math.max(0, y - decke[k] - rand[k][px]) * W + px], oben = y === decke[k] + rand[k][px], unten = y === decke[k] + DICK - 1 + rand[k][px];
           c = unten ? [14, 9, 22] : dPal[tags[k]][oben ? 6 : Math.max(1, v)]; grund = k < durch ? 0.75 : 0.95;
         }
         if (auf(1, 0) || auf(-1, 0) || auf(0, 1) || auf(0, -1)) { c = [15, 9, 24]; grund = 1; }
@@ -168,7 +181,7 @@ function pilz(x: CanvasRenderingContext2D, cx: number, y: number) {
 /** Kleines Bild der Mine, wie sie in diesem Traum aussieht: Farbe, Boden- und Decken-Dinge wie später im Spiel. */
 export function traumBild(id: string, w = 230, h = 62): HTMLCanvasElement {
   const cv = leinwand(w, h), x = cv.getContext('2d')!, L = TRAUM_LICHT[id], f = L.farbe.split(',').map(Number) as RGB, sch = L.schein.split(',').map(Number) as RGB, sd = id.length * 7 + id.charCodeAt(0);
-  const fels = deckenPixel('wucht', w, h, sd), dunkel = f.map((v, i) => 10 + v * 0.1 + [4, 0, 12][i]) as RGB, hellF = f.map((v, i) => v * 0.6 + [58, 44, 66][i]) as RGB;
+  const fels = fest('wucht', w, h, sd), dunkel = f.map((v, i) => 10 + v * 0.1 + [4, 0, 12][i]) as RGB, hellF = f.map((v, i) => v * 0.6 + [58, 44, 66][i]) as RGB;
   const oben = (px: number) => 9 + Math.round(Math.sin(px * 0.06 + sd) * 2.5 + Math.sin(px * 0.17) * 1.5 + (h2(px >> 1, sd) - 0.5) * 2), unten = (px: number) => h - 14 + Math.round(Math.sin(px * 0.045 + sd * 2) * 1.6 + (h2(px >> 1, sd, 2) - 0.5));
   const ls: Licht[] = [{ x: w / 2, y: h / 2, r: 62, c: sch, s: 1.05 }, { x: w * 0.12, y: h * 0.45, r: 34, c: WARM, s: 0.8 }, { x: w * 0.88, y: h * 0.45, r: 34, c: WARM, s: 0.8 }];
   const im = x.createImageData(w, h), d = im.data;

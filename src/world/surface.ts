@@ -1,6 +1,7 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
-import { RELIEF_H, reliefPixel } from './fernrelief';
+import { RELIEF_H, reliefJob } from './fernrelief';
+import { sliceValue, type Job } from './slicejob';
 import { HUEGEL_H, HUEGEL_PAL, HUEGEL_W, huegelPixel } from './vorhuegel';
 import { wrapX } from './weather';
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
@@ -268,27 +269,37 @@ export class Surface {
     this.ridgeTint = `rgb(${c.map(q => Math.round(q / 24) * 24).join(',')})`; // grobe Stufen: jede Farbe legt ein gefärbtes Bild an
     // Runde 49: deckend, sonst schimmern Mond, Sonne und Sterne durch den Berg
     ctx.fill(path);
-    // Politur 25.12.: vorher eine glatte Fläche. Ein Bild je Abschnitt, höchstens eins neu je Bild.
+    // Politur 25.12.: vorher eine glatte Fläche. Ein Bild je Abschnitt, entsteht in Häppchen und blendet weich ein.
     ctx.globalAlpha *= (hz ? 1 - 0.7 * hz.a : 1) * (1 - 0.35 * this.night());
+    const deck = ctx.globalAlpha; let dran = false;
     ctx.imageSmoothingEnabled = false;
-    let neu = 1;
     for (let q = a; q < b; q++) {
       let c2 = this.relief.get(q);
       if (!c2) {
-        if (neu-- <= 0) continue;
         if (this.relief.size > 14) for (const k2 of this.relief.keys()) if (k2 < a - 2 || k2 > b + 2) this.relief.delete(k2);
-        const px = reliefPixel(q * CH, CH, x => Math.round(ridgeHeight(Math.floor(x / step) * step) / 2) * 2);
+        // ein Abschnitt nach dem anderen; wer weggeschaut hat, braucht den angefangenen nicht mehr
+        if (this.reliefNeu && (this.reliefNeu.q < a || this.reliefNeu.q >= b)) this.reliefNeu = null;
+        this.reliefNeu ??= { q, job: reliefJob(q * CH, CH, x => Math.round(ridgeHeight(Math.floor(x / step) * step) / 2) * 2) };
+        if (this.reliefNeu.q !== q || dran) continue;
+        dran = true;
+        const px = sliceValue(this.reliefNeu.job);
+        if (!px) continue;
+        this.reliefNeu = null;
         c2 = document.createElement('canvas'); c2.width = CH; c2.height = RELIEF_H;
         const z = c2.getContext('2d')!, im = z.createImageData(CH, RELIEF_H);
         px.forEach((v, i) => { if (v) im.data.set(RELIEF_FARBE[v], i * 4); });
         z.putImageData(im, 0, 0);
-        this.relief.set(q, c2);
+        this.relief.set(q, c2); this.reliefAb.set(q, performance.now());
       }
+      const auf = (performance.now() - this.reliefAb.get(q)!) / 700;
+      ctx.globalAlpha = auf < 1 ? deck * auf : deck;
       ctx.drawImage(c2, q * CH, -RELIEF_H);
     }
     ctx.restore();
   }
   private relief = new Map<number, HTMLCanvasElement>();
+  private reliefAb = new Map<number, number>();
+  private reliefNeu: { q: number; job: Job<Uint8Array> } | null = null;
 
   /** Waldhügel vor den Bergen, solange die eigenen Hügel des Bioms noch fehlen (vorhuegel.ts). */
   private huegel: HTMLCanvasElement | null = null;
