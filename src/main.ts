@@ -87,7 +87,7 @@ import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
 import { initBankHud, updateBankHud } from './ui/werkbank';
-import { schlafBroeckeln, schlafRisse, SLIM } from './data/schlank';
+import { fundEbene, schlafBroeckeln, schlafRisse, SLIM } from './data/schlank';
 import { openReise } from './ui/urende';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
@@ -673,7 +673,7 @@ async function start() {
     txt('ultracount', String(s.ultra));
     const f = game.field;
     txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m${s.kern.count > 0 ? ` · Kern ${kernDepth(s)} m` : ''}`);
-    layerBar.update(f, true);
+    layerBar.update(f, true, fundEbene(s, f.depth0, kernDepth(s)));
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
     const bonusN = s.store.bn || 0;

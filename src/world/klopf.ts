@@ -114,6 +114,8 @@ export class Klopfstelle {
     if (this.t >= pause) this.zelle = this.platz();
   }
   warten(n: number) { this.vorrat = Math.max(this.vorrat, n); if (n > 0) this.t = klopfPause(this.g.s.run.bank); }
+  /** Fund in einer langen Ebene: ein Riss mehr, und er springt sofort auf. */
+  schenken() { this.vorrat = Math.min(3, this.vorrat + (this.zelle >= 0 ? 1 : 0)); this.t = klopfPause(this.g.s.run.bank); }
   /** Kamera zur Stelle (Knopf im Fenster „Während du weg warst“). */
   hin() {
     if (this.zelle < 0) this.zelle = this.platz();
@@ -121,6 +123,10 @@ export class Klopfstelle {
     const [x, y] = this.g.field.center(this.zelle);
     this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
   }
+  /** Gibt es gerade gar keine goldenen Risse (Traum vom Winterschlaf)? */
+  ohne() { return klopfPause(this.g.s.run.bank) === Infinity; }
+  /** Mitte des zähesten freien Blocks (für Effekte). */
+  stelle(): [number, number] | null { const z = this.zelle >= 0 ? this.zelle : this.platz(); return z < 0 ? null : this.g.field.center(z) as [number, number]; }
   /** Nach einer Pause: Kamera zur Blockade, ohne eine neue Stelle zu verschenken. */
   blockade() {
     const z = this.zelle >= 0 ? this.zelle : this.platz();

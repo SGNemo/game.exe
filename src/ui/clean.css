@@ -133,6 +133,10 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 12px; let
 /* Runde 51: Etappen bei 25/50/75 % */
 #layerbar .lbtrack u { position: absolute; top: 0; bottom: 0; width: calc(4px * var(--ui)); margin-left: calc(-2px * var(--ui)); background: #5a4a7a; box-shadow: 0 0 0 calc(1px * var(--ui)) #120b20; transition: background .4s; }
 #layerbar .lbtrack u.on { background: #ffd166; }
+/* Schlanke Fassung: hier liegt ein Fund, schon vorher in warmem Gold zu sehen */
+#layerbar .lbtrack u.riss:not(.on), #layerbar .lbtrack u.stufe:not(.on) { background: #a8713f; }
+#layerbar .lbtrack u.stufe { width: calc(8px * var(--ui)); margin-left: calc(-4px * var(--ui)); }
+#layerbar.fund #lbname { color: #ffcf6a; }
 #layerbar .lbtrack u[hidden] { display: none; }
 #layerbar b { flex: none; color: var(--ink); font-weight: normal; min-width: calc(64px * var(--ui)); text-align: right; }
 #layerbar.done b { color: var(--ore); }
