@@ -338,6 +338,8 @@ function confirmReset() {
 
 /** Seit wann der Tab versteckt ist (0 = sichtbar). Solange zählt die Abwesenheit ab diesem Moment. */
 let awaySince = 0;
+/** Abwesenheiten, deren Lohn noch wartet, weil gerade ein Fenster offen ist: wer jetzt schließt oder neu lädt, bekommt sie beim nächsten Start. */
+const wartetSeit: number[] = [];
 /**
  * Runde 45 (Wunsch der Person: Upgrades je Ort): fährt die Kamera in einen anderen Bereich (Dorf/Mine/Plinko) und
  * bleibt dort kurz, zeigt die Leiste dessen Upgrades. Nur beim Wechsel, damit ein selbst gewählter Reiter bleibt.
@@ -364,7 +366,7 @@ function save() {
   game.saveField();
   // Runde 14: im versteckten Tab läuft das Spiel nicht weiter, das Speichern alle 10 s aber schon (gedrosselt).
   // Vorher rückte jedes dieser Speichern „zuletzt da“ auf jetzt vor: nach Stunden in einem anderen Tab gab es fast kein Offline-Erz.
-  saveLocal(game.s, awaySince || Date.now());
+  saveLocal(game.s, wartetSeit[0] || awaySince || Date.now());
 }
 
 function center(el: HTMLElement) {
@@ -619,9 +621,11 @@ async function start() {
     else if (awaySince) {
       const since = awaySince, back = Date.now();
       awaySince = 0;
+      wartetSeit.push(since);
       // Runde 14: ist gerade ein Fenster offen, kommt „Willkommen zurück“ danach (vorher ging die Offline-Zeit dann verloren)
       const later = () => {
         if (isModalOpen() || document.querySelector('.packstage')) { setTimeout(later, 500); return; }
+        wartetSeit.splice(wartetSeit.indexOf(since), 1);
         game.s.lastSave = since;
         applyOffline(game.s, back);
       };
