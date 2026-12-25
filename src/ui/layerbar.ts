@@ -1,6 +1,7 @@
 // Runde 30 (Wunsch der Person): kleine Ebenen-Leiste über dem Kugel-Knopf: wie viel Prozent der Ebene noch fehlen.
 // Nur Anzeige. Zahlen aus der Ebene (`Field.alive` / `Field.peak`), Aussehen in clean.css (#layerbar).
 import { ETAPPEN, hatEtappen } from '../data/etappen';
+import { FUNDE, FUND_MARKEN } from '../data/schlank';
 
 /** Text für „noch X %“: nie 0 %, solange noch ein Block fehlt; nie 100 %, sobald einer weg ist. */
 export function leftText(alive: number, peak: number): string {
@@ -9,6 +10,13 @@ export function leftText(alive: number, peak: number): string {
   const p = (alive / peak) * 100;
   const v = p >= 99.5 && alive < peak ? 99 : p < 1 ? (p < 0.95 ? Math.max(0.1, Math.round(p * 10) / 10) : 1) : Math.round(p);
   return `noch ${String(v).replace('.', ',')} %`;
+}
+
+/** Schlanke Fassung: kurz vor einer Marke kündigt sich der Fund an (geschaffter Anteil → Text, sonst leer). */
+export const FUND_NAH = 0.1;
+export function fundText(done: number): string {
+  const k = FUND_MARKEN.findIndex(m => done < m), d = k < 0 ? 1 : FUND_MARKEN[k] - done;
+  return d > FUND_NAH ? '' : `Fund in ${Math.max(1, Math.ceil(d * 100))} %`;
 }
 
 interface LayerField { depth0: number; alive: number; peak: number; layer: number; appear: number }
@@ -71,19 +79,21 @@ export class LayerBar {
     }
   }
 
-  update(f: LayerField, show: boolean) {
+  update(f: LayerField, show: boolean, funde = false) {
     if (this.el.hidden === show) { this.el.hidden = !show; this.place(); }
     if (!show) return;
     const grow = f.appear < 1;
     const done = f.peak > 0 ? 1 - Math.min(1, f.alive / f.peak) : 0;
-    const k = `${f.layer}|${grow ? 'g' : f.alive}|${f.peak}`;
+    const k = `${f.layer}|${grow ? 'g' : f.alive}|${f.peak}|${funde}`;
     if (k === this.key) return;
     this.key = k;
-    this.name.textContent = `Ebene ${f.layer + 1}`;
+    const nah = funde && !grow ? fundText(done) : '';
+    this.name.textContent = nah || `Ebene ${f.layer + 1}`;
+    this.el.classList.toggle('fund', !!nah);
     this.left.textContent = grow ? 'wächst …' : leftText(f.alive, f.peak);
     this.fill.style.width = grow ? '0%' : `${(done * 100).toFixed(1)}%`;
-    const et = hatEtappen(f.depth0);
-    this.marks.forEach((u, i) => { u.hidden = !et; u.className = !grow && done >= ETAPPEN[i] ? 'on' : ''; });
+    const et = hatEtappen(f.depth0), wo = funde ? FUND_MARKEN : ETAPPEN;
+    this.marks.forEach((u, i) => { u.hidden = !et; u.style.left = `${wo[i] * 100}%`; u.className = `${!grow && done >= wo[i] ? 'on' : ''}${funde ? ` ${FUNDE[i]}` : ''}`; });
     this.el.classList.toggle('done', !grow && f.alive <= 0);
     // Leistung (Runde 43): Lage abfragen erzwingt ein Layout; Größe/Seite melden die Beobachter, sonst höchstens 1× je Sekunde
     const now = performance.now();

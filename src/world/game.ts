@@ -98,7 +98,7 @@ import { renderMuerb } from './muerb';
 import { renderTraum, traumLicht } from './traumwelt';
 import { Klopfstelle } from './klopf';
 import { Urfest } from './urfest';
-import { DECKEN, etappeBroeckelt, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, urgestein, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { DECKEN, etappeBroeckelt, etappeFund, FUND_MARKEN, fundEbene, regung, type Fund, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, urgestein, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -4459,14 +4459,36 @@ export class Game {
     const f = this.field;
     if (!hatEtappen(f.depth0) || f.appear < 1 || !(f.peak > 0) || f.alive <= 0) return;
     const e = (this.s.run.etappe ??= { l: -1, n: 0, t: 0 });
-    const sec = stepEtappen(e, f.layer, 1 - f.leftShare, dt);
+    const vor = e.l === f.layer ? e.n : 9, sec = stepEtappen(e, f.layer, 1 - f.leftShare, dt, fundEbene(this.s, f.depth0, kernDepth(this.s)) ? FUND_MARKEN : undefined);
     if (!(sec > 0)) return;
     const ore = Math.max(0, this.s.oreRate) * etappenLohn(sec);
     if (ore > 0) { this.s.ore += ore; this.s.totals.ore += ore; this.s.run.ore += ore; }
     const weich = etappeBroeckelt(this.s);
+    let fund: Fund | null = null;
+    for (let n = vor + 1; n <= e.n; n++) { // mehrere Marken auf einmal: jeder Fund zählt, gezeigt wird der beste
+      const w = etappeFund(this.s, f.depth0, kernDepth(this.s), n);
+      if (w === 'riss') this.klopf.schenken();
+      if (w && fund !== 'stufe') fund = w;
+    }
+    if (fund) { if (!this.headless) this.zeigeFund(fund, e.n, f.depth0); return; }
     if (sec < ETAPPE_FEIER || this.headless) return;
     sfx('milestone');
     this.rewards.toast({ text: `Etappe ${e.n} von ${ETAPPEN.length} geschafft!`, sub: `${weich ? 'der Rest wird weicher' : `Ebene ${f.layer + 1}`} · +${oreTxt(ore)}`, color: '#c9a2ff' });
+  }
+  /** Schlanke Fassung: Fund bei einer Marke der Ebene (data/schlank.ts). Die Gratis-Stufe ist der große Moment, der Riss der kleine. */
+  private zeigeFund(was: Fund, n: number, depth0: number) {
+    const satz = regung(depth0, n);
+    if (was === 'stufe') {
+      const z = this.klopf.stelle();
+      if (z) this.wucht.schlag(z[0], z[1], '#ffcf6a', 2);
+      this.wucht.kauf('mine', true);
+      this.splash = { label: `Fund in Ebene ${this.field.layer + 1}`, text: 'Werkzeugstahl gefunden!', sub: satz ?? 'Eine Gratis-Stufe wartet an der Werkbank', color: '#ffcf6a', life: 3.6, max: 3.6 };
+      sfx('milestone');
+      return;
+    }
+    const keine = this.klopf.ohne();
+    this.rewards.toast({ text: keine ? 'Das Gestein bröckelt!' : 'Ein goldener Riss springt auf!', sub: satz ?? (keine ? 'der Rest der Ebene wird weicher' : 'ein Klick darauf macht das Gestein weicher'), color: '#ffcf6a', go: keine ? undefined : () => this.klopf.hin() });
+    sfx('klopf');
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {

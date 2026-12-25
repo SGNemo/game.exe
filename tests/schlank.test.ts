@@ -213,6 +213,21 @@ describe('Schlanke Fassung', () => {
     expect(t(['hammer'], 'stur')).toBeGreaterThan(t(['hammer'], ''));
     expect(t(['fass'], 'stur')).toBeLessThan(t(['fass'], ''));
   });
+  it('Funde in langen Ebenen: erst nach der ersten Stunde, Gratis-Stufe bei der zweiten Marke, danach rührt er sich', () => {
+    const s = St.newState();
+    S.deckenLegen(0, 141);
+    expect(S.etappeFund(s, 90, 141, 2)).toBe(null);
+    s.totals.playSec = S.SCHLAF_AB;
+    expect(S.etappeFund(s, 67, 141, 2)).toBe(null);
+    const frei = S.bankOf(s).frei;
+    expect(S.etappeFund(s, 90, 141, 1)).toBe('riss');
+    expect(S.etappeFund(s, 90, 141, 2)).toBe('stufe');
+    expect(S.bankOf(s).frei).toBe(frei + 1);
+    expect(S.etappeFund(s, 141, 141, 2)).toBe(null);
+    expect(S.regung(90, 1)).toBe(null);
+    expect(new Set([114, 126].flatMap(d => [1, 2, 3].map(n => S.regung(d, n)))).size).toBe(6);
+    expect(S.FUNDE.length).toBe(S.FUND_MARKEN.length);
+  });
   it('Etappen machen das Gestein erst ab dem 2. Lauf weicher', () => {
     const s = St.newState();
     expect(S.etappeBroeckelt(s)).toBe(false);

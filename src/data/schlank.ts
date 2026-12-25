@@ -71,9 +71,9 @@ export function deckeAt(depth: number): number {
 /** Direkt hinter einer Decke ist das Gestein so viel weicher; bis zur nächsten Decke steigt es wieder auf normal. */
 export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
-export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 600, 300];
+export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 700, 330];
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
-export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 60, 20];
+export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 100, 38];
 export const DECKE_SPAETER = 0.5;
 /** Härte-Faktor der schlanken Fassung. */
 export function slimHp(depth: number): number {
@@ -275,6 +275,29 @@ export function etappeBroeckelt(s: GameState): boolean {
   b.riss = Math.min(40, (b.riss || 0) + ETAPPE_RISS);
   return true;
 }
+/** Funde in langen Ebenen (im 1. Lauf erst ab der zweiten Stunde, später ab der 5. Decke): bei 5 und 50 % springt sofort ein goldener
+ * Riss auf, bei 20 % liegt eine Gratis-Stufe für die Werkbank im Gestein. Die Härte darunter (ABSCHNITT_*) rechnet damit. */
+export const FUND_AB = 78;
+export type Fund = 'riss' | 'stufe';
+/** So früh, weil dort gemessen das erste Viertel einer Ebene zwei Drittel der Zeit braucht (dann ist das Gestein mürbe genug). */
+export const FUND_MARKEN = [0.05, 0.2, 0.5];
+export const FUNDE: Fund[] = ['riss', 'stufe', 'riss'];
+export const fundEbene = (s: GameState, depth0: number, kern: number) => pauseZaehlt(s) && depth0 >= (lage === DECKEN ? FUND_AB : lage[4]) && depth0 < kern;
+/** Marke n (ab 1) erreicht. Der Riss selbst wird in world/klopf.ts gesetzt; ohne goldene Risse (Winterschlaf) bröckelt es stattdessen. */
+export function etappeFund(s: GameState, depth0: number, kern: number, n: number): Fund | null {
+  if (!fundEbene(s, depth0, kern)) return null;
+  const b = bankOf(s), was = FUNDE[n - 1] ?? null;
+  if (was === 'stufe') b.frei++;
+  else if (was === 'riss' && klopfPause(b) === Infinity) b.riss = Math.min(40, (b.riss || 0) + ETAPPE_RISS);
+  return was;
+}
+/** Hinter der letzten Decke liegt nur noch er: bei jeder Marke rührt er sich. */
+export const REGUNG = [
+  'Er schnuppert im Schlaf. Riecht es hier nach Kuchen?', 'Er dreht sein Kissen auf die kalte Seite.', 'Er sucht unter der Decke nach seiner Mütze.',
+  'Ein Fuß schaut schon heraus.', 'Er krault sich den Bart und brummt zufrieden.', 'Er macht ein Auge auf. Und wieder zu.',
+];
+export const regung = (depth0: number, n: number): string | null =>
+  depth0 < lage[lage.length - 1] ? null : REGUNG[Math.min(REGUNG.length, n + (depth0 >= lage[lage.length - 1] + 8 ? 3 : 0)) - 1];
 /** Wiederkommen (im 1. Lauf erst nach der ersten Stunde Spielzeit, danach immer): während das Spiel zu ist, bröckelt das Gestein an der jetzigen Stelle weiter, nie schneller als beim Zuschauen
  *  und höchstens SCHLAF_MAX Verdopplungen. Durch eine Decke kommt dabei niemand, das machen die Krümel danach. Gibt zurück, wievielmal weicher es ist. */
 export const SCHLAF_JE = 1.5, SCHLAF_MAX = 4, SCHLAF_RISSE = 3, SCHLAF_AB = 3600;

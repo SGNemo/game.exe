@@ -334,6 +334,26 @@ function await_bank() {
   }
   g.refreshStats();
 }
+// TAKT=1: alles, was der Spieler merkt (Meldungen, Schriftzüge, Freischaltungen, neue Karten, Schaden ×1,5), mit Uhrzeit nach stderr
+if (process.env.TAKT) {
+  const tk = (art: string, m: string) => console.error(`TAKT\t${(t / 60).toFixed(1)}\t${s.kern.count + 1}\t${art}\t${m}`);
+  const toast = g.rewards.toast.bind(g.rewards);
+  g.rewards.toast = (o: any) => { if (!o.quiet) tk('meldung', `${o.text} | ${o.sub ?? ''}`); toast(o); };
+  for (const f of ['banner', 'splash']) { let v: any = (g as any)[f]; Object.defineProperty(g, f, { get: () => v, set: (n: any) => { v = n; if (n) tk(f, `${n.text} | ${n.sub ?? ''}`); } }); }
+  let un = new Set(Object.keys(s.unlocked)), ka = new Set(Object.keys(s.cards)), d = 0, up = new Set(Object.keys(s.upgrades)), next = 0, et = '', kv = '';
+  const upd = g.update.bind(g);
+  g.update = (dt: number) => {
+    upd(dt);
+    if (process.env.KURVE && g.field.peak > 0) { const v = Math.floor((1 - g.field.leftShare) * 50) * 2, q = `${g.field.layer}:${v}`; if (q !== kv) { kv = q; tk('kurve', `${g.field.layer + 1}.${v} riss ${(s.run.bank?.riss ?? 0).toFixed(1)}`); } }
+    const e = s.run.etappe, k = e && e.n ? `${e.l}:${e.n}` : ''; if (k !== et) { et = k; if (k && S?.fundEbene?.(s, g.field.depth0, P.kernDepth(s))) tk('fund', `Ebene ${e!.l + 1} Marke ${e!.n}`); }
+    if (t < next) return;
+    next = t + 15;
+    for (const k of Object.keys(s.unlocked)) if (!un.has(k)) { un.add(k); tk('frei', k); }
+    for (const k of Object.keys(s.cards)) if (!ka.has(k)) { ka.add(k); tk('karte', k); }
+    for (const k of Object.keys(s.upgrades)) if (!up.has(k)) { up.add(k); tk('kauf1', k); }
+    if (g.st.dps > d * 1.5 || g.st.dps < d / 3) { if (g.st.dps > d) tk('schaden', `x${(g.st.dps / (d || 1)).toFixed(1)}`); d = g.st.dps; }
+  };
+}
 let deckN = 0;
 function deckeLog() {
   const d = S.deckenDurch(s.run.maxDepth);
