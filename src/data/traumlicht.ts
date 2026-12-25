@@ -19,7 +19,7 @@ export const TRAUM_LICHT: Record<string, TraumLicht> = {
   klopf: { dunkel: [44, 28, 4], schatten: [1.34, 1.1, 0.5], farbe: '214,164,24', schein: '255,196,84', staub: { farben: ['#e8b450', '#a87028'], fall: -4, wehen: 3, form: 'punkt' } },
   winter: { dunkel: [6, 18, 44], schatten: [0.76, 1.02, 1.26], farbe: '64,132,224', schein: '140,204,255', staub: { farben: ['#c8dcf0', '#8aa8cc'], fall: 11, wehen: 6, form: 'flocke' } },
   lied: { dunkel: [4, 28, 32], schatten: [0.76, 1.16, 1.06], farbe: '18,184,156', schein: '96,226,210', staub: { farben: ['#6ad0c4', '#3c8c92'], fall: -7, wehen: 9, form: 'punkt' } },
-  stur: { dunkel: [48, 10, 6], schatten: [1.45, 0.8, 0.66], farbe: '176,60,42', schein: '255,116,84', staub: { farben: ['#b0604c', '#784038'], fall: 14, wehen: 1, form: 'punkt' } },
+  stur: { dunkel: [48, 10, 6], schatten: [1.45, 0.8, 0.66], farbe: '158,62,46', schein: '255,116,84', staub: { farben: ['#b0604c', '#784038'], fall: 14, wehen: 1, form: 'punkt' } },
   teig: { dunkel: [44, 30, 26], schatten: [1.26, 1.08, 0.86], farbe: '196,176,158', schein: '255,220,164', staub: { farben: ['#ecd8b4', '#b89a78'], fall: 4, wehen: 4, form: 'punkt' } },
 };
 const gemischt = new Map<string, TraumLicht>();
