@@ -93,7 +93,7 @@ export class Klopfstelle {
   /** Zelle der Stelle, -1 = gerade keine */
   zelle = -1;
   private t = KLOPF_PAUSE - 60; // die erste kommt bald
-  /** nach einer Pause: so viele kommen direkt hintereinander */
+  /** nach einer Pause oder einem Fund: so viele kommen direkt hintereinander, die gerade offene Stelle zählt mit */
   private get vorrat() { return this.g.s.run.bank?.risse || 0; }
   private set vorrat(n: number) { if (n > 0 || this.g.s.run.bank?.risse) bankOf(this.g.s).risse = n; }
   private feld: Field | null = null;
@@ -115,7 +115,7 @@ export class Klopfstelle {
   }
   warten(n: number) { this.vorrat = Math.max(this.vorrat, n); if (n > 0) this.t = klopfPause(this.g.s.run.bank); }
   /** Fund in einer langen Ebene: ein Riss mehr, und er springt sofort auf. */
-  schenken() { this.vorrat = Math.min(3, this.vorrat + (this.zelle >= 0 ? 1 : 0)); this.t = klopfPause(this.g.s.run.bank); }
+  schenken() { this.vorrat = Math.min(3, Math.max(this.vorrat, this.zelle >= 0 ? 1 : 0) + 1); this.t = klopfPause(this.g.s.run.bank); }
   /** Kamera zur Stelle (Knopf im Fenster „Während du weg warst“). */
   hin() {
     if (this.zelle < 0) this.zelle = this.platz();

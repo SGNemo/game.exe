@@ -14,6 +14,16 @@ describe('Schlanke Fassung', () => {
     for (let l = 0; l < 20; l++) ends.push(d += U.layerSpanFor(l));
     for (const k of S.DECKEN) expect(ends).toContain(k);
   });
+  it('ein geschenkter goldener Riss geht nicht verloren, wenn schon einer offen ist', async () => {
+    const { Klopfstelle } = await import('../src/world/klopf');
+    const s = St.newState(); s.run.maxDepth = 100;
+    const f = { appear: 1, isAlive: () => true, isLocked: () => false };
+    const k = new Klopfstelle({ s, field: f, headless: true, forgetHard() {} } as never) as unknown as { zelle: number; platz(): number; update(dt: number): void; schenken(): void; triff(): boolean };
+    k.platz = () => 5;
+    const risse = () => { let n = 0; for (let i = 0; i < 20; i++) { k.update(0.5); if (k.zelle >= 0) { k.triff(); n++; } } return n; };
+    k.update(0); k.zelle = 5; k.schenken(); expect(risse()).toBe(2);
+    k.schenken(); expect(risse()).toBe(1);
+  });
   it('Decken sind hart, dahinter ist es weich', () => {
     S.DECKEN.slice(0, 6).forEach((d, k) => {
       const hp = (m: number) => F.hpAt(m) * S.slimHp(m);
