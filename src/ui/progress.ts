@@ -1,4 +1,5 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
+import { schnittSetzen } from './bergschnitt';
 import { numHtml } from './coinart';
 import { oreTxt } from '../coins';
 import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, kernGain, phaseOf, PHASES } from '../data/progress';
@@ -164,6 +165,8 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   if (!tabs.some(t => t[0] === kernTab && t[2])) kernTab = 'baum';
   const pane = (id: KernPane, html: string) => `<div class="kb-pane" data-pane="${id}"${id === kernTab ? '' : ' hidden'}>${html}</div>`;
   const sec = (...parts: string[]) => parts.filter(Boolean).map(h => `<section class="kb-sec">${h}</section>`).join('');
+  // schlanke Fassung: neben Text und Listen steht der gemalte Schnitt durch den Berg
+  const neben = (html: string) => (SLIM ? `<div class="bsneben"><div>${html}</div><div class="bsbild" data-schnitt="216"></div></div>` : html);
   const head = hold
     ? `<div class="kb-head kb-wait"><div><b>Neuer Lauf wartet</b><small>Das Spiel steht still. Gib in Ruhe deine Kernsplitter aus und starte dann.</small></div>
         <button class="primary" id="kb-go">Lauf starten</button></div>`
@@ -176,16 +179,16 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ${SLIM ? (hold ? mitnahmeHtml(s, owned[owned.length - 1]?.name, tailwindDepth(s)) : '') : unterwegsHtml(s, hold)}
     <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
-    ${pane('lauf', sec(SLIM ? '' : kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
+    ${pane('lauf', neben(sec(SLIM ? '' : kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
       <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (${SLIM ? 'Karten, Packs, Splitter, Level, Geschenke und Träume' : 'Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen'}).</p>
       <ul class="kernperks">
         <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ${MEMORY_COST === 0.5 ? 'die Hälfte' : Math.round(MEMORY_COST * 100) + ' %'}.</li>
         <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz am Laufstart, wird bis ${Math.round(100 * echoShare(s.kern.ups?.k_echo || 0))} % der Rekordtiefe schwächer${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * echoShare(s.kern.ups?.k_echo || 0))} m)` : ''}.</li>
         ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}, für immer (Wahl unten).</li>` : ''}
       </ul>
-      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`, autoHtml))}
+      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`, autoHtml)))}
     ${pane('baum', `<div id="kerntree"></div>`)}
-    ${pane('mehr', sec(chronicleHtml(s), siegelHtml, denkHtml) || `<p style="color:var(--dim)">Noch kein Kernbruch. Hier stehen später deine Läufe${SLIM ? '' : ', Siegel und Denkmäler'}.</p>`)}
+    ${pane('mehr', neben(sec(chronicleHtml(s), siegelHtml, denkHtml) || `<p style="color:var(--dim)">Noch kein Kernbruch. Hier stehen später deine Läufe${SLIM ? '' : ', Siegel und Denkmäler'}.</p>`))}
     ${pane('welt', weltTabShown(game) ? weltSectionHtml(game) : '')}`, true, hold ? () => startHeldRun(game) : undefined);
   for (const b of p.querySelectorAll<HTMLButtonElement>('[data-kt]')) {
     b.addEventListener('click', () => {
@@ -200,6 +203,15 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const kshards = p.querySelector<HTMLElement>('.kb-shards');
   const tree = p.querySelector<HTMLElement>('#kerntree');
   if (tree) mountKernTree(game, tree, () => { if (kshards) kshards.textContent = shardsLine(); });
+  if (SLIM) {
+    const info = tree?.querySelector<HTMLElement>('.kt-body.side > .kt-info');
+    if (info) {
+      const spalte = document.createElement('div'); // unter den Werten war die rechte Spalte leer
+      spalte.className = 'bsspalte'; info.replaceWith(spalte); spalte.append(info);
+      const bild = document.createElement('div'); bild.className = 'bsbild'; bild.dataset.schnitt = 'unten'; spalte.append(bild);
+    }
+    schnittSetzen(p, s);
+  }
   for (const x of p.querySelectorAll<HTMLElement>('[data-kw]')) x.appendChild(spriteCanvas('karte_icon', x.dataset.kw!, 2));
   for (const x of p.querySelectorAll<HTMLElement>('[data-uw]')) x.appendChild(spriteCanvas(...UNTERWEGS[x.dataset.uw as SpaeterId].icon));
   bindMeisterSection(p);

@@ -93,7 +93,7 @@ div.wbslot > span:last-of-type { position: relative; top: -4px; }
 @keyframes wbfunke { 0% { opacity: 1; transform: none; } 60% { opacity: 1; transform: translate(var(--fx), var(--fy)); } 100% { opacity: 0; transform: translate(var(--fx), calc(var(--fy) + 14px)); } }
 /* zwei Träume auf einmal: nebeneinander, und die Karten passen ohne Scrollen ins Fenster */
 .wbzwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; } .wbzwei .wbtraum { margin: 0; }
-.wbtraum .bpic { flex: 0 0 auto; min-width: 84px; }
+.wbtraum .bpic { flex: 0 0 auto; width: 56px; height: 56px; margin: 0 8px; display: flex; align-items: center; }
 
 /* Vor dem neuen Lauf: Geschenk und Traum nebeneinander */
 #panel .mitnahme { margin: 0 0 10px; }
@@ -105,3 +105,27 @@ div.wbslot > span:last-of-type { position: relative; top: -4px; }
 #panel .mitnahme > div p { margin: 0; display: grid; gap: 2px; }
 #panel .mitnahme i { font-style: normal; font-size: 13px; color: #b89aff; }
 #panel .mitnahme b { color: var(--ink); }
+
+/* Gemalter Schnitt durch den Berg (ui/bergschnitt.ts) neben Text und Zahlen, dazu das Bild je Traum */
+.bsneben { display: grid; grid-template-columns: minmax(0, 1fr) 304px; gap: 16px; align-items: start; }
+.bsneben.links { grid-template-columns: 304px minmax(0, 1fr); }
+.bsbild { position: relative; width: 300px; border: 2px solid #120c1c; outline: 2px solid var(--line); }
+.bsbild canvas, .traumbild canvas { display: block; image-rendering: pixelated; }
+#panel .kt-body.side .kt-stage { flex: none; margin: 0; }
+.bsspalte { display: flex; flex-direction: column; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.bsspalte .bsbild { width: 220px; height: 256px; overflow: hidden; }
+#panel .bsneben .autolist:not(.autopick) .auto { display: grid; grid-template-columns: auto auto 1fr; } #panel .bsneben .autolist:not(.autopick) .al-txt { grid-column: 1 / -1; grid-row: 2; } #panel .bsneben .al-up { justify-self: end; }
+#panel .bsneben .rc-row { grid-template-columns: 34px 56px 1fr 60px auto; } .bsneben .rc-row span { white-space: nowrap; }
+/* ab sechs Plätzen schmalere Schrift, sonst waren die langen Namen abgeschnitten */
+.wbplaetze.eng .wbslot > span:last-of-type { font: 14px 'Pixelify Sans', sans-serif; padding: 0 4px; }
+.wbplaetze.eng .wbslot { padding: 0 1px !important; }
+#panel .kt-body.side .bsspalte .kt-info { flex: none; width: 100%; }
+.bsschild { position: absolute; left: 6px; padding: 2px 6px 1px; font: 12px Silkscreen, monospace; color: #ffe9c0; background: #2c1a16; border: 2px solid #120c1c; box-shadow: inset 2px 2px 0 #b07c3c, inset -2px -2px 0 #6a4424; white-space: nowrap; }
+.bsschild.er { left: auto; right: 6px; }
+.bsneben.links .rzahlen { grid-template-columns: 1fr 1fr; }
+.traumbild { position: relative; height: 124px; margin: -8px -10px 4px; overflow: hidden; border-bottom: 2px solid #120c1c; background: #120c1c; }
+.traumbild canvas { position: absolute; left: 50%; transform: translateX(-50%); }
+#panel .traumbild b { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font: 16px Silkscreen, monospace; color: #fff; text-shadow: 2px 0 #120c1c, -2px 0 #120c1c, 0 2px #120c1c, 0 -2px #120c1c, 2px 2px #120c1c, -2px 2px #120c1c; }
+@media (max-width: 900px) { .bsneben, .bsneben.links { grid-template-columns: minmax(0, 1fr); } .bsneben .bsbild { display: none; } }
+.misch .traumbild { height: 100px; } .misch .traumbild ~ .traumbild { margin-top: 0; border-top: 2px solid #120c1c; }
+#panel .misch .traumbild b { font-size: 12px; bottom: 4px; white-space: nowrap; }

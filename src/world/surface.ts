@@ -1,5 +1,6 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
+import { RELIEF_H, reliefPixel } from './fernrelief';
 import { HUEGEL_H, HUEGEL_PAL, HUEGEL_W, huegelPixel } from './vorhuegel';
 import { wrapX } from './weather';
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
@@ -26,6 +27,9 @@ const h1 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; 
 
 /** Ab welcher Stufe welcher Teil erscheint (Übersicht, die Stufen-Texte stehen in data/surface.ts). */
 export const PART_STAGE = { near: 1, lights: 1, backdrop: 2, deco: 2, shooting: 2, skyline: 3, aurora: 4, lanterns: 4, balloon: 5, castle: 6, zeppelin: 7, observatory: 8 };
+
+/** Schatten, tiefer Schatten, Licht, helle Kante (über der Himmelsfarbe der Bergkette) */
+const RELIEF_FARBE = [[0, 0, 0, 0], [16, 8, 40, 38], [16, 8, 40, 72], [214, 190, 255, 24], [232, 218, 255, 52]];
 
 export class Surface {
   /** Stufe mit Nachkomma (0..5) und Biom, jedes Bild neu aus dem Spielstand */
@@ -264,8 +268,27 @@ export class Surface {
     this.ridgeTint = `rgb(${c.map(q => Math.round(q / 24) * 24).join(',')})`; // grobe Stufen: jede Farbe legt ein gefärbtes Bild an
     // Runde 49: deckend, sonst schimmern Mond, Sonne und Sterne durch den Berg
     ctx.fill(path);
+    // Politur 25.12.: vorher eine glatte Fläche. Ein Bild je Abschnitt, höchstens eins neu je Bild.
+    ctx.globalAlpha *= (hz ? 1 - 0.7 * hz.a : 1) * (1 - 0.35 * this.night());
+    ctx.imageSmoothingEnabled = false;
+    let neu = 1;
+    for (let q = a; q < b; q++) {
+      let c2 = this.relief.get(q);
+      if (!c2) {
+        if (neu-- <= 0) continue;
+        if (this.relief.size > 14) for (const k2 of this.relief.keys()) if (k2 < a - 2 || k2 > b + 2) this.relief.delete(k2);
+        const px = reliefPixel(q * CH, CH, x => Math.round(ridgeHeight(Math.floor(x / step) * step) / 2) * 2);
+        c2 = document.createElement('canvas'); c2.width = CH; c2.height = RELIEF_H;
+        const z = c2.getContext('2d')!, im = z.createImageData(CH, RELIEF_H);
+        px.forEach((v, i) => { if (v) im.data.set(RELIEF_FARBE[v], i * 4); });
+        z.putImageData(im, 0, 0);
+        this.relief.set(q, c2);
+      }
+      ctx.drawImage(c2, q * CH, -RELIEF_H);
+    }
     ctx.restore();
   }
+  private relief = new Map<number, HTMLCanvasElement>();
 
   /** Waldhügel vor den Bergen, solange die eigenen Hügel des Bioms noch fehlen (vorhuegel.ts). */
   private huegel: HTMLCanvasElement | null = null;

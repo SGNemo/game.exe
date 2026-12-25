@@ -271,12 +271,20 @@ export class Fog {
     ctx.imageSmoothingQuality = 'high';
     // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
     const y0 = -this.top * block;
-    ctx.drawImage(cv, 0, 0, W, H, left - M * block, y0, W * block, H * block);
+    // Politur 25.12.: Mitte und Ränder stoßen genau auf einer Bildschirm-Pixel-Grenze aneinander. Vorher lagen sie 0,5 px
+    // übereinander, das gab links und rechts eine feine dunkle Linie vom Dorfboden bis ganz nach unten.
+    const m = ctx.getTransform(), L = left - M * block, R = left + (this.cols + M) * block;
+    const Ls = (Math.ceil(m.a * L + m.e) - m.e) / m.a, Rs = (Math.floor(m.a * R + m.e) - m.e) / m.a;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(Ls, y0, Rs - Ls, H * block);
+    ctx.clip();
+    ctx.drawImage(cv, 0, 0, W, H, L, y0, W * block, H * block);
+    ctx.restore();
     // weiter draußen: die äußerste Spalte der Leinwand in die Breite ziehen, damit Höhe für Höhe genau dieselbe Deckkraft
     // weiterläuft (Runde 22: vorher eigener Verlauf, der an der Grenze eine sichtbare Kante/Stufe gab)
-    const L = left - M * block, R = left + (this.cols + M) * block;
-    if (viewX0 < L) ctx.drawImage(cv, 0, 0, 1, H, viewX0, y0, L - viewX0 + 0.5, H * block);
-    if (viewX1 > R) ctx.drawImage(cv, W - 1, 0, 1, H, R - 0.5, y0, viewX1 - R + 0.5, H * block);
+    if (viewX0 < Ls) ctx.drawImage(cv, 0, 0, 1, H, viewX0, y0, Ls - viewX0, H * block);
+    if (viewX1 > Rs) ctx.drawImage(cv, W - 1, 0, 1, H, Rs, y0, viewX1 - Rs, H * block);
     ctx.restore();
   }
 }
