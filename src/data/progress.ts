@@ -92,6 +92,8 @@ export interface RunState {
   areas?: [string, string];
   /** Schlanke Fassung: Werkbank dieses Laufs (data/schlank.ts) */
   bank?: import('./schlank').BankState;
+  /** Schlanke Fassung: der Lauf wartet nach dem Kernbruch noch auf „Lauf starten“ (übersteht Neuladen) */
+  wartet?: boolean;
   /** Runde 34: Boni-Wahl bei neuen Ebenen (data/boons.ts), nur für diesen Lauf */
   boon?: import('./boons').BoonState;
   /** Runde 48: Grabwurm (data/wurm.ts) und Stollenkarte (data/stollenkarte.ts), nur für diesen Lauf */

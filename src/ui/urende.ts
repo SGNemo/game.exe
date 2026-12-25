@@ -36,7 +36,7 @@ export function openReise(game: Game, danach?: () => void) {
       <p><b>„Ihr habt ${esc(fmtDur(e.sec))} gegraben, nur um mich zum Kuchen zu holen?“</b><br>Der Ur-Krümel wischt sich etwas aus dem Bart. Es waren bestimmt nur Krümel.</p></div>
     <div class="rzahlen">${zahl(esc(fmtDur(e.sec)), 'unterwegs')}${zahl(`${e.depth} m`, 'tief gegraben')}${zahl(fmt(e.blocks), 'Blöcke abgebaut')}${zahl(fmt(e.balls), 'Kugeln im Nagelbrett')}${zahl(oreTxt(e.ore), 'gesammelt')}${zahl(`${7 * WECKEN}`, 'Steindecken durchbrochen')}</div>
     ${laeufe.length ? `<h3>Wer ihn geweckt hat</h3><ol class="rlaeufe">${laeufe.map(h => `<li><b>${h.n}. Mal</b><span>${esc(fmtDur(h.sec))} · ${h.depth} m</span><em>${h.hero ? `mit ${esc(displayName(s, h.hero.kind, h.hero.slot))}` : ''}</em></li>`).join('')}</ol>` : ''}
-    <p class="urtext">${danach ? 'Oben wartet ein Fest auf euch. Danach steht im Dorf für immer ein Andenken an diese Reise.' : 'Das Andenken steht hier für immer.'}${offen ? ` Und wer mag, gräbt noch seine Träume nach: ${offen === TRAEUME.length ? `alle ${offen}` : offen} sind offen.` : misch ? ` ${misch} von ${MISCHUNGEN.length} Traum-Mischungen habt ihr auch schon nachgegraben.` : ''}</p>
+    <p class="urtext" data-keep>${danach ? 'Oben wartet ein Fest auf euch. Danach steht im Dorf für immer ein Andenken an diese Reise.' : 'Das Andenken steht hier für immer.'}${offen ? ` Und wer mag, gräbt noch seine Träume nach: ${offen === TRAEUME.length ? `alle ${offen}` : offen} sind offen.` : misch ? ` ${misch} von ${MISCHUNGEN.length} Traum-Mischungen habt ihr auch schon nachgegraben.` : ''}</p>
     <div class="row"><button class="primary" id="ur-ok">${danach ? 'Weiter' : 'Schön war’s'}</button></div>`);
   p.classList.add('bankpanel');
   bilderSetzen(p);

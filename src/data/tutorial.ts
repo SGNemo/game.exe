@@ -187,7 +187,7 @@ export const MID_TIPS: TipDef[] = [
     where: 'Oben rechts bei den Materialien', targets: ['#mat-stein'], when: s => (s.mats?.stein || 0) > 0 },
   { id: 'm_wunder', kind: 'neu', title: 'Ein Wunder!', text: 'Wunder sind seltene Orte im Hintergrund. Jede Art macht dich etwas schneller.',
     where: 'Knopf „Album“, dann Wunder-Galerie', targets: ['#btn-album'], when: s => Object.keys(s.wonders ?? {}).some(k => !k.startsWith('cave:')) },
-  { id: 'm_boss', kind: 'neu', title: 'Boss besiegt!', text: 'Bosse bringen ein Pack, einen Tresor-Schlüssel und viel Glibber.',
+  { id: 'm_boss', kind: 'neu', title: 'Boss besiegt!', text: SLIM ? 'Bosse bringen ein Pack und viel Glibber.' : 'Bosse bringen ein Pack, einen Tresor-Schlüssel und viel Glibber.',
     where: 'Im Feld, Mine, Reiter Kampf hilft', targets: ['tab:kampf', 'world:field'], when: s => (s.monster?.bosses || 0) > 0 || anyOf(s.monster?.wardens) },
   { id: 'm_stube', kind: 'neu', title: 'Ein Stuben-Krümel', text: 'Ein verirrter Krümel wohnt jetzt in der Spielstube und hilft beim Glücksspiel.',
     where: 'Beim Nagelbrett: Klick auf ihn zeigt, was er kann', targets: ['world:board'], when: s => (s.stubeKr?.length || 0) > 0 },

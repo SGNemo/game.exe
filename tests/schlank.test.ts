@@ -24,6 +24,14 @@ describe('Schlanke Fassung', () => {
     k.update(0); k.zelle = 5; k.schenken(); expect(risse()).toBe(2);
     k.schenken(); expect(risse()).toBe(1);
   });
+  it('der Automat gibt keine Schlüssel, weil es im Feld keine Tresore gibt', async () => {
+    const { PlinkoExtras } = await import('../src/world/plinko');
+    const p = Object.create(PlinkoExtras.prototype) as InstanceType<typeof PlinkoExtras>;
+    const s = St.newState();
+    Object.assign(p, { g: { s, st: (await import('../src/stats')).computeStats(s) } });
+    const g = p.toPayout({ kind: 'key', n: 1 })!;
+    expect(g.keys).toBeUndefined(); expect(g.shards).toBeGreaterThan(0);
+  });
   it('Decken sind hart, dahinter ist es weich', () => {
     S.DECKEN.slice(0, 6).forEach((d, k) => {
       const hp = (m: number) => F.hpAt(m) * S.slimHp(m);

@@ -62,7 +62,7 @@ function drawRects(ctx: CanvasRenderingContext2D, r: number[]) {
   ctx.restore();
 }
 import { GpuLight } from './world/gpulight';
-import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
+import { openKernMenu, startHeldRun, wartendWeiter, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
@@ -738,6 +738,8 @@ async function start() {
   let lastT = performance.now();
   let hudT = 0;
   let holdSeen = false;
+  let wartend = SLIM && !!game.s.run.wartet; // vor „Lauf starten“ geschlossen: der neue Lauf wartet weiter
+  if (wartend) game.hold = true;
   // Leistung: Bildrate begrenzen (Standard 60, auch auf 144-Hz-Bildschirmen) und sparen, wenn das Fenster nicht aktiv ist
   const gate = new FrameGate();
   const crashes = new Map<string, number>();
@@ -759,6 +761,7 @@ async function start() {
     if (game.intro?.active) game.intro.tick(dt); // Runde 20: Intro beim ersten Start, das Spiel steht so lange still
     else if (game.hold) { // Runde 43: nach dem Kernbruch wartet der neue Lauf aufs Skillen
       if (isModalOpen()) holdSeen = true;
+      else if (wartend) { wartend = false; wartendWeiter(game); }
       else if (holdSeen) { holdSeen = false; startHeldRun(game); }
     } else if (dt > 0 && !debug?.run(dt)) {
       const sdt = dt * game.timeScale; // Erster Eindruck: Zeitlupe bei wichtigen ersten Momenten

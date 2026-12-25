@@ -4605,13 +4605,13 @@ export class Game {
       const st = checkStrata(this.s);
       if (st) { this.splash = { label: 'Neue Kern-Schicht', text: st.name, sub: `${st.depth} m · ${st.text}`, color: st.color, life: 3.6, max: 3.6 }; sfx('ultra'); }
       if (canKernbruch(this.s)) noteKernReached(this.s);
-      for (const d of claimSeals(this.s)) {
+      if (!SLIM) for (const d of claimSeals(this.s)) { // schlanke Fassung: keine Siegel und Denkmäler, man sieht sie dort nirgends
         this.banner = { text: 'Meister-Siegel: ' + d.name, sub: `${d.text} · +${d.shards} Kernsplitter`, life: 3.6, color: '#ffd25a' };
         this.confetti(0, -BLOCK * 3, 40);
         sfx('ultra');
       }
       // Runde 14: Denkmäler im Dorf (neue Stufe = Banner, Glanz-Stern = kleine Meldung)
-      const gains = claimMonuments(this.s);
+      const gains = SLIM ? [] : claimMonuments(this.s);
       if (gains.length) {
         const top = gains.filter(x => !x.glanz).pop();
         if (top) {

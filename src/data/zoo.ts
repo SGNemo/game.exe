@@ -75,6 +75,14 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'libelle', name: 'Bernstein-Libelle', from: 84, rarity: 'rare', bonus: 'xp', per: 0.03, col: ['#ffb04a', '#a0581a', '#7ae8ff'], shape: 'bird', desc: 'hat Millionen Jahre geschlafen und ist putzmunter', via: 'amber' },
   { id: 'gecko', name: 'Urzeit-Gecko', from: 118, rarity: 'epic', bonus: 'ore', per: 0.04, col: ['#5ad0a0', '#1e7a5a', '#ffd25a'], shape: 'long', desc: 'klebt an jeder Wand, sogar an Wolken', via: 'amber' },
 ];
+const WEIBLICH = new Set(['maus', 'kroete', 'motte', 'schildkroete', 'goldeule', 'leerqualle', 'libelle']);
+const SAECHLICH = new Set(['panda', 'drache', 'fohlen', 'mondhase', 'glutferkel', 'sternkatze', 'phoenix', 'weltenhirsch', 'himmelswal', 'eichhorn']);
+/** „Noch ein Mooshase“, „Noch eine Höhlenmaus“. */
+export const tierEin = (a: AnimalDef) => `${WEIBLICH.has(a.id) ? 'eine' : 'ein'} ${a.name}`;
+/** „Ein goldener Mooshase“, „Eine goldene Höhlenmaus“, „Ein goldenes Pandabärchen“. */
+export const tierGolden = (a: AnimalDef) => `${WEIBLICH.has(a.id) ? 'Eine goldene' : SAECHLICH.has(a.id) ? 'Ein goldenes' : 'Ein goldener'} ${a.name}`;
+/** „Mooshase-Baby“; heißt das Tier schon Baby, Küken oder Kitz, bleibt der Name. */
+export const tierBaby = (a: AnimalDef) => (/-(Baby|Küken|Kitz)$/.test(a.name) ? a.name : `${a.name}-Baby`);
 /** Tiere für den Spielfortschritt „alle Tiere“ (ohne Kern-Schichten und ohne die Runde-15-Tiere aus Bau/Bernstein). */
 export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep && !a.via && !a.late);
 

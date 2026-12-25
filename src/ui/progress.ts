@@ -13,8 +13,8 @@ import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
-import { SLIM, WECKEN } from '../data/schlank';
-import { bilderSetzen, laufBeginnt, mitnahmeHtml, openUr, slimGoal } from './werkbank';
+import { SLIM, traumOffen, urOffen, WECKEN } from '../data/schlank';
+import { bilderSetzen, laufBeginnt, mitnahmeHtml, openTraum, openUr, slimGoal } from './werkbank';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
@@ -92,8 +92,20 @@ export function startHeldRun(game: Game) {
   if (!game.hold) return;
   game.hold = false;
   sfx('ultra', 1.2);
-  if (SLIM) { laufBeginnt(game); return; }
+  if (SLIM) { delete game.s.run.wartet; laufBeginnt(game); return; }
   game.banner = { text: 'Neuer Lauf!', sub: `Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(game.s)} m`, life: 4, color: '#ff9a5a' };
+}
+
+/** Schlanke Fassung: zuerst wacht der Ur-Krümel auf (darum ging es den ganzen Lauf), dann die Zahlen, dann sein Traum, dann der Kern-Baum. */
+function nachKernbruch(game: Game) {
+  const rc = game.s.kern.hist?.[game.s.kern.hist.length - 1];
+  openUr(game, () => openKernMenu(game, 'baum'), traum => (rc ? openRecap(game, rc, true, traum, 'Und wovon träumt er jetzt?') : traum()));
+}
+/** Schlanke Fassung: das Spiel wurde vor „Lauf starten“ geschlossen. Weiter bei dem, was noch offen ist. */
+export function wartendWeiter(game: Game) {
+  if (urOffen(game.s) || (game.s.kern.count === WECKEN && traumOffen(game.s))) nachKernbruch(game); // beim 4. Mal gehört das Ende dazu
+  else if (traumOffen(game.s)) openTraum(game, () => openKernMenu(game, 'baum'));
+  else openKernMenu(game, 'baum');
 }
 
 /** Runde 48: was jeder Kernbruch zum Spielen mitbringt. */
@@ -249,14 +261,14 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       const got = doKernbruch(s, { deep: game.deepestKrumel() });
       game.restartRun();
       game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
+      if (SLIM) s.run.wartet = true;
       sfx('ultra');
       game.banner = { text: SLIM ? (s.kern.count >= WECKEN ? 'Der Ur-Krümel ist wach!' : 'Der Ur-Krümel wacht auf!') : 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a', keep: true };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
         const rc = s.kern.hist?.[s.kern.hist.length - 1];
         const weiter = () => openKernMenu(game, 'baum');
-        // Schlanke Fassung: zuerst wacht der Ur-Krümel auf (darum ging es den ganzen Lauf), dann die Zahlen, dann sein Traum
-        if (SLIM) openUr(game, weiter, traum => (rc ? openRecap(game, rc, true, traum, 'Und wovon träumt er jetzt?') : traum()));
+        if (SLIM) nachKernbruch(game);
         else if (rc) openRecap(game, rc, true, weiter);
         else weiter();
       }, (BREAK_END - BREAK_PEAK) * 1000 * 0.75);

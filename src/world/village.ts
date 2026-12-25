@@ -344,7 +344,7 @@ export class Village {
       this.rang = this.calcRang();
       if (this.seenRang >= 0 && this.rang > this.seenRang) {
         const R = DORF_RANG[this.rang];
-        g.rewards?.toast({ text: `Das Dorf wird schöner: ${R.name}`, sub: R.text, color: '#ffd36a', life: 6 });
+        g.rewards?.toast({ text: `Das Dorf wird schöner: ${R.name}`, sub: R.text, color: '#ffd36a', life: 6, quiet: SLIM && g.s.kern.count > 0 }); // jeder Lauf baut das Dorf neu auf, ab Lauf 2 nur in den Verlauf
       }
       this.seenRang = this.rang;
       this.checkBauStufen();
