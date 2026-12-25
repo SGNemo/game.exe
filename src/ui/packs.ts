@@ -11,6 +11,7 @@ import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
 import {
   applyPity, betterKind, giftFor, nextGift, PACK_KINDS, pityDue, PITY_EPIC, PITY_LEG, RANK, rollPackCards, rollPackKind, SPECIAL_KINDS, stepPity, type PackKind,
 } from '../data/packs';
+import { slimCard, SLIM } from '../data/schlank';
 import { SET_OF, SETS, setOwned, setTier } from '../data/sets';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
@@ -450,23 +451,27 @@ function burstFx(cx: number, cy: number, rar: Rarity) {
 /** Runde 13: welche Album-Karten gezeigt werden (gemerkt für die Sitzung). */
 let albumFilter: 'all' | 'have' | 'miss' | 'full' = 'all';
 
+/** Album zeigt nur Karten, die es in dieser Fassung gibt. */
+const KARTEN = CARDS.filter(c => slimCard(c.id));
+
 export function openPackMenu(game: Game) {
   const s = game.s;
   const { have, cost } = game.packProgress();
-  const ownedIds = CARDS.filter(c => s.cards[c.id]).map(c => c.id);
+  const ownedIds = KARTEN.filter(c => s.cards[c.id]).map(c => c.id);
   const owned = ownedIds.length;
   const seen = loadSeen(ownedIds);
   const fresh = (id: string) => !!s.cards[id] && !seen.has(id);
   const freshN = ownedIds.filter(fresh).length;
   saveSeen([...seen, ...ownedIds]);
-  const maxed = CARDS.filter(c => (s.cards[c.id] || 0) >= MAX_LEVEL).length;
+  const maxed = KARTEN.filter(c => (s.cards[c.id] || 0) >= MAX_LEVEL).length;
   const inSet = new Set(SETS.flatMap(st => st.cards));
   const groups = SETS.map(st => ({ st, cards: st.cards.map(id => CARD_BY_ID[id]).filter(Boolean) }));
-  const loose = CARDS.filter(c => !inSet.has(c.id));
+  const loose = KARTEN.filter(c => !inSet.has(c.id));
   const setsDone = SETS.filter(st => setTier(st, s.cards) > 0).length;
   // Sammel-Fortschritt je Seltenheit
   const rar = RARITIES.map(r => {
-    const all = CARDS.filter(c => c.rarity === r);
+    const all = KARTEN.filter(c => c.rarity === r);
+    if (!all.length) return '';
     return `<span class="rarchip" style="--rc:${RGB[r]}" title="${esc(RARITY[r].name)}"><i></i>${all.filter(c => s.cards[c.id]).length}/${all.length}</span>`;
   }).join('');
   const chip = (id: string, name: string, n: number, total: number, tier: number) =>
@@ -497,13 +502,13 @@ export function openPackMenu(game: Game) {
     <div class="albumnav">
       <div class="albumtop">
         <h3>Kartenalbum</h3>
-        <span class="colbar" title="${owned} von ${CARDS.length} Karten gefunden"><i style="width:${Math.round((owned / CARDS.length) * 100)}%"></i><b>${owned} / ${CARDS.length}</b></span>
+        <span class="colbar" title="${owned} von ${KARTEN.length} Karten gefunden"><i style="width:${Math.round((owned / KARTEN.length) * 100)}%"></i><b>${owned} / ${KARTEN.length}</b></span>
         ${freshN ? `<span class="newtag inline">${freshN} NEU</span>` : ''}
         ${rar}
         <span class="colstat">Sets ${setsDone}/${SETS.length}${maxed ? ` · MAX ${maxed}` : ''}</span>
       </div>
       <div class="albumtools">
-        <div class="seg albumfilter">${([['all', 'Alle'], ['have', 'Gefunden'], ['miss', 'Fehlt noch']] as const).map(([v, l]) => `<button data-f="${v}" class="${albumFilter === v ? 'on' : ''}">${l}</button>`).join('')}<button data-f="full" class="fabtn${albumFilter === 'full' ? ' on' : ''}" title="Full-Art-Karten: ganz seltene Fassung einer Karte mit großem Bild">Full-Art ${fullArtOwned(s)}/${CARDS.length}</button></div>
+        <div class="seg albumfilter">${([['all', 'Alle'], ['have', 'Gefunden'], ['miss', 'Fehlt noch']] as const).map(([v, l]) => `<button data-f="${v}" class="${albumFilter === v ? 'on' : ''}">${l}</button>`).join('')}<button data-f="full" class="fabtn${albumFilter === 'full' ? ' on' : ''}" title="Full-Art-Karten: ganz seltene Fassung einer Karte mit großem Bild">Full-Art ${fullArtOwned(s)}/${KARTEN.length}</button></div>
         <div class="setchips">${groups.map(({ st }) => chip(st.id, st.name, setOwned(st, s.cards), st.cards.length, setTier(st, s.cards))).join('')}${loose.length ? chip('_loose', 'Weitere', loose.filter(c => s.cards[c.id]).length, loose.length, 0) : ''}</div>
       </div>
     </div>
@@ -519,7 +524,7 @@ export function openPackMenu(game: Game) {
     row.dataset.set = st.id;
     row.innerHTML = `<header><b>${esc(st.name)}</b><span class="setbar"><i style="width:${Math.round((n / st.cards.length) * 100)}%"></i></span><span class="setn">${n}/${st.cards.length}</span>
       <span class="setstar">${tier ? `${zeichen('stern')} Stufe ${tier}` : 'unvollständig'}${allShiny ? ' <b class="rainbow">' + zeichen('funke') + ' Shiny-Set +20 %</b>' : ''}</span>
-      <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}</span></header>
+      <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}${SLIM && !s.kern.count && st.id !== 'helden' ? ' · wirkt ab dem 2. Lauf' : ''}</span></header>
       <div class="cards"></div>`;
     const box = row.querySelector('.cards')!;
     for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game, fresh(c.id)));
@@ -538,10 +543,10 @@ export function openPackMenu(game: Game) {
   faRow.className = 'setrow farow';
   faRow.dataset.set = '_full';
   const faN = fullArtOwned(s);
-  faRow.innerHTML = `<header><b>Full-Art-Karten</b><span class="setbar"><i style="width:${Math.round((faN / CARDS.length) * 100)}%"></i></span><span class="setn">${faN}/${CARDS.length}</span>
+  faRow.innerHTML = `<header><b>Full-Art-Karten</b><span class="setbar"><i style="width:${Math.round((faN / KARTEN.length) * 100)}%"></i></span><span class="setn">${faN}/${KARTEN.length}</span>
     <span class="setfx">Ganz selten ist eine Karte im Pack eine Full-Art-Fassung mit großem Bild. Sie zählt wie eine normale Kopie, ist aber ein Sammelstück.</span></header><div class="cards"></div>`;
   const faBox = faRow.querySelector('.cards')!;
-  for (const c of CARDS) {
+  for (const c of KARTEN) {
     const n = fullArtOf(s, c.id);
     const el = fullArtCard(c, s.cards[c.id] || 1, ALBUM_U);
     el.classList.add('acard');

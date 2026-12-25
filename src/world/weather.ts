@@ -159,9 +159,9 @@ export class Weather {
     if (id !== 'sterne') this.stars = this.stars.filter(s => s.land >= 0);
     if (quiet || !isUnlocked(this.g.s, 'dorf')) return; // Runde 14: im ersten Early keine Wetter-Meldungen (Wirkung bleibt)
     if (d.sub) {
-      this.g.rewards.toast({ text: this.look.name ?? d.name, sub: d.sub, color: d.color, life: 3 });
+      this.g.rewards.toast({ text: this.look.name ?? d.name, sub: d.sub, color: d.color, life: 3, art: 'wetter' });
       if (id === 'regenbogen' || id === 'sterne') sfx('relic', 2);
-    } else if (prev !== 'klar') this.g.rewards.toast({ text: 'Der Himmel klart auf', sub: 'das Wetter ist wieder ruhig', color: d.color, life: 2 });
+    } else if (prev !== 'klar') this.g.rewards.toast({ text: 'Der Himmel klart auf', sub: 'das Wetter ist wieder ruhig', color: d.color, life: 2, art: 'wetter' });
   }
 
   update(dt: number) {

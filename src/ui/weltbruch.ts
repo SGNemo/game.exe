@@ -1,5 +1,6 @@
 // Reiter „Weltenbruch“ im Kernbruch-Fenster: wie weit bis zum Weltenbruch, was er zurücksetzt, was bleibt,
 // was er bringt, Knopf (mit Rückfrage) und Eingang zum Kristall-Raum. Regeln: data/welt.ts.
+import { SLIM } from '../data/schlank';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { canWeltenbruch, doWeltenbruch, kernsHere, kernsToWelt, welt, WELT_NEED, weltGain, weltGainNext, weltRoomOpen } from '../data/welt';
@@ -14,7 +15,7 @@ import type { GameState } from '../state';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 
 /** Reiter zeigen? Ab dem ersten Kernbruch (als Ausblick) bzw. sobald es den Raum gibt. */
-export const weltTabShown = (game: Game) => (game.s.kern?.count || 0) >= 1 || weltRoomOpen(game.s);
+export const weltTabShown = (game: Game) => !SLIM && ((game.s.kern?.count || 0) >= 1 || weltRoomOpen(game.s));
 
 export function weltSectionHtml(game: Game): string {
   const s = game.s, w = welt(s);

@@ -6,6 +6,7 @@
 // Was bleibt: alles, was auch ein Kernbruch behält (Karten, Funde, Ultra, Erfolge, Level, Freischaltungen,
 // Automatiken, Sammlungen) und die Welt-Upgrades selbst. Rein und testbar; Fenster/Raum: ui/weltraum.ts.
 import type { GameState } from '../state';
+import { SLIM } from './schlank';
 import { canKernbruch, doKernbruch, startRun } from './progress';
 import { claimWeltZiele, syncWelt } from './weltziele';
 import { kernsHere, newWelt, WELT_STEP, weltFx, type WeltState } from './weltfx';
@@ -64,7 +65,7 @@ export function weltGainNext(s: GameState): number {
 }
 /** Darf man jetzt die Welt brechen? Wie beim Kernbruch muss der Kern offen sein. */
 export function canWeltenbruch(s: GameState): boolean {
-  return kernsHere(s) >= WELT_NEED && canKernbruch(s);
+  return !SLIM && kernsHere(s) >= WELT_NEED && canKernbruch(s);
 }
 /** Wie viele Kernbrüche fehlen noch bis zum Weltenbruch? */
 export const kernsToWelt = (s: GameState) => Math.max(0, WELT_NEED - kernsHere(s));

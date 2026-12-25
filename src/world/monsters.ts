@@ -5,6 +5,7 @@
 // - Jäger-Krümel jagen Monster mit dem Holzschwert; besiegte Monster lassen Glibber fallen (s.mats.glibber, z. B. für Trampoline).
 // - Nach einer Weile werden Monster müde und buddeln sich wieder ein, damit nichts ewig blockiert.
 // Ton: cozy, nie frustrierend. Höchstens 20 % des Schwarms liegen gleichzeitig im Grab.
+import { kaefigeDa, SLIM } from '../data/schlank';
 import { isUnlocked } from '../data/unlocks';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheetFrameH } from '../assets';
@@ -818,9 +819,9 @@ export class Monsters {
       g.float(m.x, m.y - 34, '+' + oreTxt(v), '#ffd166', 10);
     }
     s.packs += 1; g.emitPack(); loot.push('1 Pack');
-    s.gamble.keys = (s.gamble.keys || 0) + 1; loot.push('1 Tresor-Schlüssel');
+    if (!SLIM) { s.gamble.keys = (s.gamble.keys || 0) + 1; loot.push('1 Tresor-Schlüssel'); } // schlank: keine Tresore
     if (g.zoo.feedable()) { g.zoo.addFood(3, m.x, m.y); loot.push('3 Tierfutter'); }
-    if (depth >= ZOO_DEPTH) { g.zoo.spawnCage(m.x, m.y - 4, depth, true, w?.animal); loot.push('ein goldener Käfig'); }
+    if (depth >= ZOO_DEPTH && kaefigeDa(s)) { g.zoo.spawnCage(m.x, m.y - 4, depth, true, w?.animal); loot.push('ein goldener Käfig'); }
     // Runde 40: Boss-Abzeichen je Art (erstes Mal = dauerhaft mehr Jäger-Schaden und Beute)
     const bd = s.monster.badges || (s.monster.badges = {});
     const newBadge = !bd[m.type.id];

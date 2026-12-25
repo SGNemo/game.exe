@@ -9,6 +9,7 @@ import type { Payout } from '../data/luck';
 import { ballLook, JACKPOT_KEYS, MAX_TOKENS, prizeFor, prizeFor4, rollReels, rollSym4, slotShards, spinCost, VIER_KERN, VIER_PACKS, wroll, type Prize, type Sym, type Sym4 } from '../data/plinko';
 import { meister } from '../data/endgame';
 import { EXTRA_LINE_PAY, freeSpinMult, freeSpinsFor, LINES, lineWins, linesFor, rollGrid, scatterHit, sideLinePrize, spinCostMult, type LineWin } from '../data/slots';
+import { SLIM } from '../data/schlank';
 import { duckMusic, sfx } from '../sfx';
 import { POT_SHARE, POT_SLOT_MISS } from '../data/jackpot';
 import { currentPackCost } from '../stats';
@@ -332,7 +333,8 @@ export class PlinkoExtras {
       case 'balls': return { balls: { n: Math.min(BALL_PRIZE_MAX, Math.round(prize.n * Math.min(4, mul))), v: Math.max(1, this.avgBall) } };
       case 'shards': return { shards: Math.max(1, Math.round(slotShards(currentPackCost(s, g.st), prize.packFrac, mul))) };
       case 'pack': return { packs: prize.n };
-      case 'key': return { keys: prize.n };
+      // Schlanke Fassung: im Feld gibt es keine Tresore, ein Schlüssel wäre eine Niete
+      case 'key': return SLIM ? this.toPayout({ kind: 'shards', packFrac: 0.12 * prize.n }, mul) : { keys: prize.n };
       default: return null;
     }
   }
@@ -369,6 +371,7 @@ export class PlinkoExtras {
       case 'tools': {
         g.blocks?.toolFever(prize.secs * mul);
         this.startFever(this.ps.feverDur * prize.fever, 2);
+        if (SLIM) return `Kugel-Fieber ${Math.round(this.fever)} s`; // keine gesperrten Blöcke im Feld
         return `Werkzeug-Fieber ${Math.round(prize.secs * mul)} s: alles knackbar!`;
       }
       case 'vein': {
@@ -380,7 +383,7 @@ export class PlinkoExtras {
       case 'jackpot': {
         s.packs += 1;
         s.gamble.jackpots++;
-        s.gamble.keys = (s.gamble.keys || 0) + JACKPOT_KEYS;
+        if (!SLIM) s.gamble.keys = (s.gamble.keys || 0) + JACKPOT_KEYS;
         g.blocks?.sync();
         g.emitPack();
         // Runde 43b: 777 leert den Jackpot-Topf (mindestens so viel wie früher)
@@ -390,7 +393,7 @@ export class PlinkoExtras {
         else g.addOre(v0, x, y, true);
         this.startFever(this.ps.feverDur, 3);
         noteMoment(s, 'jackpot', 'Jackpot 777!', 35, '#ff5f6d');
-        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${oreTxt(v)} · Fieber ×3`, life: 4, color: '#ff5f6d', keep: true };
+        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · ${SLIM ? '' : `+${JACKPOT_KEYS} Schlüssel · `}+${oreTxt(v)} · Fieber ×3`, life: 4, color: '#ff5f6d', keep: true };
         return 'JACKPOT!';
       }
       case 'tokens': {
@@ -771,6 +774,7 @@ export class PlinkoExtras {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6, undefined, LABEL_NEAR);
+    if (SLIM) return; // keine Tresore und keine gesperrten Blöcke
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
     const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
     ctx.fillStyle = keys ? '#e0b060' : '#c8c0e0';

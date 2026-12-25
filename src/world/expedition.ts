@@ -6,6 +6,7 @@
 // - Förderkorb: Aufzug im Hauptschacht, der mit dem Schacht nach unten wächst; Krümel fahren darin schneller.
 // game.ts ruft nur Haken auf: chances, wingFor, scoreBias, moveMult, onBreak, update, render.
 // Platzhalter-Grafik (Rechtecke/Text), bis es echte Sprites gibt.
+import { kaefigeDa } from '../data/schlank';
 import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -267,7 +268,7 @@ export class Expedition {
       : { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
     for (const kr of g.krumel) kr.retryT = 0;
     // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
-    if (f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
+    if (f.depth(f.at(0, row)) >= 70 && kaefigeDa(g.s) && rnd() < 0.5) {
       const lx = k === 0 ? f.chasmX(0, row) - 1 : f.chasmX(1, row) + 2;
       const [cx, cy] = f.center(f.at(lx, row));
       g.zoo.spawnCage(cx, cy, f.depth(f.at(lx, row)), true);
@@ -367,7 +368,14 @@ export class Expedition {
         if (!art && this.artOn && f.appear < 1) continue; // kommt gleich (Häppchen), das Feld baut sich noch auf
         if (!art) {
           ctx.fillStyle = '#040108';
-          for (let y = rb; y <= r1; y++) ctx.fillRect(f.left + f.chasmX(k, y) * BLOCK, y * BLOCK, BLOCK * 2, BLOCK);
+          // Vorbild, bis das Bild fertig ist: gleicher Verlauf, weich von Reihe zu Reihe geführt statt als schwarze Treppe
+          for (let y = rb; y <= r1; y++) for (let s = 0; s < BLOCK; s += 2) {
+            const u = (s + 1) / BLOCK - 0.5, nb = Math.max(rb, Math.min(f.rows - 1, y + (u < 0 ? -1 : 1)));
+            const x = f.left + Math.round((f.chasmX(k, y) * (1 - Math.abs(u)) + f.chasmX(k, nb) * Math.abs(u)) * BLOCK);
+            ctx.globalAlpha = 0.45; ctx.fillRect(x + 4, y * BLOCK + s, BLOCK * 2 - 8, 2);
+            ctx.globalAlpha = 0.8; ctx.fillRect(x + 9, y * BLOCK + s, BLOCK * 2 - 18, 2);
+          }
+          ctx.globalAlpha = 1;
           continue;
         }
         const ax = f.left + art.x0 * BLOCK;

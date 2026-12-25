@@ -1,0 +1,14 @@
+# Der Ur-Krümel wacht auf
+- Schlanke Fassung: Der Ur-Krümel ist jetzt zu sehen, in der Ziel-Leiste und an der Werkbank. Je tiefer ihr grabt, desto wacher wird er.
+- Nach jedem Kernbruch schenkt er euch etwas, ihr wählt eins aus drei. Es gilt für immer.
+- Beim vierten Kernbruch bleibt er wach: Damit hat die schlanke Fassung ein richtiges Ende.
+- Ab dem zweiten Lauf geht die bekannte Strecke schnell, und die Steindecken liegen tiefer.
+- Der Kern rückt nach jedem Kernbruch nur noch ein kleines Stück nach unten, wer mitspielt, braucht für spätere Läufe gut die Hälfte des ersten.
+- Die lange Strecke vor der vierten Steindecke ist kürzer.
+- Weniger Kram: In der Mine gibt es nur noch die Reiter Arbeiter und Feld. Fünf Upgrades, das Forscherhaus, Kuriositäten und Höhlen-Geschichten fallen dort weg.
+- Das große Spiel bleibt, wie es war.
+- Schlanke Fassung: Wie lange ein Lauf dauert, hängt kaum noch vom Glück ab. Eure Werkbank hämmert das Gestein mit der Zeit mürbe, und zwar umso schneller, je mehr Werkzeuge zur Schwäche passen
+- Schlanke Fassung: Die Werkbank zeigt, wie viele Plätze passen und wie lange es dauert. Auch die Schale des Ur-Krümels hat jetzt eine Schwäche
+- Schlanke Fassung: Der Ur-Krümel trägt einen langen Bart und buschige Brauen
+- Schlanke Fassung: Ab und zu leuchtet ein goldener Riss im Gestein. Ein Klick darauf spart euch eine Minute an der nächsten Steindecke
+- Schlanke Fassung: Die Werkbank ist kürzer beschrieben und zeigt bei jedem Werkzeug, ob es zur nächsten Decke passt

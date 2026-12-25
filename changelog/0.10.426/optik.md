@@ -1,0 +1,19 @@
+# Schlanke Fassung: schönere Bilder
+- Jede Steindecke sieht jetzt aus wie eine echte Schicht im Berg: gesprungener Fels, Geröll mit glimmendem Pulver oder Schiefer mit Kristallen.
+- Weiche Stellen sind leuchtende Goldrisse, an denen ein kleiner Hammer klopft.
+- Die Werkbank ist jetzt wirklich eine: Eure Werkzeuge stehen auf dem Holztisch und haben alle ein eigenes Bild.
+- Der Ur-Krümel empfängt euch in seiner Schlafhöhle, und seine Geschenke haben eigene Bilder.
+- Beim Ur-Krümel sitzen Mütze, Gesicht und Bart jetzt genau in der Mitte.
+- Bricht eine Steindecke, läuft ein glühender Riss durch die ganze Schicht, und sie bleibt danach gesprungen.
+- In der Mine seht ihr jetzt, welchen Traum ihr nachgrabt: Schnee, Kuchenteig, Wimpel und vieles mehr hängen an Decken und Böden, dazu steigen Traumblasen auf.
+- Nach dem Kernbruch seht ihr den Ur-Krümel langsam aufwachen. Im Dorf hat er ein eigenes Bett mit Laternen und Kuchentisch.
+- Texte am Kugel-Knopf, bei der Level-Vorschau und beim Spar-Ziel werden nicht mehr abgeschnitten.
+- Das Hauptmenü zeigt das Dorf dieser Fassung.
+- Jeder Traum hat in der Mine jetzt sein eigenes Licht: der Winterschlaf ist eisblau mit Schneeflocken, der Kuchenteig cremig warm, der Dickkopf rot und staubig. Die Fackeln bleiben warm.
+- Ein Treffer auf die weiche Stelle lässt einen goldenen Riss in den Stein springen, mit eigenem Klang.
+- Werkzeuge fallen beim Einspannen auf die Bank und rasten hörbar ein. Passt eins zur Steindecke, springen Funken und es klingt warm nach.
+- Der Bruch einer Steindecke hat einen eigenen Klang, danach fällt warmes Licht durch das Loch und die Krümel jubeln.
+- Mürbes Gestein erkennt man jetzt sofort: An der Abbaukante laufen lange Spalten in die Tiefe, Ecken brechen aus, und auf dem Boden liegen Steinchen
+- Kommst du nach einer Pause zurück, bröckelt die Blockade einmal vor deinen Augen, warmes Licht läuft durch die Spalten und es rieselt leise
+- Der allererste Anblick ist schöner: Vor den Bergen liegt ein dunkler Waldhügel statt einer geraden Linie, die Sprechblase passt zum Dorf, und nichts leuchtet oder weht mehr in der Luft, bevor der Förderturm steht
+- Jeder Traum taucht die Mine jetzt deutlich in seine eigene Farbe: Man erkennt ihn sofort, auch von weit weg und mit Licht „Einfach“

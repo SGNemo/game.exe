@@ -56,6 +56,8 @@ button {
   padding: 4px 10px;
 }
 button:hover:not(:disabled) { border-color: var(--neon); background: #2a1748; }
+/* helle Haupt-Knöpfe bleiben unter der Maus hell, sonst steht dunkle Schrift auf Lila */
+button.primary:hover:not(:disabled) { border-color: #fff2c8; background: #ffe08a; }
 button:active:not(:disabled) { box-shadow: inset -2px -2px 0 rgba(255,255,255,.07), inset 2px 2px 0 rgba(0,0,0,.45); transform: translateY(1px); }
 button:focus-visible { outline: 2px solid var(--ore); outline-offset: -4px; }
 button.danger { border-color: #c0392b; color: #ffb3a8; }

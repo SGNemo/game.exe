@@ -33,7 +33,7 @@ await new Promise(r => server.listen(0, r));
 const url = `http://127.0.0.1:${server.address().port}/${arg("frage") ? "?" + arg("frage") : ""}`; // --frage=winterfest=0
 
 const save = JSON.parse(readFileSync(STAND, 'utf8'));
-save.lastSave = Date.now(); // kein Offline-Fortschritt beim Laden
+save.lastSave = Date.now() - Number(arg('pause', 0)) * 3600e3; // sonst kein Offline-Fortschritt; --pause=3: drei Stunden weg gewesen
 const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).version;
 
 // --gpu: Canvas über SwiftShader im GPU-Prozess (näher an einem echten PC: Zeichnen läuft nicht im Haupt-Thread)
@@ -60,17 +60,18 @@ await page.addInitScript(ohne => {
     };
   }
 }, flag('rechnen'));
-await page.addInitScript(([sv, ver]) => {
+await page.addInitScript(([sv, ver, schlank]) => {
   if (sessionStorage.getItem('kb-perf')) return;
   sessionStorage.setItem('kb-perf', '1');
   localStorage.clear();
-  localStorage.setItem('kruemelbruch-save', sv);
+  localStorage.setItem(schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save', sv);
+  if (schlank) localStorage.setItem('kb-fassung', 'schlank');
   localStorage.setItem('kb-seen-version', ver);
   localStorage.setItem('kb-tips', '0');
   localStorage.setItem('kb-gfx', '"sharp"');
   localStorage.setItem('kb-cinema', '0');
   localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false'); // ohne Bildraten-Bremse messen
-}, [JSON.stringify(save), version]);
+}, [JSON.stringify(save), version, flag('schlank')]); // --schlank: Spielstand der schlanken Fassung
 page.on('pageerror', e => console.error('Seitenfehler:', e.message));
 page.on('console', m => { const t = m.text(); if (t.startsWith('[perf]')) console.log(t); }); // eigene Ausgaben aus --js
 await page.goto(url);

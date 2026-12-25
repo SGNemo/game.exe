@@ -1,5 +1,5 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
-import { SLIM } from './schlank';
+import { SLIM, slimKern, traumErfuellen, WECKEN } from './schlank';
 import { oreTxt } from '../coins';
 import { DEMO, DEMO_DEPTH } from './demo';
 import { fmt, pct } from '../format';
@@ -73,6 +73,14 @@ export interface KernState {
   lastTheme?: string;
   /** Runde 45: verdiente Automatiken (je Kernbruch eine, für immer) und die gewählte nächste */
   autos?: string[]; autoWish?: string;
+  /** Schlanke Fassung: Geschenke des Ur-Krümels (data/schlank.ts) */
+  ur?: string[];
+  /** Schlanke Fassung: erfüllte Träume, und ob das Fest dafür schon war */
+  traum?: string[]; traumFest?: boolean;
+  /** Schlanke Fassung: erfüllte Mischungen aus zwei Träumen (nach dem Ende) */
+  misch?: string[];
+  /** Schlanke Fassung: der Ur-Krümel ist wach, Zahlen der ganzen Reise; fest = das Kuchenfest war schon (world/urfest.ts) */
+  ende?: { sec: number; depth: number; blocks: number; balls: number; ore: number; fest?: number };
 }
 export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
@@ -84,6 +92,8 @@ export interface RunState {
   areas?: [string, string];
   /** Schlanke Fassung: Werkbank dieses Laufs (data/schlank.ts) */
   bank?: import('./schlank').BankState;
+  /** Schlanke Fassung: der Lauf wartet nach dem Kernbruch noch auf „Lauf starten“ (übersteht Neuladen) */
+  wartet?: boolean;
   /** Runde 34: Boni-Wahl bei neuen Ebenen (data/boons.ts), nur für diesen Lauf */
   boon?: import('./boons').BoonState;
   /** Runde 48: Grabwurm (data/wurm.ts) und Stollenkarte (data/stollenkarte.ts), nur für diesen Lauf */
@@ -128,8 +138,8 @@ export const KERN_STEP = Number((globalThis as Record<string, unknown>).SIM_KSTE
 export const KERN_GAP = Number((globalThis as Record<string, unknown>).SIM_KGAP) || 20;
 export const KERN_GAP_FIRST = 35;
 export function kernDepth(s: GameState): number {
-  const n = kernsHere(s), base = KERN_DEPTH + KERN_STEP * Math.min(n, 30);
-  return n > 0 ? Math.max(base, (s.kern?.best || 0) + (n === 1 ? KERN_GAP_FIRST : KERN_GAP)) : base;
+  const n = kernsHere(s), base = KERN_DEPTH + (SLIM ? 6 : KERN_STEP) * Math.min(n, 30);
+  return n > 0 ? Math.max(base, (s.kern?.best || 0) + (SLIM ? 8 : n === 1 ? KERN_GAP_FIRST : KERN_GAP)) : base;
 }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 
@@ -170,6 +180,7 @@ export function chimeNeed(l: number) { return 40 - 5 * Math.min(5, l); }
 export function chimeBalls(l: number) { return 20 + 4 * Math.min(5, l); }
 /** Kann man dieses Kern-Upgrade schon kaufen (Kernbrüche, Vorgänger)? */
 export function kernUpOpen(s: GameState, u: KernUpDef): boolean {
+  if (!slimKern(u.id)) return false;
   if (u.needKern && kernsHere(s) < u.needKern) return false;
   if (u.needUp && !(s.kern?.ups?.[u.needUp] > 0)) return false;
   return true;
@@ -226,11 +237,16 @@ export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: n
   s.kern.count++;
   earnAutomation(s, auto);
   // Runde 48: der 3. Kernbruch schenkt das Tiefbrett (vorher 40 Splitter, viele Läufe 4 hatten deshalb nichts Neues)
-  if (kernsHere(s) >= TIEFBRETT_KERN && !s.kern.ups.k_board2) s.kern.ups.k_board2 = 1;
+  if (!SLIM && kernsHere(s) >= TIEFBRETT_KERN && !s.kern.ups.k_board2) s.kern.ups.k_board2 = 1;
   s.kern.shards += gain;
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);
   rememberRun(s);
+  if (SLIM) {
+    traumErfuellen(s);
+    const t = s.totals;
+    if (s.kern.count >= WECKEN) s.kern.ende ??= { sec: t.playSec, depth: s.kern.best, blocks: t.blocks, balls: t.balls, ore: t.ore };
+  }
   s.packs += 2 + autoPackBonus(s); // kleines Geschenk zum Neustart (Pack-Bote ab Stufe 2: mehr)
   startRun(s);
   return gain;

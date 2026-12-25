@@ -121,6 +121,7 @@ const STRATS: Record<string, Strat> = {
 Object.assign(STRATS, {
   aktiv: { desc: 'sitzt davor: schaut jede Minute rein und löst alles von Hand aus', every: early(10, 60), clicks: early(2, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '1' },
   nebenbei: { desc: 'Spiel läuft nebenher, schaut alle 15 Minuten kurz rein, löst nichts von Hand aus', every: early(20, 900), clicks: early(1, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '0' },
+  frust: { desc: 'wie aktiv, macht aber nach 1 h immer 45 Minuten Spiel und 4 h Pause (Spiel zu)', every: early(10, 60), clicks: early(2, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '1', session: { active: 2700, away: 14400, offline: true, first: 3900 } },
   selten: { desc: 'Spiel läuft, schaut nur alle 3 Stunden für 5 Minuten rein', every: early(20, 60), clicks: early(1, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '0', session: { active: 300, away: 10500, offline: false, first: 1800 } },
 } satisfies Record<string, Strat>);
 const strat = STRATS[STRAT];
@@ -221,6 +222,7 @@ if (HAND) {
       }
       if (best >= 0) { G.build.toggleMark(best); s.totals.clicks++; }
     }
+    if (strat.hand) G.klopf?.triff(); // schlanke Fassung: weiche Stelle
     for (const p of G.rewards.powers) if (p.life > 0) G.rewards.click(p.x, p.y);
     for (const q of [...G.weather.stars]) if (q.land >= 0 && q.life > 0) G.weather.click(q.x, q.y);
     for (const m of G.monsters.awake().slice(0, 2)) G.monsters.click(m.x, m.y - (m.welt ? 8 : 0));
@@ -311,12 +313,12 @@ const BANK = process.env.BANK || (strat.buy === 'klug' ? 'denker' : 'planlos');
 let bankI = 0, bankLog = '';
 function await_bank() {
   if (!S.bankOffen(s) || BANK === 'nie') return;
-  const b = S.bankOf(s), da = S.WERKZEUGE.filter(w => S.werkzeugDa(s, w)), n = S.plaetze(S.deckenDurch(s.run.maxDepth));
+  const b = S.bankOf(s), da = S.WERKZEUGE.filter(w => S.werkzeugDa(s, w)), n = S.plaetze(S.deckenDurch(s.run.maxDepth), b);
   if (BANK === 'planlos') {
     for (const w of da) if (b.eq.length < n) S.einspannen(s, w.id);
     while (b.frei > 0 || S.stufenPreis(b) <= s.ore) S.stufeKaufen(s, da[bankI++ % da.length].id);
   } else {
-    const k = S.deckenDurch(s.run.maxDepth), t = S.schwaeche(b.seed, Math.min(k, 6)), f = g.field;
+    const k = S.deckenDurch(s.run.maxDepth), t = S.schwaechen(b, k)[0], f = g.field;
     let band = 0, rest = 0;
     for (let i = 0; i < f.hp.length; i++) if (f.isAlive(i) && !f.solid[i]) { if (f.decke(i) >= 0) band++; else rest++; }
     const vorDecke = band > 0 && rest < band * 2;
@@ -332,10 +334,30 @@ function await_bank() {
   }
   g.refreshStats();
 }
+// TAKT=1: alles, was der Spieler merkt (Meldungen, Schriftzüge, Freischaltungen, neue Karten, Schaden ×1,5), mit Uhrzeit nach stderr
+if (process.env.TAKT) {
+  const tk = (art: string, m: string) => console.error(`TAKT\t${(t / 60).toFixed(1)}\t${s.kern.count + 1}\t${art}\t${m}`);
+  const toast = g.rewards.toast.bind(g.rewards);
+  g.rewards.toast = (o: any) => { if (!o.quiet) tk('meldung', `${o.text} | ${o.sub ?? ''}`); toast(o); };
+  for (const f of ['banner', 'splash']) { let v: any = (g as any)[f]; Object.defineProperty(g, f, { get: () => v, set: (n: any) => { v = n; if (n) tk(f, `${n.text} | ${n.sub ?? ''}`); } }); }
+  let un = new Set(Object.keys(s.unlocked)), ka = new Set(Object.keys(s.cards)), d = 0, up = new Set(Object.keys(s.upgrades)), next = 0, et = '', kv = '';
+  const upd = g.update.bind(g);
+  g.update = (dt: number) => {
+    upd(dt);
+    if (process.env.KURVE && g.field.peak > 0) { const v = Math.floor((1 - g.field.leftShare) * 50) * 2, q = `${g.field.layer}:${v}`; if (q !== kv) { kv = q; tk('kurve', `${g.field.layer + 1}.${v} riss ${(s.run.bank?.riss ?? 0).toFixed(1)}`); } }
+    const e = s.run.etappe, k = e && e.n ? `${e.l}:${e.n}` : ''; if (k !== et) { et = k; if (k && S?.fundEbene?.(s, g.field.depth0, P.kernDepth(s))) tk('fund', `Ebene ${e!.l + 1} Marke ${e!.n}`); }
+    if (t < next) return;
+    next = t + 15;
+    for (const k of Object.keys(s.unlocked)) if (!un.has(k)) { un.add(k); tk('frei', k); }
+    for (const k of Object.keys(s.cards)) if (!ka.has(k)) { ka.add(k); tk('karte', k); }
+    for (const k of Object.keys(s.upgrades)) if (!up.has(k)) { up.add(k); tk('kauf1', k); }
+    if (g.st.dps > d * 1.5 || g.st.dps < d / 3) { if (g.st.dps > d) tk('schaden', `x${(g.st.dps / (d || 1)).toFixed(1)}`); d = g.st.dps; }
+  };
+}
 let deckN = 0;
 function deckeLog() {
   const d = S.deckenDurch(s.run.maxDepth);
-  while (deckN < d) { const b = S.bankOf(s); console.log(`DECKE ${++deckN} nach ${(t / 60).toFixed(1)} min | Erz ges. ${fmt(s.totals.ore)} | Stufen ${b.n} | ${b.eq.map(i => i + (b.lv[i] || 0)).join(' ')} | Käufe ${Object.values(bought).reduce((a, v) => a + v, 0)} | Dmg ${fmt(g.st.dmg)} Krümel ${g.crewSize()}`); }
+  while (deckN < d) { const b = S.bankOf(s); console.log(`DECKE ${++deckN} nach ${(t / 60).toFixed(1)} min | gespielt ${(s.totals.playSec / 60).toFixed(0)} | Erz ges. ${fmt(s.totals.ore)} | Stufen ${b.n} | ${b.eq.map(i => i + (b.lv[i] || 0)).join(' ')} | Käufe ${Object.values(bought).reduce((a, v) => a + v, 0)} | Dmg ${fmt(g.st.dmg)} Krümel ${g.crewSize()}`); }
 }
 function kernShop() {
   for (;;) {
@@ -378,6 +400,14 @@ function kernbruch(why: string) {
   chalLog();
   if (process.env.CHAL) s.chal.next = process.env.CHAL;
   const got = P.doKernbruch(s);
+  if (S && got > 0 && S.urOffen(s)) { const w = S.urWahl(s), gut = ['platz', 'zwilling', 'erbe', 'gehoer', 'muerb', 'esse']; const id = BANK === 'denker' ? gut.find(i => w.some(x => x.id === i))! : w[0].id; S.urNehmen(s, id); bankLog = ''; console.log('GESCHENK ' + id); }
+  if (S && got > 0) deckN = 0;
+  if (S && got > 0 && S.traumOffen(s)) { // TRAUM=riese|…|keiner erzwingt einen Traum in jedem Lauf (Messen)
+    const w = S.traumWahl(s), gut = HAND === '1' ? ['klopf', 'riese', 'stur', 'gewusel', 'teig', 'geschenk', 'lied', 'winter'] : ['winter', 'riese', 'gewusel', 'teig', 'geschenk', 'lied', 'stur', 'klopf'];
+    const id = process.env.TRAUM || (BANK === 'denker' ? [...w].sort((a, b) => gut.indexOf(a[0].id) - gut.indexOf(b[0].id))[0] : w[0]).map(t => t.id).join('+');
+    if (process.env.TRAUM) S.bankOf(s).traum = id; else S.traumNehmen(s, id);
+    console.log('TRAUM ' + id);
+  }
   if (got <= 0) return;
   g.restartRun();
   rateHist.length = 0; catchHist.length = 0; rateNext = t + 600; // neue Erz-Rate nach dem Kernbruch (ab 0) ist keine Explosion: 10 min Anlauf
@@ -572,6 +602,12 @@ function sampleRate() {
 const t0 = uhr();
 let hing = 0; // Runde 53: längster Stillstand seit dem letzten Reinschauen (wer selten schaut, trifft sonst fast nie den Moment)
 let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
+/** Schlanke Fassung: Pause wie in main.ts applyOffline (PAUSE=0 = ohne, zum Vergleich) */
+function pauseSlim(sec: number) {
+  if (process.env.PAUSE === '0') return;
+  const weich = S.schlafBroeckeln(s, sec), risse = S.schlafRisse(s, sec);
+  if (weich > 1) { g.forgetHard(); (g as any).klopf.warten(risse); console.log(`PAUSE bei ${s.run.maxDepth} m: ${weich.toFixed(1)}-mal weicher, ${risse} Risse`); }
+}
 let away = false, lastDiag = 0;
 log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}${START ? `, Start ${START} (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})` : ''}`);
 try {
@@ -584,6 +620,7 @@ try {
         const r = computeOffline(s, S.away * 1000, g.st.offlineCapH, g.st.offlineEff);
         s.ore += r.ore; s.totals.ore += r.ore; s.run.ore += r.ore; s.shards += r.shards; s.packs += r.giftPacks;
         s.mats.stein = (s.mats.stein || 0) + r.stein; s.mats.holz = (s.mats.holz || 0) + r.holz; // Runde 34: Werke
+        if (process.env.SCHLANK) pauseSlim(r.seconds);
         log(`(offline ${fmtTime(S.away)}: +${fmt(r.ore)} Erz, +${r.giftPacks} Packs)`);
         t += S.away; sessStart = t; next = t;
         continue;

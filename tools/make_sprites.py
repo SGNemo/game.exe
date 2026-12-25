@@ -2149,11 +2149,19 @@ def main():
     sprites_kleinkram53.add_kleinkram53(sheets)
     import sprites_gaeste54  # Runde 54: Schatzkreuz, Knackkugel und Icons für Lauf 6 bis 8
     sprites_gaeste54.add_gaeste54(sheets)
+    import sprites_urkruemel57  # Schlanke Fassung: der Ur-Krümel
+    sprites_urkruemel57.add_urkruemel57(sheets)
+    import sprites_werkzeug57  # Schlanke Fassung: Werkzeug-Bilder, Werkbank-Holz, Schlafhöhle
+    sprites_werkzeug57.add_werkzeug57(sheets)
+    import sprites_urplatz58  # Schlanke Fassung: Bett des Ur-Krümels im Dorf, Traum-Deko in der Mine
+    sprites_urplatz58.add_urplatz58(sheets)
     import sprites_welten54  # Runde 54: Sporen mit Flaum und Rand, Eis als Reif statt Glas-Kästchen
     sprites_welten54.add_welten54(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     import sprites_hommagen55  # Runde 55: sechs Kuriositäten als eigene Krümel-Parodie
     sprites_hommagen55.add_hommagen55(sheets)
+    import sprites_rueckwand60  # Polish 25.12.: Silhouetten der Rückwand mit Volumen statt flacher Stäbe
+    sprites_rueckwand60.add_rueckwand60(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}

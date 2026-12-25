@@ -2,6 +2,7 @@
 // Mit Spielstand sieht man das eigene Dorf, ohne einen Schau-Spielstand (Mid-Game, siehe tools: npm run menudemo).
 // Gezeichnet wird mit der normalen Spiel-Engine (Game.update/render), also immer mit den aktuellen Sprites, Bauten,
 // Wetter, Biomen und Höhlen. Nur Anzeige: es wird nie gespeichert, Effekt-Töne sind stumm (Musik und Umgebung bleiben).
+import { SLIM } from '../data/schlank';
 import { Game } from '../world/game';
 import { BLOCK, GROUND_Y } from '../world/field';
 import { SKY } from '../world/layout';
@@ -42,7 +43,8 @@ const ease = (p: number) => p * p * (3 - 2 * p);
 /** Schau-Spielstand für das erste Öffnen ohne eigenes Dorf (eigener Chunk, lädt nur bei Bedarf). */
 async function demoState(): Promise<GameState | null> {
   try {
-    const m = await import('../data/menudemo.json');
+    // die schlanke Fassung zeigt ihr eigenes Dorf (ohne Ruhmeshalle und andere Orte, die es dort nicht gibt)
+    const m = SLIM ? await import('../data/menudemo-schlank.json') : await import('../data/menudemo.json');
     const s = deserialize(JSON.stringify(m.default ?? m));
     if (s) s.lastSave = Date.now();
     return s;
@@ -244,6 +246,11 @@ export class MenuWorld {
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : this.g.krumel[0];
   }
 
+  /** Schon aufgedeckt? Sonst schaute die Kamera in schwarzen Nebel. */
+  private hell(x: number, y: number): boolean {
+    return !this.g.fogAt(this.g.field.left + (x + 0.5) * BLOCK, (y + 0.5) * BLOCK);
+  }
+
   /** Offene Zellen auf einer Areal-Seite. */
   private arealOpen(sd: -1 | 1): number {
     const f = this.g.field;
@@ -251,7 +258,7 @@ export class MenuWorld {
     for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) {
       if (f.side(x, y) !== sd) continue;
       const i = f.at(x, y);
-      if (i >= 0 && !f.solid[i]) n++;
+      if (i >= 0 && !f.solid[i] && this.hell(x, y)) n++;
     }
     return n;
   }
@@ -266,7 +273,7 @@ export class MenuWorld {
       if (f.side(x, y) !== sd) continue;
       const i = f.at(x, y);
       m++; mx += x; my += y;
-      if (i >= 0 && !f.solid[i]) { n++; sx += x; sy += y; }
+      if (i >= 0 && !f.solid[i] && this.hell(x, y)) { n++; sx += x; sy += y; }
     }
     const [cx, cy] = n > 6 ? [sx / n, sy / n] : m ? [mx / m, my / m] : [sd < 0 ? 2 : f.cols - 3, f.rows / 2];
     this.arealAt = { x: f.left + (cx + 0.5) * BLOCK, y: (cy + 0.5) * BLOCK, name: f.arealOf(sd)?.name ?? '' };

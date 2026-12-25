@@ -2,6 +2,7 @@
 // Stufe 1 = jede Karte der Reihe gefunden, Stufe 3 = alle mindestens Level 3 usw.
 import { pct } from '../format';
 import { CARD_BY_ID, type CardDef } from './cards';
+import { SLIM } from './schlank';
 import { KRAFT_RATE_MAX } from './weltregel';
 
 export type SetBonus = 'dmg' | 'speed' | 'ore' | 'bins' | 'drop' | 'luck' | 'shard' | 'value' | 'kraft';
@@ -31,7 +32,7 @@ const fx = (b: Partial<Record<SetBonus, number>>, tier: number): string => {
 const set = (id: string, name: string, cards: string[], bonus: Partial<Record<SetBonus, number>>): SetDef =>
   ({ id, name, cards, bonus, text: tier => fx(bonus, tier) });
 
-export const SETS: SetDef[] = [
+const GROSS: SetDef[] = [
   set('graeber', 'Gräber-Trupp', ['flink', 'bohr', 'saeger', 'maulwurf', 'wirbel', 'hammer', 'geist'], { dmg: 0.15, speed: 0.05 }),
   set('helfer', 'Helfer-Bande', ['fackler', 'glueck', 'frost', 'sucher', 'spreng', 'sammler', 'magier', 'trommler'], { dmg: 0.1, value: 0.1 }),
   set('werkbank', 'Werkbank', ['diamant', 'gluecksbiss', 'goldhammer', 'kette'], { dmg: 0.2 }),
@@ -46,6 +47,18 @@ export const SETS: SetDef[] = [
   set('welten', 'Weltensplitter', ['w_amethyst', 'w_gold', 'w_tuerkis', 'w_rosen', 'w_glut'], { kraft: 0.08 }),
   set('helden', 'Heldenhalle', ['h_koenig', 'h_ritter', 'h_hexe', 'h_drache'], { ore: 0.5, dmg: 0.25 }),
 ];
+/** Schlanke Fassung: nur Karten, die es dort gibt (data/schlank.ts, Test tests/schlank.test.ts). Außer den Helden wirken sie erst ab dem 2. Lauf. */
+export const SCHLANKE_SETS: SetDef[] = [
+  set('graeber', 'Gräber-Trupp', ['flink', 'bohr', 'saeger', 'maulwurf', 'hammer'], { dmg: 0.1 }),
+  set('helfer', 'Helfer-Bande', ['frost', 'spreng', 'sammler', 'magier', 'jaeger'], { value: 0.1 }),
+  set('sonderlinge', 'Sonderlinge', ['riese', 'knirps', 'geist'], { speed: 0.05 }),
+  set('tiefenvolk', 'Tiefenvolk', ['kristall', 'stern'], { value: 0.1 }),
+  set('biss', 'Scharfer Biss', ['diamant', 'gluecksbiss', 'kette'], { dmg: 0.1 }),
+  set('nagelbrett', 'Nagel und Kugel', ['doppel', 'teiler', 'goldkugel', 'bombenkugel'], { bins: 0.1 }),
+  set('allerlei', 'Glück und Gold', ['goldblock', 'klee', 'schatz'], { shard: 0.1 }),
+  GROSS[GROSS.length - 1],
+];
+export const SETS: SetDef[] = SLIM ? SCHLANKE_SETS : GROSS;
 
 export const SET_OF: Record<string, SetDef> = {};
 for (const st of SETS) for (const c of st.cards) SET_OF[c] = st;
@@ -64,11 +77,11 @@ export function setOwned(st: SetDef, cards: Record<string, number>): number {
 export const SET_SHINY_MULT = 1.2;
 
 /** Summe aller Set-Boni (für stats.ts). `fused` = Fusionen je Karte (Shiny-Sets wirken stärker). */
-export function setBonuses(cards: Record<string, number>, fused?: Record<string, number>): Record<SetBonus, number> {
+export function setBonuses(cards: Record<string, number>, fused?: Record<string, number>, ersterLauf = false): Record<SetBonus, number> {
   const out: Record<SetBonus, number> = { dmg: 0, speed: 0, ore: 0, bins: 0, drop: 0, luck: 0, shard: 0, value: 0, kraft: 0 };
   for (const st of SETS) {
     const t = setTier(st, cards);
-    if (!t) continue;
+    if (!t || (SLIM && ersterLauf && st.id !== 'helden')) continue;
     const m = fused && st.cards.every(id => (fused[id] || 0) > 0) ? SET_SHINY_MULT : 1;
     for (const [k, v] of Object.entries(st.bonus) as [SetBonus, number][]) out[k] += v * t * m;
   }

@@ -33,7 +33,7 @@ import { COIN_TIERS, coinsEnabled, coinSplit, oreTxt, setCoinsEnabled } from './
 const COIN_COLOR = COIN_TIERS.map(t => t.color), COIN_NAME = COIN_TIERS.map(t => t.name);
 import { installCoinCss, numHtml } from './ui/coinart';
 import { isUnlocked } from './data/unlocks';
-import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
+import { computeOffline, andereFassung, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal, tidySections } from './ui/modal';
 import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
@@ -62,7 +62,7 @@ function drawRects(ctx: CanvasRenderingContext2D, r: number[]) {
   ctx.restore();
 }
 import { GpuLight } from './world/gpulight';
-import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
+import { openKernMenu, startHeldRun, wartendWeiter, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
@@ -87,7 +87,8 @@ import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
 import { initBankHud, updateBankHud } from './ui/werkbank';
-import { SLIM } from './data/schlank';
+import { fundEbene, schlafBroeckeln, schlafRisse, SLIM } from './data/schlank';
+import { openReise } from './ui/urende';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
 import { initDorfrunde, updateDorfrunde } from './ui/dorfrunde';
@@ -139,16 +140,19 @@ function applyOffline(s: GameState, now: number) {
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
   if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); Object.assign(s.gamble, raceOffline(s.gamble.raceT || 0, s.gamble.raceN || 0, r.seconds)); }
   // Runde 49: Forscher-Trupps ziehen weiter, ihre Kisten warten danach im Forscherhaus
-  if (isUnlocked(s, 'expedition')) {
+  if (!SLIM && isUnlocked(s, 'expedition')) {
     const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
     s.expRank.done += heim;
   }
+  // Schlanke Fassung (nach der ersten Stunde): das Gestein ist weiter gebröckelt, und goldene Risse warten
+  const weich = schlafBroeckeln(s, r.seconds), risse = schlafRisse(s, r.seconds);
+  if (weich > 1) { game?.forgetHard(); game?.klopf.warten(risse); }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
-  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0 });
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: !SLIM && isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0, weich, risse });
 }
 
 /** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
@@ -315,7 +319,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
 function confirmReset() {
   const p = openModal(`
     <h2>Wirklich alles löschen?</h2>
-    <p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>
+    ${andereFassung() ? `<p>${SLIM ? 'Dein ganzer Fortschritt in der schlanken Fassung wird gelöscht. Dein großes Spiel und die Einstellungen bleiben.' : 'Dein ganzer Fortschritt im großen Spiel wird gelöscht. Deine schlanke Fassung und die Einstellungen bleiben.'} <b>Das lässt sich nicht rückgängig machen.</b></p>` : SLIM ? '<p>Dein ganzer Fortschritt und die Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>' : '<p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>'}
     <p>Zum Bestätigen <b>RESET</b> eintippen:</p>
     <input id="resetword" autocomplete="off" spellcheck="false" style="font:inherit;font-size:20px;padding:6px 10px;width:12em">
     <div class="row" style="margin-top:14px"><button id="resetno" class="primary">Abbrechen</button><button id="resetyes" class="danger" disabled>Endgültig löschen</button></div>`);
@@ -334,6 +338,8 @@ function confirmReset() {
 
 /** Seit wann der Tab versteckt ist (0 = sichtbar). Solange zählt die Abwesenheit ab diesem Moment. */
 let awaySince = 0;
+/** Abwesenheiten, deren Lohn noch wartet, weil gerade ein Fenster offen ist: wer jetzt schließt oder neu lädt, bekommt sie beim nächsten Start. */
+const wartetSeit: number[] = [];
 /**
  * Runde 45 (Wunsch der Person: Upgrades je Ort): fährt die Kamera in einen anderen Bereich (Dorf/Mine/Plinko) und
  * bleibt dort kurz, zeigt die Leiste dessen Upgrades. Nur beim Wechsel, damit ein selbst gewählter Reiter bleibt.
@@ -360,7 +366,7 @@ function save() {
   game.saveField();
   // Runde 14: im versteckten Tab läuft das Spiel nicht weiter, das Speichern alle 10 s aber schon (gedrosselt).
   // Vorher rückte jedes dieser Speichern „zuletzt da“ auf jetzt vor: nach Stunden in einem anderen Tab gab es fast kein Offline-Erz.
-  saveLocal(game.s, awaySince || Date.now());
+  saveLocal(game.s, wartetSeit[0] || awaySince || Date.now());
 }
 
 function center(el: HTMLElement) {
@@ -388,6 +394,7 @@ async function start() {
   window.setInterval(musicProgress, 3000);
   game.onJukebox = () => openJukebox();
   game.onForscher = () => openForscher(game);
+  game.onReise = () => openReise(game);
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
@@ -614,9 +621,11 @@ async function start() {
     else if (awaySince) {
       const since = awaySince, back = Date.now();
       awaySince = 0;
+      wartetSeit.push(since);
       // Runde 14: ist gerade ein Fenster offen, kommt „Willkommen zurück“ danach (vorher ging die Offline-Zeit dann verloren)
       const later = () => {
         if (isModalOpen() || document.querySelector('.packstage')) { setTimeout(later, 500); return; }
+        wartetSeit.splice(wartetSeit.indexOf(since), 1);
         game.s.lastSave = since;
         applyOffline(game.s, back);
       };
@@ -668,15 +677,15 @@ async function start() {
     txt('ultracount', String(s.ultra));
     const f = game.field;
     txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m${s.kern.count > 0 ? ` · Kern ${kernDepth(s)} m` : ''}`);
-    layerBar.update(f, true);
+    layerBar.update(f, true, fundEbene(s, f.depth0, kernDepth(s)), s.run.etappe?.l === f.layer ? s.run.etappe.n : 0);
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
     const bonusN = s.store.bn || 0;
     txt('dropn', fmt(s.store.n + bonusN));
     txt('dropw', s.store.n + bonusN === 1 ? 'Kugel' : 'Kugeln');
     const auto = (game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto ${fmt(game.st.plinko.autoDrop)}/s` : '') + (bonusN ? ` · ${fmt(bonusN)} Willkommens-Kugeln` : '');
-    txt('dropval', (s.store.n ? `zusammen ${oreTxt(s.store.value, 'Erz-Wert')} · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
-    { const dv = $('dropval').textContent ?? ''; if (last.get('droptitle') !== dv) { last.set('droptitle', dv); $('drop').title = dv; } }
+    txt('dropval', (s.store.n ? `${oreTxt(s.store.value)}${game.st.plinko.autoDrop > 0 ? '' : ` · Platz ${fmt(cap)}`}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
+    { const dv = $('dropval').textContent ?? ''; if (last.get('droptitle') !== dv) { last.set('droptitle', dv); $('drop').title = s.store.n ? `Alle Kugeln zusammen sind ${oreTxt(s.store.value)} wert. Im Trichter ist Platz für ${fmt(cap)}.${auto}` : dv; } }
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', game.cinema.active);
@@ -688,7 +697,7 @@ async function start() {
     txt('stein', fmt(st));
     $('mat-kristall').hidden = !kr;
     txt('kristall', fmt(kr));
-    $('expmap').hidden = !isUnlocked(s, 'expedition');
+    $('expmap').hidden = SLIM || !isUnlocked(s, 'expedition');
     updateForscherHud(s);
     $('mat-holz').hidden = !holz && !game.st.build.ladder;
     $('mat-glibber').hidden = !gl;
@@ -729,6 +738,8 @@ async function start() {
   let lastT = performance.now();
   let hudT = 0;
   let holdSeen = false;
+  let wartend = SLIM && !!game.s.run.wartet; // vor „Lauf starten“ geschlossen: der neue Lauf wartet weiter
+  if (wartend) game.hold = true;
   // Leistung: Bildrate begrenzen (Standard 60, auch auf 144-Hz-Bildschirmen) und sparen, wenn das Fenster nicht aktiv ist
   const gate = new FrameGate();
   const crashes = new Map<string, number>();
@@ -750,6 +761,7 @@ async function start() {
     if (game.intro?.active) game.intro.tick(dt); // Runde 20: Intro beim ersten Start, das Spiel steht so lange still
     else if (game.hold) { // Runde 43: nach dem Kernbruch wartet der neue Lauf aufs Skillen
       if (isModalOpen()) holdSeen = true;
+      else if (wartend) { wartend = false; wartendWeiter(game); }
       else if (holdSeen) { holdSeen = false; startHeldRun(game); }
     } else if (dt > 0 && !debug?.run(dt)) {
       const sdt = dt * game.timeScale; // Erster Eindruck: Zeitlupe bei wichtigen ersten Momenten

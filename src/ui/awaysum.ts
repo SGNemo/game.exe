@@ -9,6 +9,9 @@ import { fmt, fmtTime } from '../format';
 import type { Game } from '../world/game';
 import { numHtml } from './coinart';
 import { logEntries, openLog } from './eventlog';
+import { bankOffen, DECKEN, deckenDurch, WECKEN } from '../data/schlank';
+import { kernDepth } from '../data/progress';
+import { loopCanvas } from './packs';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 
 let game: Game | null = null;
@@ -20,6 +23,8 @@ export interface OfflineInfo extends OfflineExtra {
   eff: number;
   /** Offline gezählt nur bis zu so vielen Stunden (nur gesetzt, wenn gekappt) */
   capH?: number;
+  /** Schlanke Fassung, ab Lauf 2: so viel weicher ist das Gestein, so viele goldene Risse warten */
+  weich?: number; risse?: number;
 }
 
 const snapNow = () => game ? takeSnap(game.s, game.crewSize()) : null;
@@ -75,6 +80,7 @@ export function showAwaySummary(awaySec: number, off?: OfflineInfo) {
         <p>Du warst <b>${fmtTime(awaySec)}</b> weg.${off ? ` Deine Krümel haben mit <b>${Math.round(off.eff)} %</b> Tempo weitergearbeitet.` : ' Deine Krümel waren fleißig.'}</p>
       </div>
     </div>
+    ${broeckelHtml(g, off)}
     ${tiles.length ? `<div class="awaytiles">${tiles.map((t, i) => tileHtml(t, i)).join('')}</div>`
       : '<div class="awayquiet">Es war ruhig im Stollen. Alles wartet auf dich.</div>'}
     ${highs.length ? `<h3 class="awayh3">Höhepunkte</h3><div class="awayhigh">${highs.map(e => `
@@ -90,9 +96,22 @@ export function showAwaySummary(awaySec: number, off?: OfflineInfo) {
     if (c) el.querySelector('.ai')!.appendChild(c);
     else if (el.dataset.icon === 'stone') el.querySelector('.ai')!.innerHTML = '<span class="matico stone big"></span>'; // Runde 37: Stein hat kein Sprite
   });
-  p.querySelector('#away-ok')!.addEventListener('click', () => { g.userActed(); closeModal(); });
+  p.querySelector('#away-ok')!.addEventListener('click', () => { g.userActed(); closeModal(); if (off?.weich && off.weich >= WEICH_AB) g.klopf.blockade(); });
   p.querySelector('#away-log')!.addEventListener('click', () => { g.userActed(); closeModal(); openLog(); });
+  p.querySelector('#away-hin')?.addEventListener('click', () => { g.userActed(); closeModal(); g.klopf.hin(); });
+  const ur = p.querySelector<HTMLElement>('.awayur i');
+  if (ur && hasAnim('urkruemel', 'schlaf')) ur.appendChild(loopCanvas('urkruemel', g.s.kern.count >= WECKEN ? 'wach' : 'schlaf', 2));
   countUp(p, tiles);
+}
+
+/** Ab so viel mal weicher zeigt es das Fenster, und die Kamera fährt danach hin. */
+const WEICH_AB = 1.15;
+/** Der Ur-Krümel hat mitgeholfen: sein Schnarchen macht den Berg mürbe (nach dem Ende klopft er selbst). */
+function broeckelHtml(g: Game, off?: OfflineInfo): string {
+  if (!off?.weich || off.weich < WEICH_AB) return '';
+  const wach = g.s.kern.count >= WECKEN, k = deckenDurch(g.s.run.maxDepth), wo = g.s.run.maxDepth >= kernDepth(g.s) ? 'unter euch' : k < DECKEN.length ? `bis zur ${k + 1}. Steindecke` : 'bis hinunter zum Kern';
+  return `<div class="awayur"><i aria-hidden="true"></i><div><b>${wach ? '„Ich war nur kurz unten, ein bisschen klopfen.“' : g.s.kern.count ? 'Er hat laut geschnarcht. Der ganze Berg hat gebebt.' : 'Da unten hat jemand laut geschnarcht. Der ganze Berg hat gebebt.'}</b>
+    <p>Das Gestein ${wo} ist jetzt <strong>${off.weich < 9.95 ? off.weich.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(off.weich)}-mal</strong> so weich.${off.risse ? ` Dazu ${off.risse === 1 ? 'wartet ein goldener Riss' : `warten ${off.risse} goldene Risse`} auf euch.` : ''}</p></div>${off.risse && bankOffen(g.s) ? '<button id="away-hin">Zum Riss</button>' : ''}</div>`;
 }
 
 function tileHtml(t: AwayTile, i: number): string {

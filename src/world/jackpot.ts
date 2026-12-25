@@ -13,6 +13,7 @@ import { sfx } from '../sfx';
 import { CoinShower } from './coinshower';
 import { glowPx } from './glow';
 import { outlined, LABEL_NEAR } from './label';
+import { SLIM } from '../data/schlank';
 import type { Game } from './game';
 
 const S = STUBE_SCALE;
@@ -61,7 +62,10 @@ export class JackpotPot {
     // Runde 43c: der volle Topf hat dazu einen Sachpreis (nur mit Grafik, Bot unverändert)
     let extra = '';
     if (full) {
-      if (potPrize(owns(s, 'skin:gold')) === 'skin') {
+      if (SLIM) { // kein Gem-Laden, also auch kein Aussehen, das man dort anlegen müsste
+        s.packs += 1; g.emitPack();
+        extra = ' · Extra-Pack!';
+      } else if (potPrize(owns(s, 'skin:gold')) === 'skin') {
         s.look.owned.push('skin:gold');
         extra = ' · Goldkrümel-Aussehen frei!';
         g.rewards?.toast({ text: 'Goldkrümel gewonnen!', sub: 'Neues Aussehen für deine Krümel: im Gem-Laden anlegen', color: '#ffd04d', life: 5 });
@@ -99,13 +103,14 @@ export class JackpotPot {
     const g = this.g, s = g.s, p = this.pos;
     if (!p) return;
     const ty = p.y - (JH + 14) * S;
-    if (this.askT > 0 && s.gems >= GOLD_COST && !g.dice.busy()) {
+    if (!SLIM && this.askT > 0 && s.gems >= GOLD_COST && !g.dice.busy()) {
       this.askT = 0;
       s.gems -= GOLD_COST;
       s.gamble.goldThrows = (s.gamble.goldThrows || 0) + 1;
       g.dice.start(true, true);
       return;
     }
+    if (SLIM) { g.float(p.x, ty, `Topf: ${oreTxt(this.value())} · 777 am Automaten leert ihn`, '#ffd166', 8); return; } // keine Gems
     if (g.dice.busy()) { g.float(p.x, ty, 'Erst den Wurf abwarten', '#e0c8a0', 8); return; }
     if (s.gems < GOLD_COST) {
       g.float(p.x, ty, `Topf: ${oreTxt(this.value())} · Goldwurf: ${GOLD_COST} Gems`, '#ffd166', 8);

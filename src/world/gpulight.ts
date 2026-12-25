@@ -91,10 +91,10 @@ precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D world, dark, mask, light, bloom;
 uniform vec2 size; uniform float tint, bloomK, darkAlpha, seed, vf;
 // Runde 56: Relief-Karte des Feldes (relief.ts), Lage in CSS-Pixeln: org = linke obere Ecke, zo = CSS-Pixel je Welt-Pixel
-uniform highp sampler2D relief, dirs; uniform vec2 org, css; uniform float zo, rel, boden, heiss;
+uniform highp sampler2D relief, dirs; uniform vec2 org, css; uniform float zo, rel, boden, heiss; uniform vec3 stimm;
 // Farbverlauf nach Helligkeit: kaltes Lila, Mauve, warmes Orange (in Glut-Höhlen Creme statt Orange)
 vec3 verlauf(float k){
-  vec3 kalt = vec3(1.0, 0.92, 1.5), mitte = vec3(1.22, 1.0, 1.14), warm = mix(vec3(1.28, 1.08, 0.84), vec3(1.18, 1.1, 0.98), heiss);
+  vec3 kalt = vec3(1.0, 0.92, 1.5) * stimm, mitte = vec3(1.22, 1.0, 1.14) * mix(vec3(1.0), stimm, 0.6), warm = mix(vec3(1.28, 1.08, 0.84), vec3(1.18, 1.1, 0.98), heiss);
   return k < 0.55 ? mix(kalt, mitte, smoothstep(0.15, 0.55, k)) : mix(mitte, warm, smoothstep(0.55, 0.95, k)); }
 float hell(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423) + seed); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -168,7 +168,7 @@ function isSoftware(gl: WebGL2RenderingContext): boolean {
 }
 
 /** Wo die Relief-Karte im Bild liegt (CSS-Pixel). boden = Höhe der Erdoberfläche, heiss = 0..1 Glut-Höhle. karte null = nur Farbverlauf. */
-export interface ReliefLage { karte: ReliefKarte | null; x: number; y: number; zoom: number; boden: number; heiss: number }
+export interface ReliefLage { karte: ReliefKarte | null; x: number; y: number; zoom: number; boden: number; heiss: number; /** Färbung der Schatten (Traum der schlanken Fassung) */ stimm?: readonly [number, number, number] }
 
 interface Target { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }
 
@@ -251,7 +251,7 @@ export class GpuLight {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       this.lightBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.light = this.data.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
       this.glowVao = gl.createVertexArray()!;
       gl.bindVertexArray(this.glowVao);
@@ -259,7 +259,7 @@ export class GpuLight {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       this.glowBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.glowData.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.glow = this.glowData.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
       this.rectVao = gl.createVertexArray()!;
@@ -268,7 +268,7 @@ export class GpuLight {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       this.rectBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.rectData.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.rect = this.rectData.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
       gl.bindVertexArray(null);
@@ -358,7 +358,7 @@ export class GpuLight {
       gl.uniform2f(gl.getUniformLocation(this.progs.light, 'view'), viewW, viewH);
       gl.bindVertexArray(this.lightVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
-      if (this.data.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+      if (this.data.byteLength > this.bufSize.light) gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.light = this.data.byteLength, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, n * 4);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
@@ -410,7 +410,7 @@ export class GpuLight {
         gl.uniform2f(gl.getUniformLocation(p, 'size'), lw, lh);
         gl.bindVertexArray(this.glowVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
-        if (this.glowData.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.glowData.byteLength, gl.DYNAMIC_DRAW);
+        if (this.glowData.byteLength > this.bufSize.glow) gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.glow = this.glowData.byteLength, gl.DYNAMIC_DRAW);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.glowData, 0, n * 8);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
@@ -441,7 +441,7 @@ export class GpuLight {
       gl.uniform2f(gl.getUniformLocation(p, 'size'), W, H);
       gl.bindVertexArray(this.rectVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
-      if (this.rectData.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.rectData.byteLength, gl.DYNAMIC_DRAW);
+      if (this.rectData.byteLength > this.bufSize.rect) gl.bufferData(gl.ARRAY_BUFFER, this.bufSize.rect = this.rectData.byteLength, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rectData, 0, nr * 8);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -495,6 +495,7 @@ export class GpuLight {
     gl.uniform1f(gl.getUniformLocation(p, 'zo'), relief?.zoom ?? 1);
     gl.uniform1f(gl.getUniformLocation(p, 'rel'), mitRelief ? 1 : 0);
     gl.uniform1f(gl.getUniformLocation(p, 'boden'), relief?.boden ?? 0);
+    { const s = relief?.stimm; gl.uniform3f(gl.getUniformLocation(p, 'stimm'), s?.[0] ?? 1, s?.[1] ?? 1, s?.[2] ?? 1); }
     gl.uniform1f(gl.getUniformLocation(p, 'heiss'), relief ? relief.heiss : -1); // -1 = kein Farbverlauf
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.activeTexture(gl.TEXTURE0);
@@ -502,6 +503,8 @@ export class GpuLight {
     return true;
   }
 
+  /** Größe der drei Puffer selbst merken: die Grafikkarte danach zu fragen hält das Bild an, bis sie alles Bisherige erledigt hat. */
+  private bufSize = { light: 0, glow: 0, rect: 0 };
   /** Relief-Karte hochladen: ganz (neues Feld) oder nur die geänderten Blöcke. */
   private ladeRelief(k: ReliefKarte) {
     const gl = this.gl!;

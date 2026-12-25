@@ -44,6 +44,10 @@ try {
         'Klangkristalle': (S, t, i, N) => { if (i % 5 === 0) S.sfx(N ? 'klang' : 'bell', [1, 1.125, 1.25, 1.5, 1.6667, 2][i % 6] * (N ? 1 : 0.75)); },
         'Gold steckt an': (S, t, i, N) => { if (i % 4 === 0) S.sfx(N ? 'gild' : 'coin', 0.9 + (i % 3) * 0.12); },
         'Weltenkraft': (S, t, i, N) => { if (i === 4) S.sfx(N ? 'kraft_amethyst' : 'chime'); if (i === 70) S.sfx(N ? 'kraft_glut' : 'chime'); if (i === 140) S.sfx(N ? 'kraft_tuerkis' : 'chime'); },
+        // Schlanke Fassung: weiche Stelle, Werkzeug, Steindecke (alt: wucht/milestone)
+        'Goldriss': (S, t, i, N) => { if (i % 30 === 2) S.sfx(N ? 'klopf' : 'wucht', N ? i / 30 | 0 : 0.85); },
+        'Werkzeug passt': (S, t, i, N) => { if (i % 30 === 2) { if (N) S.sfx('passt'); S.sfx(N ? 'einspann' : 'milestone'); } },
+        'Steindecke bricht': (S, t, i, N) => { if (i === 2 || i === 100) S.sfx(N ? 'deckenbruch' : 'wucht', N ? 1 : 0.85); },
         'Pack legendär': (S, t, i) => { if (i < 12) S.packSfx('rip', 1, 'gold'); if (i === 14) S.packSfx('ripdone', 1, 'gold'); if (i === 30) S.packSfx('swell', 1.5); if (i === 60) S.packSfx('legendary'); if (i === 100) S.packSfx('sparkle'); },
       };
       for (const [name, fn] of Object.entries(SCENES)) {

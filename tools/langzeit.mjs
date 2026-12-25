@@ -3,7 +3,7 @@
 // Heap, Leinwände (Anzahl und Megapixel), DOM-Knoten, Horcher, Prozess-Speicher, Spielstand, Rechen- und Zeichenzeit.
 //
 //   npx vite build --minify false && node tools/langzeit.mjs --stand=<spielstand.json> [--stunden=12] [--dist=dist]
-//   [--sek=5] Spielsekunden je Bild · [--fenster] öffnet zwischendurch Fenster · [--snap] Heap-Abzug am Anfang und Ende
+//   [--sek=5] Spielsekunden je Bild · [--schlank] Stand der schlanken Fassung · [--fenster] öffnet zwischendurch Fenster · [--snap] Heap-Abzug am Anfang und Ende
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, createWriteStream } from 'node:fs';
@@ -46,13 +46,13 @@ if (!flag('malen')) await page.addInitScript(() => {
     const o = P[k]; P[k] = function (...a) { if (this.canvas.isConnected || this.canvas.width * this.canvas.height > 2e6) return; return o.apply(this, a); };
   }
 });
-await page.addInitScript(([sv, ver, mute]) => {
+await page.addInitScript(([sv, ver, mute, schlank]) => {
   if (sessionStorage.getItem('kb-lang')) return;
   sessionStorage.setItem('kb-lang', '1');
   localStorage.clear();
-  const o = { 'kruemelbruch-save': sv, 'kb-seen-version': ver, 'kb-tips': '0', 'kb-gfx': '"sharp"', 'kb-cinema': '0', 'kb-fps': '0', 'kb-away-save': 'false', 'kb-boon-auto': 'true', ...(mute ? { [mute]: '1' } : {}) };
+  const o = { [schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save']: sv, ...(schlank ? { 'kb-fassung': 'schlank' } : {}), 'kb-seen-version': ver, 'kb-tips': '0', 'kb-gfx': '"sharp"', 'kb-cinema': '0', 'kb-fps': '0', 'kb-away-save': 'false', 'kb-boon-auto': 'true', ...(mute ? { [mute]: '1' } : {}) };
   for (const k in o) localStorage.setItem(k, o[k]);
-}, [JSON.stringify(save), version, flag('ton') ? '' : 'kruemelbruch-mute']);
+}, [JSON.stringify(save), version, flag('ton') ? '' : 'kruemelbruch-mute', flag('schlank')]);
 let errors = 0;
 const err = m => { if (++errors <= 8) console.error('Fehler:', m); };
 page.on('pageerror', e => err(e.message));

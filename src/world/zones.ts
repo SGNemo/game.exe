@@ -164,7 +164,7 @@ export class ZoneFx {
       a.cells = [c]; a.front = [c]; this.lavaSet = new Set([c]);
     }
     this.active = a;
-    if (rar.id === 'normal') g.banner = { text: def.name, sub: def.sub, life: 3, color: def.color };
+    if (rar.id === 'normal') g.banner = { text: def.name, sub: def.sub, life: 3, color: def.color, art: 'ereignis' };
     else {
       // seltene Ereignisse: Seltenheit im Titel, in ihrer Farbe, länger zu sehen; ab Episch ein Leucht-Ring übers Feld
       g.banner = { text: `${rar.name}: ${def.name}!`, sub: `${def.sub} · dauert länger, wirkt stärker`, life: rar.id === 'selten' ? 3.5 : 4.5, color: rar.color };

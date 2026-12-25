@@ -274,7 +274,7 @@ const GLOW: Record<string, [string, number]> = {
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
   ...KERN_GLOW,
   ...DEEP_GLOW,
-  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
+  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 5], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
 
 /** Deterministischer Hash (gleiches Feld = gleiche Deko, auch nach Neuladen). */
