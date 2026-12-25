@@ -48,7 +48,7 @@ function deckeHtml(game: Game): string {
   if (s.run.maxDepth >= kernDepth(s)) return `<div class="wbdecke"><i data-ur></i><b>Ihr seid beim Ur-Krümel</b> <span class="dim">Alle Decken sind durch</span><p>Brecht jetzt den Kern.${s.kern.count ? ' Darunter liegt Urgestein, dort geht es kaum weiter.' : ''}</p></div>`;
   if (k >= DECKEN.length) return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}"><i data-ur></i><b>Die Schale</b> <span class="dim">Nur sie trennt euch noch vom Ur-Krümel</span><p>${schw}</p>${vorarbeit}</div>`;
   return `<div class="wbdecke" style="--tc:${TAG_COLOR[t]}">
-    <i data-ur></i><b>${DECKE_NAME[t]}</b> <span class="dim">Steindecke ${k + 1} von ${DECKEN.length} · ${fehlt > 0 ? `noch ${Math.ceil(fehlt)} m` : 'ihr steht darauf'}</span>
+    <i data-ur></i><b>${DECKE_NAME[t]}</b> <span class="dim">Steindecke ${k + 1} von ${DECKEN.length} · ${fehlt > 0 ? `noch ${Math.ceil(fehlt)} m bis dorthin` : 'ihr steht darauf'}</span>
     <p>${DECKE_TIPP[t]} ${schw}</p>
     ${vorarbeit}
     <p>Dahinter: <strong>${s.kern.count ? `weiches Gestein und ${geschenkVon(b)} Gratis-Stufen` : HINTER[k][1]}</strong></p></div>`;
