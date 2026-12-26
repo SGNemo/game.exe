@@ -738,7 +738,7 @@ async function start() {
   // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
   const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
   const tempo = debug || testFassung() ? new TestTempo(game) : null;
-  const tempoLauf = (dt: number) => { try { return !!tempo?.run(dt); } catch (e) { noteCrash('logik', e); return true; } };
+  const tempoLauf = (dt: number) => { if (tempo) guide.mal = tempo.mal; try { return !!tempo?.run(dt); } catch (e) { noteCrash('logik', e); return true; } };
   let lastT = performance.now();
   let hudT = 0;
   let holdSeen = false;

@@ -127,7 +127,7 @@ export class TutorialGuide {
       this.place();
       return;
     }
-    if ((this.waitT -= dt) > 0) {
+    if ((this.waitT -= dt * this.mal) > 0) {
       if (this.waitT > CARD_GAP - NEU_GAP) return;
       const n = nextTip(s);
       if (!n || !this.dringend(n)) return;
@@ -142,6 +142,9 @@ export class TutorialGuide {
     this.srcWait = 0;
     this.show(t, false);
   }
+
+  /** Test-Tempo: Pausen zwischen Karten laufen mit, sonst kämen Erklärungen im Zeitraffer zu spät. */
+  mal = 1;
 
   /** Freischaltung ist schon da, ihre Erklärung fehlt noch. */
   private dringend(t: TipDef): boolean { return t.kind === 'neu' && UNLOCK_IDS.has(t.id) && isUnlocked(this.game.s, t.id); }
