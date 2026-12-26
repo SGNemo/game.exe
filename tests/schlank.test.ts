@@ -77,7 +77,7 @@ describe('Schlanke Fassung', () => {
     expect(S.deckeMult({ ...b, eq: ['gabel'] }, 0)).toBe(1);
   });
   it('Spielstand behält die Werkbank', () => {
-    const s = St.newState(); S.bankOf(s).eq = ['hammer']; s.run.bank!.lv.hammer = 3;
+    const s = St.newState(); S.bankOf(s).eq = ['hammer']; s.run.bank!.lv.hammer = 3; s.run.bank!.hoch = 3;
     const t = St.deserialize(St.serialize(s))!;
     expect(t.run.bank).toEqual(s.run.bank);
     expect(S.fixBank({ eq: ['quatsch', 'hammer', 'hammer'], lv: { x: 2 } })!.eq).toEqual(['hammer']);
@@ -185,7 +185,7 @@ describe('Schlanke Fassung', () => {
     expect(s.kern.misch!.length).toBeGreaterThan(20);
     expect(St.deserialize(St.serialize(s))!.kern.misch).toEqual(s.kern.misch);
     const b = { ...S.newBank(4), eq: ['hammer'], durch: 5, traum: 'geschenk+klopf' };
-    expect(S.stufenPreis(b)).toBe(Infinity); expect(S.klopfPause(b)).toBe(90);
+    expect(S.stufenPreis(b)).toBe(Infinity); expect(S.klopfPause(b)).toBe(150);
     expect(S.fixMischungen(['riese+gewusel', 'quatsch', 'riese+winter'])).toEqual(['riese+winter']);
   });
   it('unter dem Kern bremst ab Lauf 2 Urgestein, bis zum Kern ändert sich nichts', () => {
@@ -297,5 +297,18 @@ describe('Schlanke Fassung', () => {
     expect(S.kaefigeDa(s)).toBe(true);
     expect(fundText(0.14, 1)).toBe('Fund in 6 %');
     expect(fundText(0.14, 2)).toBe('');
+  });
+});
+
+describe('Gratis-Stufen', () => {
+  it('heben nur schwächere Werkzeuge bis zur höchsten bezahlten Stufe', () => {
+    const b = S.newBank(1); b.frei = 3; b.hoch = 2; b.lv = { hammer: 2, fass: 1 };
+    expect(S.gratisDarf(b, 'hammer')).toBe(false);
+    expect(S.gratisDarf(b, 'fass')).toBe(true);
+    b.traum = 'geschenk';
+    expect(S.gratisDarf(b, 'hammer')).toBe(true);
+  });
+  it('alte Spielstände bekommen ihre höchste Stufe', () => {
+    expect(S.fixBank({ eq: [], lv: { hammer: 5 }, n: 4, frei: 2 })!.hoch).toBe(5);
   });
 });

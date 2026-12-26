@@ -11,30 +11,19 @@ import { drawPixelRing } from './pixelfx';
 import type { Game } from './game';
 
 export const KLOPF_COL = '#ffcf6a';
-/** Riss: offene Spalte voller Gold. o = Gold, g = dunkles Gold, h = hell, w = Kern */
+/** Riss: offene Spalte voller Gold, passt in EINEN Block (Wunsch der Person). o = Gold, g = dunkles Gold, h = hell, w = Kern */
 const RISS = withOutline([
-  '............o...',
-  '...........oh...',
-  '...........h....',
-  '..........oh....',
-  '.........oh.....',
-  '.........hho....',
-  '..........hw....',
-  '.o.......ohw....',
-  '..go.....hwh....',
-  '...gho..ohwo....',
-  '.....hhohwh.....',
-  '......ohwwo.....',
-  '.......hwh......',
-  '......ohwhog....',
-  '......hwh..hoo..',
-  '.....ohwo....go.',
-  '.....hwh........',
-  '......hho.......',
-  '.......hh.......',
-  '......oh........',
-  '.....go.........',
-  '.....g..........',
+  '.......o..',
+  '......oh..',
+  '......h...',
+  '.o...ohg..',
+  '..go.hw...',
+  '...hhwo...',
+  '....whog..',
+  '...ohw..o.',
+  '...hh.....',
+  '..oh......',
+  '..g.......',
 ]);
 /** Kleiner Hammer, erhoben und beim Klopfen: s = Stahl, l = Licht, d = Schatten, b/c = Stiel */
 const HAMMER = [withOutline([
@@ -134,6 +123,19 @@ export class Klopfstelle {
     const [x, y] = this.g.field.center(z);
     this.g.focusRect([x - 130, y - 75, x + 130, y + 75]);
   }
+  /** Grenzt an festen Fels oder steht (fast) allein? Dort sähe der Riss aus, als säße er im Fels. */
+  private amFels(i: number): boolean {
+    const f = this.g.field, x = i % f.cols, y = Math.floor(i / f.cols);
+    let stein = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || X >= f.cols || Y < 0 || Y >= f.rows) continue;
+      const j = f.at(X, Y);
+      if (f.solid[j]) return true;
+      if (f.isAlive(j)) stein++;
+    }
+    return stein < 2;
+  }
   /** Der zäheste freie Block, am liebsten dort, wo man gerade hinschaut. */
   private platz(): number {
     const g = this.g, f = g.field;
@@ -141,7 +143,8 @@ export class Klopfstelle {
     for (const i of g.exposed()) {
       if (!f.isAlive(i) || f.solid[i] || f.isLocked(i) || f.special[i] || g.fog?.hidden(i)) continue;
       const [x, y] = f.center(i);
-      const w = Math.log(1 + f.effHp(i)) + (f.decke(i) >= 0 ? 4 : 0) + (!g.headless && g.inView(x, y, -BLOCK) ? 30 : 0) - Math.abs(x - f.left - f.width / 2) / f.width;
+      let w = Math.log(1 + f.effHp(i)) + (f.decke(i) >= 0 ? 4 : 0) + (!g.headless && g.inView(x, y, -BLOCK) ? 30 : 0) - Math.abs(x - f.left - f.width / 2) / f.width;
+      if (this.amFels(i)) w -= 60; // lieber mitten im grabbaren Gestein als neben festem Fels oder als einzelner Block
       if (w > wert) { wert = w; best = i; }
     }
     return best;
@@ -155,7 +158,7 @@ export class Klopfstelle {
     const t = g.time - p.t, f = g.field;
     if (p.f !== f || t < 0 || t > SPRUNG_SEC) { this.sprung = null; return; }
     const vor = Math.min(1, t / 0.32), glut = Math.max(0, 1 - Math.max(0, t - 0.32) / (SPRUNG_SEC - 0.32));
-    const fest = (x: number, y: number) => { const cx = Math.floor((x - f.left) / BLOCK), cy = Math.floor(y / BLOCK); const i = cx >= 0 && cx < f.cols && cy >= 0 && cy < f.rows ? f.at(cx, cy) : -1; return i >= 0 && f.isAlive(i) && !g.fogAt(x, y); };
+    const fest = (x: number, y: number) => { const cx = Math.floor((x - f.left) / BLOCK), cy = Math.floor(y / BLOCK); const i = cx >= 0 && cx < f.cols && cy >= 0 && cy < f.rows ? f.at(cx, cy) : -1; return i >= 0 && f.isAlive(i) && !f.solid[i] && !g.fogAt(x, y); };
     // zwei Durchgänge: erst der dunkle Rand aller Wege, dann das Gold; in der Mitte dick, außen fein
     for (const rand of [true, false]) for (const w of p.wege) {
       const n = Math.ceil(w.length * vor);
@@ -173,7 +176,7 @@ export class Klopfstelle {
     }
     ctx.globalAlpha = 1;
     // der Hammer steht nach dem Schlag noch einen Augenblick im Stein
-    if (t < 0.16) { const m = ausRaster(HAMMER[1]), n = this.gross(); ctx.drawImage(m, Math.round(p.x + 3 * n), Math.round(p.y - 6 * n), m.width * n, m.height * n); }
+    if (t < 0.16) { const m = ausRaster(HAMMER[1]), n = 1; ctx.drawImage(m, Math.round(p.x + 3 * n), Math.round(p.y - 6 * n), m.width * n, m.height * n); }
     if (!p.stein && t > 0.3) { // an den Enden platzen Splitter ab
       p.stein = true;
       for (const w of p.wege) { const [ex, ey] = w[w.length - 1]; if (fest(p.x + ex, p.y + ey)) g.push({ k: 'chunk', x: p.x + ex, y: p.y + ey, vx: ex * 1.6, vy: -40 + ey, life: 0.9, max: 1, color: '#d99a3c', size: 3, h: 2, rim: '#2a1630', shine: '#ffcf6a', grav: 420 }); }
@@ -198,43 +201,43 @@ export class Klopfstelle {
   }
   private da(x: number, y: number): boolean {
     if (this.zelle < 0) return false;
-    const [cx, cy] = this.g.field.center(this.zelle), r = BLOCK * 0.75 * this.gross();
+    const [cx, cy] = this.g.field.center(this.zelle), r = BLOCK * (this.g.zoom < 2 ? 1.25 : 0.75);
     return Math.abs(x - cx) < r && Math.abs(y - cy) < r;
   }
   click(x: number, y: number): boolean { return this.da(x, y) && this.triff(); }
   hover(x: number, y: number): boolean { return (this.maus = this.da(x, y)); }
 
-  /** Weit weg doppelt so groß, sonst findet man sie nicht. */
-  private gross() { return this.g.zoom < 2 ? 2 : 1; }
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g;
     this.renderSprung(ctx);
     if (this.zelle < 0 || g.fog.hidden(this.zelle)) return;
     const [x, y] = g.field.center(this.zelle);
     if (!g.inView(x, y, 40)) return;
-    const b = ausRaster(RISS), n = this.gross(), w = b.width * n, h = b.height * n;
+    const b = ausRaster(RISS), n = 1, w = b.width * n, h = b.height * n;
     ctx.drawImage(b, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
     // Goldstaub steigt langsam auf
-    for (let i = 0; i < 4; i++) {
-      const t = (g.time * 0.35 + i * 0.27) % 1;
+    for (let i = 0; i < 2; i++) {
+      const t = (g.time * 0.2 + i * 0.5) % 1;
       ctx.globalAlpha = 0.9 * Math.sin(t * Math.PI); ctx.fillStyle = i % 2 ? '#ffcf6a' : '#d99a3c';
       ctx.fillRect(Math.round(x + (((i * 7) % 13) - 6 + Math.sin(t * 5 + i) * 1.5) * n), Math.round(y - (2 + t * 13) * n), n, n);
     }
     ctx.globalAlpha = 1;
-    // der Hammer klopft zweimal und ruht dann: hier darf man selbst ran
-    const t = (g.time % 2.4) / 2.4, zu = this.maus || (t > 0.1 && t < 0.18) || (t > 0.3 && t < 0.38), m = ausRaster(HAMMER[zu ? 1 : 0]);
-    ctx.drawImage(m, Math.round(x + (zu ? 3 : 5) * n), Math.round(y - (zu ? 6 : 15) * n), m.width * n, m.height * n);
-    if (this.maus) { ctx.fillStyle = KLOPF_COL; ctx.globalAlpha = 0.9; drawPixelRing(ctx, x, y, 13 * n); ctx.globalAlpha = 1; }
+    // Hammer und Ring nur unter der Maus: von allein bleibt die Stelle ein stiller Riss mit warmem Schein
+    if (this.maus) {
+      const m = ausRaster(HAMMER[g.time % 0.9 < 0.2 ? 1 : 0]);
+      ctx.drawImage(m, Math.round(x + 4), Math.round(y - 13));
+      ctx.fillStyle = KLOPF_COL; ctx.globalAlpha = 0.9; drawPixelRing(ctx, x, y, 11); ctx.globalAlpha = 1;
+    }
     // die ersten Male steht dabei, was zu tun ist, danach nur unter der Maus
-    if (!this.maus && deckenDurch(g.s.totals.maxDepth || 0) >= 2) return;
+    if (!this.maus && deckenDurch(g.s.totals.maxDepth || 0) >= 1) return;
     ctx.font = '7px Silkscreen, monospace'; ctx.textAlign = 'center';
-    outlined(ctx, this.maus ? 'Klopfen!' : 'weiche Stelle', x, y - 5 - 16 * n);
+    outlined(ctx, this.maus ? 'Klopfen!' : 'weiche Stelle', x, y - 17);
   }
   light(c: CanvasRenderingContext2D) {
     const p = this.sprung, alt = p ? this.g.time - p.t : 9;
     if (p && alt < SPRUNG_SEC) glow(c, p.x, p.y, 40 + 30 * Math.min(1, alt / 0.32), '255,196,100', 0.36 * (1 - alt / SPRUNG_SEC));
     if (this.zelle < 0 || this.g.fog.hidden(this.zelle)) return;
     const [x, y] = this.g.field.center(this.zelle);
-    if (this.g.inView(x, y, 40)) glow(c, x, y, 34, '255,200,110', 0.24);
+    if (this.g.inView(x, y, 40)) glow(c, x, y, 24, '255,200,110', 0.2);
   }
 }

@@ -1263,6 +1263,8 @@ export class Game {
   camAt() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
   hasCamGoal() { return !!this.camGoal; }
   /** Kino-Modus noch nicht starten (Nahansicht offen, dort läuft gerade etwas). */
+  /** Test-Tempo (ui/tempo.ts): zu viel gezählte Sekunden ohne Eingabe wieder abziehen. */
+  idleBack(sec: number) { if (this.idleT > 0) this.idleT = Math.max(0, this.idleT - Math.max(0, sec)); }
   holdIdle() { this.idleT = Math.min(this.idleT, 0); }
   /** Zuletzt selbst gezogen oder per Mausrad/Knopf gezoomt (Spielzeit). */
   private touchT = -99;

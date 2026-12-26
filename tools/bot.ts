@@ -316,7 +316,7 @@ function await_bank() {
   const b = S.bankOf(s), da = S.WERKZEUGE.filter(w => S.werkzeugDa(s, w)), n = S.plaetze(S.deckenDurch(s.run.maxDepth), b);
   if (BANK === 'planlos') {
     for (const w of da) if (b.eq.length < n) S.einspannen(s, w.id);
-    while (b.frei > 0 || S.stufenPreis(b) <= s.ore) S.stufeKaufen(s, da[bankI++ % da.length].id);
+    for (let leer = 0; leer < da.length;) leer = S.stufeKaufen(s, da[bankI++ % da.length].id) ? 0 : leer + 1;
   } else {
     const k = S.deckenDurch(s.run.maxDepth), t = S.schwaechen(b, k)[0], f = g.field;
     let band = 0, rest = 0;
@@ -330,7 +330,8 @@ function await_bank() {
     const want = vorDecke ? [...passt, ...grab, ...da] : [passt[0], ...(n > 1 ? erz.filter(w => w.tag === t).concat(erz) : []).slice(0, Math.max(1, n - 2)), ...passt, ...grab, ...da];
     b.eq = [...new Set(want.filter(Boolean).map(w => w.id))].slice(0, n);
     const lead = b.eq.filter(id => S.WERKZEUG_BY_ID[id].tag === t);
-    while (b.frei > 0 || S.stufenPreis(b) <= s.ore * 0.6) { const id = (lead.length ? lead : b.eq).sort((x, y) => (b.lv[x] || 0) - (b.lv[y] || 0))[0]; if (!S.stufeKaufen(s, id)) break; }
+    while (b.frei > 0 || S.stufenPreis(b) <= s.ore * 0.6) { const id = (lead.length ? lead : b.eq).sort((x, y) => (b.lv[x] || 0) - (b.lv[y] || 0))[0]; if (!S.gratisDarf(b, id) && S.stufenPreis(b) > s.ore * 0.6) break; if (!S.stufeKaufen(s, id)) break; }
+    for (const id of b.eq) while (S.gratisDarf(b, id) && S.stufeKaufen(s, id)); // was übrig ist, zieht die anderen nach
   }
   g.refreshStats();
 }
