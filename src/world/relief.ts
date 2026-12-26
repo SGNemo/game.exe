@@ -59,6 +59,8 @@ export interface ReliefQuelle {
   /** 0 = offen, 1 = Gestein (mit Brocken), 2 = fester Fels (eigenes Bild, nur Kante und Abfall) */
   zelle(x: number, y: number): number;
   gestein(x: number, y: number): string;
+  /** Breite (px) der Gesteins-Zunge über der Feld-Kante in Feld-Höhe y (0 = links, 1 = rechts) */
+  lippe?(seite: 0 | 1, y: number): number;
   art(x: number, y: number): number;
   /** Lage im ganzen Untergrund, damit Brocken über Ebenen-Grenzen weiterlaufen */
   ox: number; oy: number;
@@ -123,11 +125,18 @@ export class ReliefKarte {
   private block(q: ReliefQuelle, mx: number, my: number) {
     const cx = mx - RAND, d = this.daten, W = this.w, o = this.tmp;
     const z = q.zelle(cx, my);
-    if (!z) {
+    // Zunge: am Feldrand ragt das Gestein ein paar Pixel in die offene Zelle und bekommt dort dasselbe Relief
+    const rand = !!q.lippe && (cx <= 2 || cx >= q.cols - 3), seite = cx <= 2 ? 0 : 1;
+    // Breiten zwei Blöcke nach oben und unten einmal vorweg (sonst für jeden Pixel neu)
+    const br5: number[] = [];
+    if (rand) for (let y = -2 * BLOCK; y < 3 * BLOCK; y++) br5.push(q.lippe!(seite, my * BLOCK + y));
+    const amRand = seite === 0 ? 0 : q.cols - 1;
+    const lipp = !z && (cx === 0 || cx === q.cols - 1) && !!q.lippe;
+    if (!z && !lipp) {
       for (let y = 0; y < BLOCK; y++) { const p = ((my * BLOCK + y) * W + mx * BLOCK) * 4; d.fill(0, p, p + BLOCK * 4); }
       return;
     }
-    const st = stilVon(q.gestein(cx, my)), art = q.art(cx, my) << 6;
+    const st = stilVon(q.gestein(cx, my)), art = (lipp ? 1 : q.art(cx, my)) << 6;
     const luft: number[] = [];
     for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (my + v >= 0 && my + v < q.rows && q.zelle(cx + u, my + v) === 0) luft.push(u * BLOCK, v * BLOCK);
     const gx = q.ox * BLOCK + cx * BLOCK, gy = q.oy * BLOCK + my * BLOCK;
@@ -135,14 +144,22 @@ export class ReliefKarte {
       // Abstand zum nächsten Gang und Richtung dorthin
       let best = 1e9, ax = 0, ay = 0;
       for (let k = 0; k < luft.length; k += 2) {
-        const lx = luft[k], ly = luft[k + 1];
-        const dx = x < lx ? lx - x : x >= lx + BLOCK ? lx + BLOCK - 1 - x : 0, dy = y < ly ? ly - y : y >= ly + BLOCK ? ly + BLOCK - 1 - y : 0;
+        const ly = luft[k + 1];
+        let lx = luft[k], br = BLOCK;
+        if (rand) {
+          const b = cx + lx / BLOCK === amRand ? br5[2 * BLOCK + Math.max(ly, Math.min(ly + BLOCK - 1, y))] : 0;
+          br -= b;
+          if (!seite) lx += b;
+          if (br <= 0) continue;
+        }
+        const dx = x < lx ? lx - x : x >= lx + br ? lx + br - 1 - x : 0, dy = y < ly ? ly - y : y >= ly + BLOCK ? ly + BLOCK - 1 - y : 0;
         const e = dx * dx + dy * dy;
         if (e < best) { best = e; ax = dx; ay = dy; }
       }
+      if (lipp && best === 0) { const p = ((my * BLOCK + y) * W + mx * BLOCK + x) * 4; d[p] = d[p + 1] = d[p + 2] = d[p + 3] = 0; continue; }
       const ab = Math.sqrt(best);
       let nx = 0, ny = 0, korn = 0.5, licht = eindringen(ab);
-      if (z === 1) {
+      if (z === 1 || lipp) {
         brocken(gx + x, gy + y, st, o);
         nx = o.nx; ny = o.ny; korn = o.korn;
         if (o.fuge && ab > 2) licht *= st.fuge;

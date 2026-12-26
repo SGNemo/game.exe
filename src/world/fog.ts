@@ -23,9 +23,10 @@ export const FOG_CAP = 6;
  * Größte Deckkraft ganz weit weg. Runde 31: nicht mehr ganz schwarz (neues Feld wirkte kaputt). Runde 32 (Person:
  * zu viel sichtbar): wieder fast dicht, nur die Form ist ganz dunkel zu erahnen.
  */
-export const FOG_FAR = 0.95;
+export const FOG_FAR = 0.97;
+/** 26.12. (Person: man sieht die bedeckten Blöcke zu schnell): nur der freigelegte Block ist klar, schon der nächste liegt fast im Dunkeln. */
 /** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich ins Dunkle; Wunsch der Person: einen Block früher). */
-export const FOG_ALPHA = [0, 0, 0.55, 0.84, 0.92, FOG_FAR, FOG_FAR];
+export const FOG_ALPHA = [0, 0, 0.82, 0.94, FOG_FAR, FOG_FAR, FOG_FAR];
 
 /**
  * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
@@ -72,7 +73,9 @@ export const LIGHT_MAX_DIST = 1;
  * Runde 32 (Person: hinter dem Nebel schienen Fackeln, Stege, Truhen durch): Licht lichtet nur den Rand am Aufgedeckten
  * (Abstand bis hier), nie tiefer – sonst leuchtet eine Fackel am Schluchtrand das ganze Areal dahinter aus.
  */
-export const LIGHT_REACH_DIST = 3;
+export const LIGHT_REACH_DIST = 2;
+/** 26.12.: Licht hellt verdeckte Blöcke nur etwas auf, es deckt sie nicht mehr auf (über der Grenze von `hidden`). */
+export const LIGHT_COVERED = 0.64;
 
 /**
  * Deckkraft-Deckel je Zelle durch Licht (1 = kein Licht, 0 = ganz hell).
@@ -99,6 +102,7 @@ export function lightReveal(cols: number, rows: number, dist: Uint8Array, lights
         a = a * a * (3 - 2 * a); // weich
         const i = y * cols + x;
         if (dist[i] > LIGHT_REACH_DIST) continue;
+        if (dist[i] > 1 && a < LIGHT_COVERED) a = LIGHT_COVERED;
         if (a < o[i]) o[i] = a;
       }
     }
