@@ -48,7 +48,7 @@ function versionFiles(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: process.env.ASSETS_DIR || 'assets',
-  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo'), __SONGS__: JSON.stringify(SONGS) },
+  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo'), __TESTFASSUNG__: String(!!process.env.TESTFASSUNG), __SONGS__: JSON.stringify(SONGS) },
   plugins: [langPlugin(), versionFiles()],
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', assetsDir: 'js', target: 'es2022',
     rollupOptions: { output: { assetFileNames: (a) => (a.names?.[0]?.endsWith('.webm') ? 'songs' : 'js') + '/[name]-[hash][extname]' } } },

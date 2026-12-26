@@ -71,7 +71,7 @@ export function deckeAt(depth: number): number {
 /** Direkt hinter einer Decke ist das Gestein so viel weicher; bis zur nächsten Decke steigt es wieder auf normal. */
 export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
-export const ABSCHNITT_HP = [3.5, 12, 14, 12, 30, 200, 700, 330];
+export const ABSCHNITT_HP = [19, 212, 185, 50, 34, 200, 700, 330]; // vorn 3.5, 12, 14, 12: da kam in 6 min das halbe Spiel auf einmal (Wunsch der Person: erst kennenlernen)
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
 export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 100, 14]; // zuletzt 38: der Rest vor dem Kern fraß ohne Klicks ein Drittel des Laufs
 export const DECKE_SPAETER = 0.5;
@@ -144,6 +144,8 @@ export interface BankState {
   n: number;
   /** Gratis-Stufen, die noch verteilt werden dürfen */
   frei: number;
+  /** höchste bezahlte Stufe eines Werkzeugs: bis dorthin ziehen Gratis-Stufen die anderen nach, weiter geht es nur mit Erz */
+  hoch?: number;
   /** so viele Decken sind schon gefeiert (Geschenk vergeben) */
   durch: number;
   /** Einschmelzen: einmal je durchbrochener Decke */
@@ -167,7 +169,7 @@ export interface BankState {
 export const traeumt = (b: BankState | undefined, id: string) => !!b?.traum && b.traum.split('+').includes(id);
 export const newBank = (seed = Math.floor(Math.random() * 1e6)): BankState => ({ eq: [], lv: {}, n: 0, frei: 0, durch: 0, schmelz: 0, seed });
 export function bankOf(s: GameState): BankState {
-  if (!s.run.bank) { s.run.bank = newBank(); geschenkeEinrichten(s); s.run.bank.frei += fixTraeume(s.kern?.traum).length + Math.floor(fixMischungen(s.kern?.misch).length / MISCH_JE); }
+  if (!s.run.bank) { s.run.bank = newBank(); geschenkeEinrichten(s); s.run.bank.frei += fixTraeume(s.kern?.traum).length + Math.floor(fixMischungen(s.kern?.misch).length / MISCH_JE); s.run.bank.hoch = s.run.bank.frei; }
   return s.run.bank;
 }
 /** Die Werkbank kommt, sobald die erste Decke in Sicht ist. */
@@ -194,15 +196,20 @@ export const stufenPreis = (b: BankState) => traeumt(b, 'geschenk') ? Infinity :
 export const GESCHENK = 2;
 export const geschenkVon = (b?: BankState) => (traeumt(b, 'geschenk') ? GESCHENK_TRAUM : GESCHENK);
 
+/** Gratis-Stufen (auch eingeschmolzene) heben ein Werkzeug nur bis zur höchsten bezahlten Stufe: Das stärkste kostet immer Erz. */
+export const gratisDarf = (b: BankState, id: string) => b.frei > 0 && (traeumt(b, 'geschenk') || (b.lv[id] || 0) < (b.hoch || 0));
+/** So viele Gratis-Stufen lassen sich gerade setzen (für die Zahl am Knopf). */
+export const gratisFrei = (s: GameState) => { const b = bankOf(s); return traeumt(b, 'geschenk') ? b.frei : Math.min(b.frei, WERKZEUGE.filter(w => werkzeugDa(s, w)).reduce((a, w) => a + Math.max(0, (b.hoch || 0) - (b.lv[w.id] || 0)), 0)); };
 /** Stufe kaufen (oder eine Gratis-Stufe setzen). */
 export function stufeKaufen(s: GameState, id: string): boolean {
   const b = bankOf(s), w = WERKZEUG_BY_ID[id];
   if (!w || !bankOffen(s) || !werkzeugDa(s, w)) return false;
-  if (b.frei > 0) b.frei--;
+  if (gratisDarf(b, id)) b.frei--;
   else {
     const c = stufenPreis(b);
     if (s.ore < c) return false;
     s.ore -= c; b.n++;
+    b.hoch = Math.max(b.hoch || 0, (b.lv[id] || 0) + 1);
   }
   b.lv[id] = (b.lv[id] || 0) + 1;
   return true;
@@ -315,10 +322,10 @@ export function schlafBroeckeln(s: GameState, sec: number): number {
 /** Dazu warten nach einer Pause goldene Risse direkt hintereinander: einer je Stunde. */
 export const schlafRisse = (s: GameState, sec: number) => (pauseZaehlt(s) && Number.isFinite(klopfPause(s.run.bank)) ? Math.min(SCHLAF_RISSE, Math.floor(sec / 3600)) : 0);
 /** Weiche Stelle: alle so viele Sekunden zeigt sich eine im Gestein; ein Klick darauf bringt so viele Sekunden Vorarbeit auf einmal. Von selbst passiert nichts. */
-export const KLOPF_PAUSE = 180;
-export const KLOPF_SEK = 60;
-export const klopfPause = (b?: BankState) => (traeumt(b, 'winter') ? Infinity : traeumt(b, 'klopf') ? 90 : KLOPF_PAUSE);
-export const klopfSek = (b?: BankState) => (traeumt(b, 'klopf') ? 120 : KLOPF_SEK);
+export const KLOPF_PAUSE = 300; // Wunsch der Person: seltener, dafür bringt jeder Klick mehr
+export const KLOPF_SEK = 100;
+export const klopfPause = (b?: BankState) => (traeumt(b, 'winter') ? Infinity : traeumt(b, 'klopf') ? 150 : KLOPF_PAUSE);
+export const klopfSek = (b?: BankState) => (traeumt(b, 'klopf') ? 200 : KLOPF_SEK);
 /** Stelle getroffen: Vorarbeit springt vor. Gibt die neue Wirkung gegenüber vorher zurück (z. B. 1,3 = 30 % weicher). */
 export function klopfen(s: GameState): number {
   const b = bankOf(s), k = deckenDurch(s.run.maxDepth), alt = b.riss || 0;
@@ -379,7 +386,7 @@ export function fixBank(v: unknown): BankState | undefined {
   const lv: Record<string, number> = {};
   for (const [k, n] of Object.entries(o.lv || {})) if (WERKZEUG_BY_ID[k] && num(n)) lv[k] = num(n);
   const eq = [...new Set((Array.isArray(o.eq) ? o.eq : []).filter(id => WERKZEUG_BY_ID[id]))];
-  return { eq, lv, n: num(o.n), frei: num(o.frei), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur), ...(typeof o.traum === 'string' && (TRAUM_BY_ID[o.traum] || MISCHUNGEN.includes(o.traum)) && { traum: o.traum }),
+  return { eq, lv, n: num(o.n), frei: num(o.frei), hoch: Math.max(num(o.hoch), ...Object.values(lv), o.hoch === undefined && !num(o.n) ? num(o.frei) : 0), durch: num(o.durch), schmelz: num(o.schmelz), seed: num(o.seed), ur: fixUr(o.ur), ...(typeof o.traum === 'string' && (TRAUM_BY_ID[o.traum] || MISCHUNGEN.includes(o.traum)) && { traum: o.traum }),
     ...(num(o.risse) && { risse: Math.min(SCHLAF_RISSE, num(o.risse)) }),
     ...(Number(o.riss) > 0 && { riss: Math.min(40, Number(o.riss)), rissK: num(o.rissK), rissAlt: Math.max(0, Math.min(40, Number(o.rissAlt) || 0)) }) };
 }
@@ -409,7 +416,7 @@ export function schwaechen(b: BankState, k: number): Tag[] {
 /** Neuer Lauf oder neues Geschenk: Werkbank kennt die Geschenke, Erbstücke liegen bereit. */
 function geschenkeEinrichten(s: GameState): void {
   const b = s.run.bank!, neu = fixUr(s.kern?.ur);
-  if (neu.includes('erbe') && !hat(b, 'erbe')) b.frei += ERBE;
+  if (neu.includes('erbe') && !hat(b, 'erbe')) { b.frei += ERBE; b.hoch = (b.hoch || 0) + ERBE; }
   b.ur = neu;
 }
 /** Wie viele Geschenke noch zu wählen sind (beim Wecken, nach dem er wach bleibt, gibt es keins). */

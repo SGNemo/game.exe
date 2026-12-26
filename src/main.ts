@@ -90,6 +90,7 @@ import { initBankHud, updateBankHud } from './ui/werkbank';
 import { fundEbene, schlafBroeckeln, schlafRisse, SLIM } from './data/schlank';
 import { openReise } from './ui/urende';
 import { initWurm, updateWurmHud } from './ui/wurm';
+import { updateBossHud } from './ui/bossbox';
 import { initKlang, updateKlangHud } from './ui/klang';
 import { initDorfrunde, updateDorfrunde } from './ui/dorfrunde';
 import { initGeode, updateGeodeHud } from './ui/geode';
@@ -100,7 +101,8 @@ import { LayerBar } from './ui/layerbar';
 import { initNahsicht } from './ui/nahsicht';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
-import { autoPlay, DebugPanel, debugAllowed } from './ui/debug';
+import { autoPlay, DebugPanel, debugAllowed, testFassung } from './ui/debug';
+import { TestTempo } from './ui/tempo';
 import { showMainMenu } from './ui/menu';
 import { openHausBlick } from './ui/hausblick';
 import './ui/hausblick.css';
@@ -711,7 +713,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     if (SLIM) updateBankHud(game, 0.1); else updateBoonHud(game, 0.1);
-    updateWurmHud(game); updateKlangHud(game); updateGeodeHud(game); updateDorfrunde(game); updateKarteHud(game, 0.1);
+    updateBossHud(game); updateWurmHud(game); updateKlangHud(game); updateGeodeHud(game); updateDorfrunde(game); updateKarteHud(game, 0.1);
     updateWeltKraft(game);
     updateCollectHud(game);
     updateCosmosHud(game);
@@ -735,6 +737,8 @@ async function start() {
   const STEP = 1 / 40;
   // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
   const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
+  const tempo = debug || testFassung() ? new TestTempo(game) : null;
+  const tempoLauf = (dt: number) => { try { return !!tempo?.run(dt); } catch (e) { noteCrash('logik', e); return true; } };
   let lastT = performance.now();
   let hudT = 0;
   let holdSeen = false;
@@ -763,7 +767,7 @@ async function start() {
       if (isModalOpen()) holdSeen = true;
       else if (wartend) { wartend = false; wartendWeiter(game); }
       else if (holdSeen) { holdSeen = false; startHeldRun(game); }
-    } else if (dt > 0 && !debug?.run(dt)) {
+    } else if (dt > 0 && !debug?.run(dt) && !tempoLauf(dt)) {
       const sdt = dt * game.timeScale; // Erster Eindruck: Zeitlupe bei wichtigen ersten Momenten
       const steps = Math.max(1, Math.min(8, Math.ceil(sdt / STEP - 0.01)));
       // Runde 47: ein Fehler in der Logik darf das Bild nicht anhalten (und umgekehrt)

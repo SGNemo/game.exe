@@ -63,6 +63,8 @@ export interface Monster {
   kb?: number; trailT?: number;
   /** Runde 50: Boss einer Welt nach dem Weltenbruch (world/weltboss.ts) und sein Takt */
   welt?: WeltBossDef; wb?: WbMon;
+  /** schlanke Fassung: so lange hat man ihn im Boden schon gesehen (s); vorher bricht er nicht heraus */
+  blick?: number;
 }
 /** Runde 6: Monster-Nest auf dem Boden einer Höhle. Wacht auf, wenn Krümel in die Nähe kommen, und brütet ein paar Monster aus. */
 export interface Nest { cell: number; x: number; y: number; hp: number; maxHp: number; eggs: number; next: number; active: boolean; hurt: number; dying: number; t: number }
@@ -72,6 +74,8 @@ type Target = { x: number; y: number; cell: number; m?: Monster; n?: Nest };
 interface Soul { k: Krumel; x: number; y: number; x0: number; y0: number; t: number; dur: number }
 interface Drop { x: number; y: number; vx: number; vy: number; life: number }
 
+/** So lange muss man einen wartenden Boss im Bild haben, bis er herausbricht (s). */
+const BLICK_SEC = 0.7;
 /** Dauer der Angriffs-Animation (6 Bilder bei 12 fps), nur Optik. */
 const ATTACK_ANIM = 0.5;
 
@@ -108,9 +112,19 @@ export class Monsters {
   private dist = new Int32Array(0);
   private queue = new Int32Array(0);
 
+  /** Schlanke Fassung (Wunsch der Person): Bosse verpasst man nicht mehr. Er kommt in der nächsten Ebene wieder, wenn diese vorher fertig ist. */
+  private wieder: { type: MonsterType; hp: number; warden: boolean } | null = null;
+  private wiederT = 0;
+  /** Der Boss dieser Ebene, solange er wartet oder kämpft (Kasten im HUD). */
+  get boss(): Monster | null { return this.list.find(m => m.boss && !m.welt && m.dying < 0 && m.burrow < 0) ?? null; }
+  /** Wartet er noch im Boden darauf, dass jemand hinsieht? */
+  wartet(m: Monster) { return SLIM && !this.g.headless && m.rise > 0 && (m.blick ?? 0) < BLICK_SEC; }
+  private gesehen(m: Monster) { const g = this.g; return !document.hidden && !document.querySelector('#overlay:not([hidden]), #neucard:not([hidden])') && g.zoom > 0.8 && g.inView(m.x, m.y, -8); }
+
   constructor(private g: Game) { this.wb = new WeltBoss(g, this); }
 
   reset() {
+    this.wieder = null;
     this.list = [];
     this.souls = [];
     this.drops = [];
@@ -168,7 +182,7 @@ export class Monsters {
       g.chips(x, y + 4, type.col[1], 8);
       if (!g.headless) this.fx.crack(x, y + 6, BOSS_OMEN + 0.6, '255,170,90');
       g.float(x, y - 14, 'Der Boden bebt ...', '#ffc890', 8);
-      g.rewards.toast({ text: 'Der Boden bebt ...', sub: 'Etwas Großes regt sich im Untergrund!', life: 4, color: '#ffc890', icon: 'monster' });
+      g.rewards.toast({ text: 'Der Boden bebt ...', sub: SLIM ? 'Ein Boss wartet darauf, dass ihr hinschaut. Ein Klick auf den Kasten über dem Kugel-Knopf bringt euch hin.' : 'Etwas Großes regt sich im Untergrund!', life: SLIM ? 8 : 4, color: '#ffc890', icon: 'monster' });
       if (g.onScreen(x, y)) sfx('heartbeat', 0.8);
       this.logSeen(type);
       return;
@@ -178,6 +192,22 @@ export class Monsters {
     g.float(x, y - 12, type.name + '!', type.col[0], 7);
     if (g.onScreen(x, y)) sfx('heartbeat', 1.4);
     this.logSeen(type);
+  }
+
+  /** Der Boss aus der vorigen Ebene gräbt sich hier wieder heraus (gleiches Leben wie vorher). */
+  private kommtWieder(f: Field) {
+    const w = this.wieder!, orte = this.g.exposed().filter(i => f.isAlive(i) && !f.solid[i]);
+    for (let n = 0; n < 40 && orte.length; n++) {
+      const i = orte[Math.floor(Math.random() * orte.length)];
+      const frei = f.neighbors(i).find(j => walkable(f, j));
+      if (frei === undefined) continue;
+      this.wieder = null;
+      this.spawn(w.type, frei, true);
+      const m = this.list[this.list.length - 1];
+      m.hp = m.maxHp * w.hp;
+      return;
+    }
+    this.wiederT = 3;
   }
 
   /** Runde 40: Ende des Bebens: der Boss bricht heraus. */
@@ -284,6 +314,7 @@ export class Monsters {
       // neues Feld (Ebene geschafft, Feld vergrößert, Kernbruch): alte Monster sind weg
       this.fieldRef = f;
       for (const m of this.list) if (m.welt) this.wb.leave(m, true);
+      if (SLIM && !g.headless && f.layer > 0) { const b = this.boss; if (b) { this.wieder = { type: b.type, hp: b.rise > 0 ? 1 : b.hp / b.maxHp, warden: !!b.warden }; this.wiederT = 6; } }
       this.list = [];
       this.nests = [];
       this.traps = [];
@@ -293,6 +324,7 @@ export class Monsters {
     this.spawnT -= dt * (this.g.st.boon?.monster ?? 1) * (this.g.ort?.monster ?? 1);
     this.updateNests(dt);
     this.updateTraps(dt);
+    if (this.wieder && f.appear >= 1 && (this.wiederT -= dt) <= 0) this.kommtWieder(f);
     for (const m of this.list) {
       m.t += dt;
       m.hurt = Math.max(0, m.hurt - dt * 4);
@@ -303,6 +335,10 @@ export class Monsters {
           if (!g.headless && rnd() < dt * 12) g.chips(m.x + (rnd() - 0.5) * 30, m.y + 5, m.type.col[1], 1);
           if (m.rise > 0.8 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 1 + (WB_OMEN - m.rise) * 0.7);
           if (m.rise > 0.8 && m.rise - dt <= 0.8) this.wb.arrive(m);
+        } else if (this.wartet(m)) { // er rumort im Boden, bis man wirklich hinschaut
+          if (this.gesehen(m)) m.blick = (m.blick ?? 0) + dt;
+          if (Math.random() < dt * 4) g.chips(m.x + (Math.random() - 0.5) * 24, m.y + 5, m.type.col[1], 1);
+          continue;
         } else if (m.warden) {
           if (rnd() < dt * 14) g.chips(m.x + (rnd() - 0.5) * 28, m.y + 4, m.type.col[1], 1);
           if (m.rise > 1.2 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 1.5 + (WARDEN_INTRO - m.rise) * 1.2);
@@ -322,7 +358,7 @@ export class Monsters {
       if (m.burrow >= 0) { m.burrow += dt; if (rnd() < dt * 10) g.chips(m.x, m.y + 4, m.type.col[1], 1); continue; }
       if (!walkable(f, m.cell)) { m.burrow = 0; continue; }
       m.cd -= dt;
-      m.life -= dt;
+      if (!(SLIM && m.boss && !m.welt && !g.headless && !this.gesehen(m))) m.life -= dt; // schaut niemand hin, bleibt er
       if (m.life <= 0) {
         m.burrow = 0;
         if (m.welt) { this.wb.leave(m); continue; }

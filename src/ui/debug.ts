@@ -119,6 +119,9 @@ export class DebugPanel {
   }
 }
 
+declare const __TESTFASSUNG__: boolean | undefined;
+/** Testdatei für die Person (Bau mit TESTFASSUNG=1): zeigt nur die Tempo-Leiste. */
+export const testFassung = () => !DEMO && typeof __TESTFASSUNG__ !== 'undefined' && __TESTFASSUNG__;
 /** Test-Menü nur lokal (localhost) oder mit ?debug in der Adresse. */
 export function debugAllowed(): boolean {
   if (DEMO) return false; // nie in der Demo, auch nicht mit ?debug

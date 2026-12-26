@@ -16,3 +16,7 @@ body.cine .feldbox { display: none !important; }
 #geodebox { box-shadow: inset 4px 0 0 var(--art, #f0b448), var(--bevel); }
 #geodebox .fill { background: var(--art, #f0b448); }
 #geodebox small { color: var(--ore); }
+#bossbox { box-shadow: inset 4px 0 0 #ff7a6a, var(--bevel); }
+#bossbox.ready { border-color: var(--ore); }
+#bossbox .fill { background: #ff7a6a; }
+#bossbox small { color: var(--ore); }

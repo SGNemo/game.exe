@@ -1,6 +1,6 @@
 // Schlanke Fassung: Fenster „Werkbank“, der Knopf im HUD (nutzt den Bonus-Knopf des großen Spiels) und die Ziel-Leiste.
 // Regeln und Zahlen in data/schlank.ts. Karten-Bilder aus ui/boons.ts, damit alles gleich aussieht.
-import { TRAUM_BY_ID, UR_GESCHENKE, urGeschenke, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, fixMischungen, MISCH_JE, MISCHUNGEN, traeumeVon, traeumt, traumName, traumNehmen, traumOffen, traumWahl, type Traum, type BankState, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
+import { gratisDarf, gratisFrei, TRAUM_BY_ID, UR_GESCHENKE, urGeschenke, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, fixMischungen, MISCH_JE, MISCHUNGEN, traeumeVon, traeumt, traumName, traumNehmen, traumOffen, traumWahl, type Traum, type BankState, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
 import type { GameState } from '../state';
 import { boonIcon } from './boons';
@@ -35,7 +35,7 @@ let raus = ''; // angeklickter Platz: wird beim Einspannen ersetzt
 let gezeigt = '', gezeigtNeu = -1;
 function bankStand(game: Game): string {
   const s = game.s, b = bankOf(s);
-  return `${deckenDurch(s.run.maxDepth)}|${b.frei > 0}|${s.ore >= stufenPreis(b)}|${WERKZEUGE.filter(w => werkzeugDa(s, w)).length}|${s.run.maxDepth >= kernDepth(s)}`;
+  return `${deckenDurch(s.run.maxDepth)}|${gratisFrei(s)}|${s.ore >= stufenPreis(b)}|${WERKZEUGE.filter(w => werkzeugDa(s, w)).length}|${s.run.maxDepth >= kernDepth(s)}`;
 }
 
 function deckeHtml(game: Game): string {
@@ -90,7 +90,7 @@ function karteHtml(game: Game, w: WerkzeugDef): string {
     <p>${w.text}${schwaechen(b, deckenDurch(s.run.maxDepth)).includes(w.tag) ? ' <strong class="wbpasst">Passt!</strong>' : ''}</p>
     <ul>${jetzt.map(([n, v]) => { const z = dann.find(x => x[0] === n)?.[1]; return `<li>${n} <strong>${v}</strong>${z && z !== v ? ` <i>→ ${z}</i>` : ''}</li>`; }).join('')}</ul>
     <div class="wbbtn"><button data-eq="${w.id}">${on ? 'Ablegen' : voll && alt ? `Gegen ${alt.name} tauschen` : 'Einspannen'}</button>
-    <button data-up="${w.id}"${on ? ' class="primary"' : ' title="Wirkt erst, wenn das Werkzeug eingespannt ist"'}${b.frei > 0 || s.ore >= preis ? '' : ' disabled'}>${b.frei > 0 ? '+1 Stufe gratis' : isFinite(preis) ? `+1 Stufe für ${oreTxt(preis)}` : 'Nur geschenkt'}</button></div></div>`;
+    <button data-up="${w.id}"${on ? ' class="primary"' : ' title="Wirkt erst, wenn das Werkzeug eingespannt ist"'}${gratisDarf(b, w.id) || s.ore >= preis ? '' : ' disabled'}>${gratisDarf(b, w.id) ? '+1 Stufe gratis' : isFinite(preis) ? `+1 Stufe für ${oreTxt(preis)}` : 'Nur geschenkt'}</button></div></div>`;
 }
 
 let gesetzt = ''; // gerade eingespannt, bekommt beim Neuzeichnen seine Bewegung
@@ -107,9 +107,9 @@ export function openWerkbank(game: Game, neu = -1) {
     ${deckeHtml(game)}
     ${laufHtml(game)}
     <div class="wbplaetze${plaetze(9, b) > 5 ? ' eng' : ''}" data-bg="werkholz/wand" style="--n:${plaetze(9, b)}">${plaetzeHtml(game)}</div>
-    <p class="bsub">${b.frei > 0 ? `<b>${b.frei} Gratis-Stufen frei.</b> ` : ''}${traeumt(b, 'geschenk') ? 'Stufen gibt es in diesem Traum nur geschenkt.' : 'Jede gekaufte Stufe macht alle nächsten teurer.'}${traeumt(b, 'gewusel') ? '' : ' Werkzeuge derselben Sorte stärken sich gegenseitig.'}</p>
+    <p class="bsub">${b.frei > 0 ? `<b>${b.frei} ${b.frei === 1 ? 'Gratis-Stufe' : 'Gratis-Stufen'} frei.</b> ${traeumt(b, 'geschenk') ? '' : `Damit holen schwächere Werkzeuge auf, bis Stufe ${(b.hoch || 0) + 1}. Weiter geht es nur mit Erz. `}` : ''}${traeumt(b, 'geschenk') ? 'Stufen gibt es in diesem Traum nur geschenkt.' : 'Jede gekaufte Stufe macht alle nächsten teurer.'}${traeumt(b, 'gewusel') ? '' : ' Werkzeuge derselben Sorte stärken sich gegenseitig.'}</p>
     <div class="wbkarten">${WERKZEUGE.map(w => karteHtml(game, w)).join('')}</div>
-    <div class="row"><button id="wb-schmelz"${kannSchmelzen(s) ? '' : ' disabled'}>Einschmelzen: alle Stufen neu verteilen</button><span class="dim">${b.schmelz > 0 ? (b.schmelz > 1 ? `noch ${b.schmelz}-mal möglich` : 'einmal möglich') : 'wieder nach der nächsten Steindecke'}</span></div>
+    <div class="row"><button id="wb-schmelz"${kannSchmelzen(s) ? '' : ' disabled'}>Einschmelzen: alle Stufen als Gratis-Stufen zurück</button><span class="dim">${b.schmelz > 0 ? (b.schmelz > 1 ? `noch ${b.schmelz}-mal möglich` : 'einmal möglich') : 'wieder nach der nächsten Steindecke'}</span></div>
     ${b.ur?.length ? `<p class="bsub">Geschenke des Ur-Krümels: ${b.ur.map(id => `<b title="${UR_BY_ID[id].text}">${UR_BY_ID[id].name}</b>`).join(', ')}</p>` : ''}`);
   urBild(p, urPose(s, kernDepth(s)), 2);
   p.classList.add('bankpanel', 'wbfenster'); // wbfenster = nur dieses Fenster, bankpanel haben auch Geschenk und Traumwahl
@@ -243,7 +243,7 @@ export function updateBankHud(game: Game, dt: number) {
   if (!on) return;
   if (urOffen(s) || traumOffen(s)) { btn.classList.add('waiting'); return; }
   const b = bankOf(s), da = WERKZEUGE.filter(w => werkzeugDa(s, w)).length;
-  const n = b.frei + Math.max(0, Math.min(da, plaetze(deckenDurch(s.run.maxDepth), b)) - b.eq.length);
+  const n = gratisFrei(s) + Math.max(0, Math.min(da, plaetze(deckenDurch(s.run.maxDepth), b)) - b.eq.length);
   const em = $('booncount');
   if (em.textContent !== String(n)) em.textContent = String(n);
   em.hidden = n <= 0;
