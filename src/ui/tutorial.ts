@@ -12,6 +12,7 @@ import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { NeuCard, type CardSource } from './neucard';
 import { packOpen } from './rewards';
+import { isUnlocked, UNLOCKS } from '../data/unlocks';
 
 const KEY = 'kb-tips';
 /** Tipps an? (Einstellung je Gerät, Standard an) */
@@ -36,6 +37,13 @@ const SLOW_FRESH = 20;
 const CARD_AWAY = 20;
 /** Nach „Cool!“ leuchtet das Neue noch so lange an seinem echten Platz. */
 const RING_AFTER = 3.5;
+/**
+ * Testfeedback 26.12.: Neues war schon da, bevor seine Karte kam (Pause zwischen Karten, niemand an der Maus).
+ * Ist die Freischaltung schon passiert, reicht diese kurze Pause, und die Karte kommt auch nach etwas längerem Zuschauen.
+ */
+const NEU_GAP = 6;
+const NEU_AWAY = 90;
+const UNLOCK_IDS = new Set(UNLOCKS.map(u => u.id));
 
 type Rect = { l: number; t: number; r: number; b: number };
 
@@ -119,17 +127,24 @@ export class TutorialGuide {
       this.place();
       return;
     }
-    if ((this.waitT -= dt) > 0) return;
+    if ((this.waitT -= dt) > 0) {
+      if (this.waitT > CARD_GAP - NEU_GAP) return;
+      const n = nextTip(s);
+      if (!n || !this.dringend(n)) return;
+    }
     const t = nextTip(s);
     if (!t) return;
     if (!tipsOn()) { s.tips![t.id] = 1; if (t.kind === 'start') s.tips!.start_done = 1; return; }
     // Neu-Fenster nur, wenn jemand da ist (sonst wartet es, bis die Person zurück ist)
-    if (t.kind !== 'start' && this.game.awaySec > CARD_AWAY) return;
+    if (t.kind !== 'start' && this.game.awaySec > (this.dringend(t) ? NEU_AWAY : CARD_AWAY)) return;
     // Runde 47: das Ziel (z. B. ein neuer Reiter) erscheint oft erst ein Bild später; kurz warten, sonst zeigt die Karte nur ✦
     if (t.kind !== 'start' && !this.srcOk(t) && (this.srcWait += dt) < SRC_WAIT) return;
     this.srcWait = 0;
     this.show(t, false);
   }
+
+  /** Freischaltung ist schon da, ihre Erklärung fehlt noch. */
+  private dringend(t: TipDef): boolean { return t.kind === 'neu' && UNLOCK_IDS.has(t.id) && isUnlocked(this.game.s, t.id); }
 
   /** Tipp zeigen (replay = aus dem Nachschlagen, ändert den Spielstand nicht). */
   show(t: TipDef, replay: boolean) {
