@@ -238,6 +238,7 @@ export class TutorialGuide {
     const r = tr.r, pad = tr.world ? 2 : 4;
     this.ring.hidden = false;
     this.ring.classList.toggle('world', tr.world);
+    this.ring.classList.toggle('gross', !!tr.gross);
     Object.assign(this.ring.style, { left: `${r.l - pad}px`, top: `${r.t - pad}px`, width: `${r.r - r.l + 2 * pad}px`, height: `${r.b - r.t + 2 * pad}px` });
   }
 
@@ -288,12 +289,12 @@ export class TutorialGuide {
   }
 
   /** Ziel-Rechteck auf dem Bildschirm (erstes sichtbares). */
-  private targetRect(): { r: Rect; world: boolean } | null {
+  private targetRect(): { r: Rect; world: boolean; gross?: boolean } | null {
     const t = this.cur!;
     for (const sel of [`[data-tip="${t.id}"]`, ...t.targets]) {
       if (sel.startsWith('world:')) {
         const r = this.worldRect(sel.slice(6));
-        if (r) return { r, world: true };
+        if (r) return { r, world: true, gross: !sel.startsWith('world:prop:') };
         continue;
       }
       const el = findEl(sel);
@@ -357,6 +358,7 @@ export class TutorialGuide {
     ring.hidden = false;
     const pad = tr.world ? 2 : 4;
     ring.classList.toggle('world', tr.world);
+    this.ring.classList.toggle('gross', !!tr.gross);
     Object.assign(ring.style, { left: `${r.l - pad}px`, top: `${r.t - pad}px`, width: `${r.r - r.l + 2 * pad}px`, height: `${r.b - r.t + 2 * pad}px` });
     const cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2;
     const clampX = (x: number) => Math.max(m, Math.min(W - bw - m, x));

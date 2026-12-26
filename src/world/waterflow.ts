@@ -22,6 +22,11 @@ const SCAN_EVERY = 0.2;
 /** Wasser je abgebautem Block einer Wassertasche (1 = volle Zelle). */
 export const POCKET_WATER = 0.9;
 
+/** So lange (s) läuft ein neuer See voll. */
+const LAKE_FILL_SEC = 4;
+/** So breit (px) fällt der Wasserspiegel zu einer offenen Kante hin ab. */
+const BANK = 10;
+
 export class WaterFlow {
   /** Aus, um alt und neu zu vergleichen (`game.water.on = false` oder `?wasser=0`). */
   on = true;
@@ -36,6 +41,13 @@ export class WaterFlow {
   private pocketCells = new Set<number>();
   private any = false;
   private levels = new Float32Array(0);
+  /** 26.12.: gezeigter Pegel je Zelle in Welt-Pixeln, läuft dem echten weich nach (vorher sprang er) */
+  private show = new Float32Array(0);
+  /** Seen im Bild: je See Reihe, erste, letzte Spalte; `grow` = Füllstand je Zelle (neue Seen laufen langsam voll) */
+  private runs: number[] = [];
+  private grow = new Map<number, number>();
+  /** auf welcher Seite der Zelle der Strahl fällt (1 links, 2 rechts, 4 Mitte), bleibt für die ganze Fallstrecke */
+  private side = new Uint8Array(0);
 
   constructor(private g: Game) {
     if (typeof location !== 'undefined' && /[?&]wasser=0/.test(location.search)) this.on = false;
@@ -65,8 +77,12 @@ export class WaterFlow {
       this.grid = { cols: f.cols, rows: f.rows, cell: new Uint8Array(n) };
       this.st = waterState(n);
       this.levels = new Float32Array(f.cols);
+      this.show = new Float32Array(n);
+      this.side = new Uint8Array(n);
+      this.grow = new Map();
       this.fillCells();
       this.lake = this.findLakes();
+      for (const i of this.lake.keys()) this.grow.set(i, 1);
       this.pocketCells = this.findPockets();
       this.any = false;
       return true;
@@ -79,11 +95,22 @@ export class WaterFlow {
     for (let i = 0; i < cell.length; i++) cell[i] = f.solid[i] ? (f.isChasm(i) ? W_CHASM : W_ROCK) : f.hp[i] <= 0 ? W_OPEN : W_ROCK;
   }
 
+  /** Seen, wie sie gerade zu sehen sind (Reihe, erste, letzte Spalte), oder null, wenn die Kulisse selbst suchen soll. */
+  lakes(): number[] | null { return this.on && !this.g.headless && this.field === this.g.field && this.grid.rows === this.g.field.rows ? this.runs : null; }
+  /** Füllstand (0..1, kurz auch darüber) des Sees in Reihe y ab Spalte x. */
+  lakeFill(y: number, x: number): number { return this.lakes() ? this.grow.get(y * this.grid.cols + x) ?? 1 : 1; }
+
   private findLakes(): Map<number, number> {
-    const f = this.g.field, out = new Map<number, number>();
+    const f = this.g.field, out = new Map<number, number>(), { w, fall } = this.st;
     const runs = this.g.scenery.lakeRuns(0, f.rows - 2);
+    this.runs = [];
     for (let n = 0; n < runs.length; n += 3) {
       const y = runs[n], x0 = runs[n + 1], x1 = runs[n + 2];
+      // Solange noch Wasser hineinläuft, ist es eine Pfütze und kein See (sonst lägen zwei Wasser übereinander)
+      let busy = false;
+      if (y > 0) for (let x = x0; x <= x1 && !busy; x++) { const a = (y - 1) * f.cols + x; busy = w[a] > 0.01 || fall[a] > 0.05; }
+      if (busy) continue;
+      this.runs.push(y, x0, x1);
       const lvl = (5 + Math.min(4, x1 - x0 + 1)) / BLOCK; // wie Scenery.drawWater
       for (let x = x0; x <= x1; x++) out.set(y * f.cols + x, lvl);
     }
@@ -108,8 +135,18 @@ export class WaterFlow {
       const now = this.findLakes();
       for (const [i, lvl] of this.lake) {
         if (now.has(i) || this.grid.cell[i] !== W_OPEN) continue;
-        this.st.w[i] = Math.min(1, this.st.w[i] + lvl);
+        const q = lvl * (this.grow.get(i) ?? 1);
+        this.st.w[i] = Math.min(1, this.st.w[i] + q);
+        this.show[i] = q * BLOCK; // gleicher Pegel wie eben noch der See
+        this.grow.delete(i);
         this.any = true;
+      }
+      // neue Seen: Wasser, das schon da liegt, wird ihr Anfang, der Rest läuft langsam nach
+      for (let n = 0; n < this.runs.length; n += 3) {
+        const r = this.runs[n] * f.cols, x0 = this.runs[n + 1], x1 = this.runs[n + 2];
+        let sum = 0, neu = false;
+        for (let x = x0; x <= x1; x++) { const i = r + x, l = now.get(i)!; if (this.lake.has(i)) sum += this.grow.get(i) ?? 1; else { neu = true; sum += this.st.w[i] / l; this.st.w[i] = 0; this.show[i] = 0; } }
+        if (neu) for (let x = x0; x <= x1; x++) this.grow.set(r + x, Math.min(1.7, sum / (x1 - x0 + 1)));
       }
       this.lake = now;
       // abgebaute Blöcke von Wassertaschen geben ihr Wasser frei
@@ -120,15 +157,36 @@ export class WaterFlow {
       }
       for (const c of this.findPockets()) this.pocketCells.add(c);
     }
+    for (const [i, q] of this.grow) if (q !== 1) this.grow.set(i, q < 1 ? Math.min(1, q + dt / LAKE_FILL_SEC) : Math.max(1, q - dt / LAKE_FILL_SEC));
     if (!this.any) return;
     this.acc = Math.min(0.25, this.acc + dt);
     if (this.acc < 1 / 30) return;
     stepWater(this.grid, this.st, this.acc);
+    this.ease(this.acc);
     this.acc = 0;
     let any = false;
     const { w, fall, seep, wet, edge } = this.st;
-    for (let i = 0; i < w.length; i++) if (w[i] > 0 || fall[i] > 0.01 || seep[i] > 0.001 || wet[i] > 0 || Math.abs(edge[i]) > 0.01) { any = true; break; }
+    for (let i = 0; i < w.length; i++) if (w[i] > 0 || this.show[i] > 0.3 || fall[i] > 0.01 || seep[i] > 0.001 || wet[i] > 0 || Math.abs(edge[i]) > 0.01) { any = true; break; }
     this.any = any;
+  }
+
+  /** Gezeigten Pegel nachführen und merken, auf welcher Seite das Wasser über die Kante läuft. */
+  private ease(dt: number) {
+    const { cols, rows, cell } = this.grid, k = Math.min(1, dt * 7), { fall } = this.st;
+    for (let y = 0; y < rows; y++) {
+      const lv = poolLevels(this.grid, this.st, y, this.levels);
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x, below = y === rows - 1 ? W_ROCK : cell[i + cols];
+        const boden = below === W_ROCK || (below === W_OPEN && (this.show[i + cols] > BLOCK - 2 || this.lake.has(i + cols)));
+        this.show[i] = boden && cell[i] === W_OPEN ? this.show[i] + (lv[x] * BLOCK - this.show[i]) * k : 0;
+      }
+    }
+    for (let i = 0; i < fall.length; i++) {
+      if (fall[i] <= 0.03) { this.side[i] = 0; continue; }
+      const x = i % cols, oben = i >= cols ? this.side[i - cols] : 0;
+      const m = oben || (x > 0 && this.show[i - 1] > 0.5 ? 1 : 0) | (x < cols - 1 && this.show[i + 1] > 0.5 ? 2 : 0);
+      if (m) this.side[i] = m; else if (!this.side[i]) this.side[i] = 4;
+    }
   }
 
   /** Nach den Blöcken und vor dem Nebel zeichnen. */
@@ -143,9 +201,8 @@ export class WaterFlow {
     for (let y = 0; y < rows; y++) {
       const top = y * BLOCK;
       let rowAny = false;
-      for (let x = 0, i = y * cols; x < cols; x++, i++) if (w[i] > 0 || fall[i] > 0.02 || wet[i] > 0 || seep[i] > 0.001 || Math.abs(edge[i]) > 0.01) { rowAny = true; break; }
+      for (let x = 0, i = y * cols; x < cols; x++, i++) if (w[i] > 0 || this.show[i] > 0 || fall[i] > 0.02 || wet[i] > 0 || seep[i] > 0.001 || Math.abs(edge[i]) > 0.01) { rowAny = true; break; }
       if (!rowAny) continue;
-      const lv = poolLevels(this.grid, this.st, y, this.levels);
       for (let x = 0; x < cols; x++) {
         const i = y * cols + x;
         const x0 = f.left + x * BLOCK;
@@ -157,13 +214,10 @@ export class WaterFlow {
           if (below === W_ROCK) {
             ctx.fillStyle = `rgba(10,20,40,${(0.28 * wet[i]).toFixed(3)})`;
             ctx.fillRect(x0, top + BLOCK - 1, BLOCK, 2);
-            ctx.fillStyle = `rgba(150,200,240,${(0.12 * wet[i]).toFixed(3)})`;
-            ctx.fillRect(x0 + 2 + Math.floor(h3(x, y, 211) * 8), top + BLOCK - 1, 3, 1);
           }
         }
         // stehendes Wasser (Pfütze, Becken)
-        const l = lv[x];
-        if (l > 0 && !this.lake.has(i)) this.drawPool(ctx, i, x, y, x0, top, l, t);
+        if (this.show[i] >= 0.6 && !this.lake.has(i)) this.drawPool(ctx, i, x, y, x0, top, t);
         // Strahl nach unten
         if (fall[i] > 0.02) this.drawStream(ctx, i, x, y, x0, top, t);
         // Überlauf in eine Schlucht
@@ -188,71 +242,92 @@ export class WaterFlow {
     }
   }
 
-  private drawPool(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, x0: number, top: number, l: number, t: number) {
-    const { w } = this.st, { cols, cell } = this.grid;
-    const h = Math.max(1, Math.round(l * BLOCK));
-    const bot = top + BLOCK, sy = bot - h;
-    const above = y > 0 ? i - cols : -1;
-    const covered = above >= 0 && cell[above] === W_OPEN && w[above] > 0.01;
-    ctx.fillStyle = 'rgba(36,118,190,0.62)';
-    ctx.fillRect(x0, sy, BLOCK, h);
-    if (h > 3) { ctx.fillStyle = 'rgba(10,30,70,0.35)'; ctx.fillRect(x0, bot - Math.min(4, h - 2), BLOCK, Math.min(4, h - 2)); }
-    if (covered) return;
-    // Spiegel mit wandernden Glanzpunkten (ruhig, kein Blinken)
-    ctx.fillStyle = 'rgba(170,225,255,0.75)';
-    ctx.fillRect(x0, sy, BLOCK, 1);
-    ctx.fillStyle = 'rgba(110,190,245,0.35)';
-    if (h > 2) ctx.fillRect(x0, sy + 1, BLOCK, 1);
-    for (let px = 0; px < BLOCK; px += 2) {
-      const wx = x0 + px;
-      const k = Math.sin(wx * 0.35 + t * 1.7) + Math.sin(wx * 0.13 - t * 0.9);
-      if (k > 0.7) { ctx.fillStyle = `rgba(200,240,255,${(0.2 + 0.2 * (k - 0.7)).toFixed(3)})`; ctx.fillRect(wx, sy, 2, 1); }
+  /** Pegel (px) an Pixel-Spalte px der Zelle: weich zwischen den Zellen, zu einer offenen Kante hin abfallend. */
+  private levelAt(i: number, x: number, px: number): number {
+    const { cols, cell } = this.grid, a = this.show[i];
+    const nb = (d: number) => {
+      const n = x + d;
+      if (n < 0 || n >= cols || cell[i + d] === W_ROCK) return a; // Wand
+      return this.show[i + d];
+    };
+    const links = px < BLOCK / 2, n = nb(links ? -1 : 1), rand = links ? px : BLOCK - 1 - px;
+    if (n <= 0.05) return a * Math.min(1, Math.sqrt((rand + 0.5) / BANK));
+    return a + (n - a) * (0.5 - (rand + 0.5) / BLOCK);
+  }
+
+  /** Pfütze oder Becken in denselben Farben wie die Seen, damit ein auslaufender See nicht umspringt. */
+  private drawPool(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, x0: number, top: number, t: number) {
+    const { cols } = this.grid, bot = top + BLOCK;
+    const covered = y > 0 && this.show[i - cols] > 0.6;
+    for (let px = 0; px < BLOCK;) {
+      const h = covered ? BLOCK : Math.round(this.levelAt(i, x, px));
+      let e = px + 2;
+      while (e < BLOCK && (covered || Math.round(this.levelAt(i, x, e)) === h)) e += 2;
+      const wd = e - px;
+      if (h > 0) {
+        ctx.fillStyle = 'rgba(26,96,108,0.6)';
+        ctx.fillRect(x0 + px, bot - h, wd, h);
+        const d = Math.min(5, h >> 1);
+        if (d) { ctx.fillStyle = 'rgba(10,30,50,0.45)'; ctx.fillRect(x0 + px, bot - d, wd, d); }
+        if (!covered && h > 1) { ctx.fillStyle = 'rgba(150,255,235,0.2)'; ctx.fillRect(x0 + px, bot - h, wd, 1); }
+      }
+      px = e;
     }
-    // Ringe, wo ein Strahl hineinfällt
-    if (above >= 0 && this.st.fall[above] > 0.05) {
-      const ph = (t * 1.6 + h3(x, y, 212)) % 1;
-      ctx.strokeStyle = `rgba(190,235,255,${(0.45 * (1 - ph)).toFixed(3)})`;
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.ellipse(x0 + BLOCK / 2, sy + 0.5, 1.5 + ph * 6, 0.5 + ph, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    if (covered) return;
+    // Glanzpunkte wie auf den Seen, erst wenn wirklich Wasser steht
+    for (let px = 0; px < BLOCK; px += 2) {
+      const h = Math.round(this.levelAt(i, x, px)), wx = x0 + px;
+      if (h < 3) continue;
+      const k = Math.sin(wx * 0.35 + t * 1.7) + Math.sin(wx * 0.13 - t * 0.9);
+      if (k > 0.6) { ctx.fillStyle = `rgba(170,255,240,${(0.2 + 0.2 * (k - 0.6)).toFixed(3)})`; ctx.fillRect(wx, bot - h, 2, 1); }
     }
   }
 
-  /** Dünner Strahl von dieser Zelle in die darunter, mit Glanzpunkten, die nach unten wandern. */
+  /** x-Lagen der Strahlen in dieser Spalte (an der Kante, über die das Wasser kommt). */
+  private streamXs(i: number, x: number, x0: number, wide: number): number[] {
+    const m = this.side[i], out: number[] = [];
+    if (m & 1) out.push(x0 + 1);
+    if (m & 2) out.push(x0 + BLOCK - 1 - wide);
+    if (!out.length) out.push(Math.round(x0 + BLOCK / 2 - wide / 2 + (h3(x, 0, 213) - 0.5) * 4));
+    return out;
+  }
+
+  /** Strahl von dieser Zelle nach unten; wird beim Versiegen erst schmal, dann blass (kein An und Aus). */
   private drawStream(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, x0: number, top: number, t: number) {
-    const { w, fall } = this.st, { cols, rows, cell } = this.grid;
-    const q = fall[i];
-    const wide = q > 2.5 ? 3 : 2;
-    const sx = Math.round(x0 + BLOCK / 2 - wide / 2 + (h3(x, 0, 213) - 0.5) * 4);
+    const { fall } = this.st, { cols, rows, cell } = this.grid;
+    const q = fall[i], kraft = Math.min(1, q / 0.35);
+    const wide = q > 2 ? 3 : q > 0.2 ? 2 : 1;
     const above = y > 0 ? i - cols : -1;
-    const fromAbove = above >= 0 && this.st.fall[above] > 0.02;
-    const y0 = fromAbove ? top : Math.round(top + BLOCK - Math.max(1, w[i] * BLOCK));
+    const fromAbove = above >= 0 && fall[above] > 0.02;
+    const y0 = fromAbove ? top : top + BLOCK - (this.side[i] & 3 ? 2 : 6);
     const j = y < rows - 1 ? i + cols : -1;
-    let y1 = top + BLOCK;
-    let splash = false;
-    if (j >= 0 && cell[j] === W_OPEN && fall[j] <= 0.02) {
-      y1 = top + BLOCK + Math.round(BLOCK - Math.max(1, w[j] * BLOCK));
-      splash = true;
-    } else if (j >= 0 && cell[j] === W_CHASM) y1 = top + BLOCK + 6;
-    const a = Math.min(0.85, 0.5 + q * 0.12);
-    ctx.fillStyle = `rgba(110,190,250,${a.toFixed(3)})`;
-    ctx.fillRect(sx, y0, wide, Math.max(1, y1 - y0));
-    // Glanz wandert nach unten
+    let y1 = top + BLOCK, splash = false;
+    if (j >= 0 && cell[j] === W_OPEN) {
+      const unten = y + 2 >= rows ? W_ROCK : cell[j + cols];
+      if (unten === W_ROCK || this.show[j] > 0.6 || this.lake.has(j)) {
+        const see = this.lake.get(j);
+        y1 += BLOCK - Math.max(1, Math.round(see !== undefined ? see * (this.grow.get(j) ?? 1) * BLOCK : this.show[j]));
+        splash = true;
+      }
+    } else if (j >= 0 && cell[j] === W_CHASM) y1 += 6;
     const len = Math.max(1, y1 - y0);
-    ctx.fillStyle = 'rgba(220,245,255,0.7)';
-    for (let k = 0; k < 2; k++) {
-      const p = (t * 40 + k * 9 + h3(x, y, 214) * 16) % len;
-      ctx.fillRect(sx, y0 + Math.floor(p), wide, 2);
-    }
-    if (splash && FX.count > 0.3) {
-      // Gischt: ein paar Pixel springen ruhig auf und ab
-      for (let k = 0; k < 3; k++) {
-        const ph = (t * 2.2 + k / 3 + h3(x, y, 215 + k)) % 1;
-        const dx = (k - 1) * (2 + ph * 3);
-        const dy = -Math.sin(ph * Math.PI) * 3;
-        ctx.fillStyle = `rgba(200,235,255,${(0.6 * (1 - ph)).toFixed(3)})`;
-        ctx.fillRect(Math.round(sx + dx), Math.round(y1 - 1 + dy), 1, 1);
+    for (const sx of this.streamXs(i, x, x0, wide)) {
+      ctx.fillStyle = `rgba(64,150,160,${(0.7 * kraft).toFixed(3)})`;
+      ctx.fillRect(sx, y0, wide, len);
+      // heller Faden und Glanz, der über Zellgrenzen hinweg nach unten wandert
+      ctx.fillStyle = `rgba(170,240,235,${(0.55 * kraft).toFixed(3)})`;
+      const lauf = Math.floor(t * 60);
+      for (let yy = y0; yy < y1; yy++) if ((((yy - lauf + sx * 5) % 13) + 13) % 13 < 4) ctx.fillRect(sx + (wide > 2 ? 1 : 0), yy, 1, 1);
+      if (!splash) continue;
+      // Aufprall: zwei Wellen-Striche laufen auseinander, dazu ein paar Spritzer (nur ganze Pixel)
+      const ph = (t * 1.5 + h3(x, y, 212)) % 1, r = 2 + Math.floor(ph * 6);
+      ctx.fillStyle = `rgba(170,255,240,${(0.4 * kraft * (1 - ph)).toFixed(3)})`;
+      const l = Math.max(x0, sx - r), re = Math.min(x0 + BLOCK - 2, sx + wide + r - 2);
+      ctx.fillRect(l, y1, 2, 1); ctx.fillRect(re, y1, 2, 1);
+      if (FX.count > 0.3) for (let k = 0; k < 3; k++) {
+        const p = (t * 2.2 + k / 3 + h3(x, y, 215 + k)) % 1;
+        ctx.fillStyle = `rgba(170,240,235,${(0.6 * kraft * (1 - p)).toFixed(3)})`;
+        ctx.fillRect(Math.round(sx + (k - 1) * (2 + p * 3)), Math.round(y1 - 1 - Math.sin(p * Math.PI) * 4), 1, 1);
       }
     }
   }
@@ -262,11 +337,11 @@ export class WaterFlow {
     const sx = e < 0 ? x0 - 1 : x0 + BLOCK;
     const q = Math.min(1, Math.abs(e) * 2);
     for (let k = 0; k < 4; k++) {
-      ctx.fillStyle = `rgba(120,185,235,${(0.6 * q * (1 - k / 4)).toFixed(3)})`;
+      ctx.fillStyle = `rgba(80,165,172,${(0.6 * q * (1 - k / 4)).toFixed(3)})`;
       ctx.fillRect(sx, top + BLOCK - 2 + k * 6, 1, 6);
     }
     const p = (t * 36 + h3(x, y, 216) * 20) % 24;
-    ctx.fillStyle = `rgba(220,245,255,${(0.6 * q * (1 - p / 24)).toFixed(3)})`;
+    ctx.fillStyle = `rgba(170,240,235,${(0.6 * q * (1 - p / 24)).toFixed(3)})`;
     ctx.fillRect(sx, top + BLOCK - 2 + Math.floor(p), 1, 2);
   }
 
@@ -282,7 +357,7 @@ export class WaterFlow {
       const r = h3(x, y, 220 + k);
       const ph = (t * (0.35 + r * 0.25) + r * 7) % 1;
       const dx = Math.floor(2 + r * (BLOCK - 4));
-      ctx.fillStyle = `rgba(120,185,235,${(0.55 * s * (1 - ph)).toFixed(3)})`;
+      ctx.fillStyle = `rgba(80,165,172,${(0.55 * s * (1 - ph)).toFixed(3)})`;
       ctx.fillRect(x0 + dx, Math.round(bot + 1 + ph * 9), 1, 2);
     }
   }

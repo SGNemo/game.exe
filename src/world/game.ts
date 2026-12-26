@@ -4912,6 +4912,7 @@ export class Game {
           return f.isAlive(i) && f.built(i) && f.special[i] !== 'tree' ? 1 : 0;
         },
         gestein: (x, y) => this.shownRock(y * f.cols + ein(x)),
+        lippe: (seite, y) => this.sideLipW(seite, y),
         art: (x, y) => {
           if (x < 0 || x >= f.cols) return 1;
           const i = y * f.cols + x;
@@ -5498,37 +5499,50 @@ export class Game {
     if (this.zoom < 0.9) return;
     const pat = this.boardHall.sideFill() ?? this.rockPattern(ctx, false); // Runde 49: dasselbe Gestein wie daneben
     if (!pat) return;
-    const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 11, 2654435761) >>> 0) % 1000) / 1000;
     const y0 = Math.max(0, Math.floor(v.y0 / 2) * 2), y1 = Math.min(f.height, Math.ceil(v.y1));
     for (const side of [0, 1] as const) {
       const ex = side === 0 ? f.left : f.left + f.width;
       if (ex < v.x0 - 16 || ex > v.x1 + 16) continue;
-      const col = side === 0 ? 0 : f.cols - 1;
-      const tip: [number, number, number][] = [];
+      const tip: number[] = [];
       ctx.fillStyle = pat;
       // alle Streifen einer Seite als ein Pfad (überlappen nie; Leistung Runde 31)
       ctx.beginPath();
       for (let y = y0; y < y1; y += 2) {
-        const i = f.at(col, Math.floor(y / BLOCK));
-        if (i < 0 || f.isChasm(i)) continue;
-        const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
-        const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
-        // Runde 53: dazu große, langsame Buchten, damit der Rand auch rausgezoomt nicht gerade wirkt
-        const g = Math.floor((y + side * 3301) / 70), gu = (y % 70) / 70, sg = gu * gu * (3 - 2 * gu);
-        let w = Math.min(BLOCK, Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 6 + (h1(g + 900) * (1 - sg) + h1(g + 901) * sg) * 9));
-        // Runde 49: auch über Blöcke und offene Höhle, sonst steht am kleinen Feld eine schnurgerade Wand; Blöcke nur am Saum
-        if (!(f.solid[i] || f.edge[i]) && f.hp[i] > 0) w = Math.min(9, Math.ceil(w * 0.85));
-        const x = side === 0 ? ex : ex - w;
-        ctx.rect(x, y, w, 2);
-        tip.push([side === 0 ? ex + w : ex - w - 1, y, w]);
+        const w = this.sideLipW(side, y);
+        if (!w) continue;
+        ctx.rect(side === 0 ? ex : ex - w, y, w, 2);
+        tip.push(side === 0 ? ex + w : ex - w - 1, y);
       }
       if (!tip.length) continue;
-      ctx.fill();
+      if (this.boardHall.sideFill()) {
+        ctx.save();
+        ctx.clip();
+        this.boardHall.fillSide(ctx, side === 0 ? ex : ex - BLOCK - 4, y0, BLOCK + 4, y1 - y0);
+        ctx.restore();
+      } else ctx.fill();
       ctx.fillStyle = 'rgba(8,4,14,0.45)';
       ctx.beginPath();
-      for (const [x, y] of tip) ctx.rect(x, y, 1, 2);
+      for (let n = 0; n < tip.length; n += 2) ctx.rect(tip[n], tip[n + 1], 1, 2);
       ctx.fill();
     }
+  }
+  /** Breite der Gesteins-Zunge am Feldrand in Welt-Höhe y (0 = keine); auch das Relief rechnet damit. */
+  private sideLipW(side: 0 | 1, yy: number): number {
+    const f = this.field, y = Math.floor(yy / 2) * 2;
+    const i = f.at(side === 0 ? 0 : f.cols - 1, Math.floor(y / BLOCK));
+    if (i < 0 || f.isChasm(i)) return 0;
+    const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 11, 2654435761) >>> 0) % 1000) / 1000;
+    const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
+    const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
+    // Runde 53: dazu große, langsame Buchten, damit der Rand auch rausgezoomt nicht gerade wirkt
+    const g = Math.floor((y + side * 3301) / 70), gu = (y % 70) / 70, sg = gu * gu * (3 - 2 * gu);
+    const w = Math.min(BLOCK, Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 6 + (h1(g + 900) * (1 - sg) + h1(g + 901) * sg) * 9));
+    // Runde 49: auch über Blöcke und offene Höhle, sonst steht am kleinen Feld eine schnurgerade Wand. Über Blöcken und
+    // festem Fels nur am Saum: sonst blieb vom Fels ein schmaler heller Streifen übrig, der wie eine Linie wirkte (26.12.).
+    const fest = (n: number) => !!(f.solid[n] || f.edge[n] || f.hp[n] > 0);
+    // schmale Fels-Leiste vor offener Höhle: ganz ins Gestein daneben aufnehmen
+    if ((f.solid[i] || f.edge[i]) && !fest(side === 0 ? i + 1 : i - 1)) return BLOCK + Math.min(3, w >> 2);
+    return fest(i) ? Math.min(9, Math.ceil(w * 0.85)) : w;
   }
 
   private renderEarthLip(ctx: CanvasRenderingContext2D) {
@@ -5571,6 +5585,12 @@ export class Game {
         const hh = lip(x0 + px) + Math.round(side);
         if (hh > 0) rects.push(x0 + px, hh);
       }
+    }
+    // 26.12. (Person: Feld wirkt klar abgetrennt): Erde franst auch über die obersten Blöcke, sonst liegt dort eine gerade helle Kante
+    for (let c = c0; c <= c1; c++) {
+      if (open(c) || inShaft(c) || f.isChasm(c)) continue;
+      const x0 = f.left + c * BLOCK;
+      for (let px = 0; px < BLOCK; px++) { const hh = Math.min(5, lip(x0 + px)); if (hh > 0) rects.push(x0 + px, hh); }
     }
     // Muster etwas weiter oben abgreifen: dort ist sicher Erde (direkt unter 0 beginnt im Muster schon das Feld-Gestein)
     ctx.save();

@@ -62,6 +62,7 @@ export class WeltBoss {
 
   spawn(def: WeltBossDef, cell: number, hpFrac = 1) {
     const g = this.g, f = g.field, mon = this.mon;
+    cell = mon.sichtbar(cell);
     const [x, y] = f.center(cell);
     const maxHp = mon.baseHp() * def.type.hp * (1 + f.depth(cell) / 120) * WB_HP;
     const back = hpFrac < 1;
