@@ -85,8 +85,10 @@ describe('Licht lichtet den Nebel', () => {
   it('Licht im Gang macht den Umkreis hell, nach außen weich', () => {
     const lit = lightReveal(10, 7, d, [3.5, 4.5, 4]);
     expect(lit[4 * 10 + 3]).toBe(0);
-    expect(lit[4 * 10 + 5]).toBeLessThan(0.2); // 2 Zellen daneben: fast klar (ohne Licht Abstand 2 = dunkler)
-    expect(lit[4 * 10 + 6]).toBeGreaterThan(lit[4 * 10 + 5]); // weicher Rand
+    expect(lit[4 * 10 + 4]).toBeLessThan(0.2); // der freigelegte Block daneben ist klar
+    expect(lit[4 * 10 + 5]).toBeGreaterThan(0.6); // verdeckte Blöcke bleiben auch im Licht versteckt (26.12.)
+    expect(lit[4 * 10 + 5]).toBeLessThan(FOG_ALPHA[2]);
+    expect(lit[4 * 10 + 6]).toBeGreaterThanOrEqual(lit[4 * 10 + 5]); // weicher Rand
     expect(lit[4 * 10 + 8]).toBe(1); // außerhalb des Radius kein Licht
   });
 
