@@ -100,7 +100,12 @@ export class Klopfstelle {
     if (pause === Infinity) { this.zelle = -1; return; }
     if (this.zelle >= 0 && f.isAlive(this.zelle) && !f.isLocked(this.zelle)) return;
     this.zelle = -1;
-    if (this.t >= pause) this.zelle = this.platz();
+    if (this.t < pause) return;
+    // Wunsch der Person: erst die Erklärung, dann der erste Riss (nur mit Grafik, der Bot liest keine Tipps)
+    const tp = g.s.tips;
+    if (!g.headless && tp && !tp.m_klopf) { tp.riss_bald = 1; return; }
+    this.zelle = this.platz();
+    if (tp?.riss_bald === 1 && this.zelle >= 0) { tp.riss_bald = 2; this.hin(); } // nach „Cool!“: Kamera einmal hin
   }
   warten(n: number) { this.vorrat = Math.max(this.vorrat, n); if (n > 0) this.t = klopfPause(this.g.s.run.bank); }
   /** Fund in einer langen Ebene: ein Riss mehr, und er springt sofort auf. */

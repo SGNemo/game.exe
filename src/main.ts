@@ -416,7 +416,7 @@ async function start() {
   setFxLevel(getFx());
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
-  hintBox = new HintBox(game, { show: id => panel.showUpgrade(id), packs: () => openPackMenu(game) }); // Runde 55: Klick führt hin
+  hintBox = new HintBox(game, { show: id => { if (document.body.classList.contains('collapsed')) document.getElementById('sidebtn')?.click(); panel.showUpgrade(id); }, packs: () => openPackMenu(game) }); // Runde 55: Klick führt hin
   guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine

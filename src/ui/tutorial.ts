@@ -232,7 +232,8 @@ export class TutorialGuide {
    */
   follow() {
     if (this.cardMode) { if (!this.card.root.hidden) this.card.follow(this.cardSource()); return; }
-    if (this.ringT >= 0) { this.placeRing(); return; }
+    // Fenster offen: Rahmen bleibt weg (vorher blinkte er über den Einstellungen, weil update ihn versteckte und follow ihn wieder zeigte)
+    if (this.ringT >= 0) { if (!isModalOpen() && !packOpen()) this.placeRing(); return; }
     if (this.cur && !this.box.hidden && !isModalOpen()) this.place();
   }
 
