@@ -162,7 +162,22 @@ export class Monsters {
     this.spawn(types[Math.floor(rnd() * types.length)], i, boss);
   }
 
+  /** Bosse kommen nur dort heraus, wo man schon hinsieht: sonst die nächste offene, aufgedeckte Zelle (ohne Grafik unverändert). */
+  sichtbar(cell: number): number {
+    const g = this.g, f = g.field;
+    if (g.headless || !g.fog?.hidden(cell)) return cell;
+    const cx = f.x(cell), cy = f.y(cell);
+    let best = cell, d = Infinity;
+    for (let i = 0; i < f.cols * f.rows; i++) {
+      if (!walkable(f, i) || g.fog.hidden(i)) continue;
+      const q = (f.x(i) - cx) ** 2 + (f.y(i) - cy) ** 2;
+      if (q < d) { d = q; best = i; }
+    }
+    return best;
+  }
+
   spawn(type: MonsterType, cell: number, boss = false, fromNest = false) {
+    if (boss) cell = this.sichtbar(cell);
     const g = this.g, f = g.field;
     const [x, y] = f.center(cell);
     const warden = boss && type.deep ? WARDEN_BY_TYPE[type.id] : undefined;
