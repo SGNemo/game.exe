@@ -14,6 +14,8 @@ function gitSha(): string {
 }
 /** Hier liegen die Songs im Netz, für Desktop-Fassungen, die über das kleine Paket aktualisiert wurden. */
 const SONGS = new URL('/songs/', (JSON.parse(readFileSync(new URL('./desktop/ablage.json', import.meta.url), 'utf8')) as { adresse: string }).adresse).href;
+/** Test-Tempo im Bau? Ja in der Entwicklung, nein in Demo und Release (Tag v* oder RELEASE=1). Steam schaltet es selbst aus (src/ui/debug.ts). */
+const RELEASE = !!process.env.RELEASE || /^refs\/tags\/v/.test(process.env.GITHUB_REF || '');
 const now = new Date();
 const BUILD = {
   version: pkg.version,
@@ -48,7 +50,7 @@ function versionFiles(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: process.env.ASSETS_DIR || 'assets',
-  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo'), __TESTFASSUNG__: String(!!process.env.TESTFASSUNG), __SONGS__: JSON.stringify(SONGS) },
+  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo'), __TESTFASSUNG__: String(mode !== 'demo' && !RELEASE), __SONGS__: JSON.stringify(SONGS) },
   plugins: [langPlugin(), versionFiles()],
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', assetsDir: 'js', target: 'es2022',
     rollupOptions: { output: { assetFileNames: (a) => (a.names?.[0]?.endsWith('.webm') ? 'songs' : 'js') + '/[name]-[hash][extname]' } } },

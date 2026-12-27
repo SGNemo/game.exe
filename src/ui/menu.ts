@@ -5,7 +5,7 @@ import { openUpdateWindow } from './updatebox';
 import './menu.css';
 import { langRow, wireLang } from './langpick';
 import { drawSprite, hasAnim, sheets } from '../assets';
-import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
+import { BACKUP_KEY, loadLocal, SAVE_KEY, STAND_KEYS, type GameState } from '../state';
 import { MenuWorld } from './menuworld';
 import { openSaveTransfer } from './savexfer';
 import { setFassung, SLIM } from '../data/schlank';
@@ -309,6 +309,14 @@ class MenuScene {
 
 const esc = (t: string) => t.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
 
+/** Der Spielstand der anderen Fassung in einer Zeile, leer = keiner da. */
+function andererStand(): string {
+  try {
+    const d = JSON.parse(store.get(STAND_KEYS[SLIM ? 'gross' : 'schlank'].save) || 'null');
+    return d?.totals ? `Level ${Number(d.xp?.lvl) || 1}, ${Math.floor(Number(d.totals.maxDepth) || 0)} m tief` : '';
+  } catch { return ''; }
+}
+
 function saveCard(s: GameState): string {
   const bits = [
     `Level ${s.xp?.lvl ?? 1}`,
@@ -467,13 +475,14 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   root.appendChild(cv);
   const hasBackup = !!store.get(BACKUP_KEY);
   const fame = save ? fameCount(save) : 0;
+  const anderer = DEMO ? '' : andererStand();
   const ui = document.createElement('div');
   ui.className = 'mm-ui';
   ui.innerHTML = `
     <h1 class="mm-title" aria-label="Krümelbruch">${titleWord('Krümel')}${titleWord('bruch', 6, '<canvas class="mm-mascot" aria-hidden="true"></canvas>')}</h1>
-    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${SLIM ? '<p class="mm-demo">Schlanke Fassung · eigener Spielstand</p>' : ''}${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
+    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${SLIM || DEMO ? '' : '<p class="mm-demo">Großes Spiel · alte Fassung</p>'}${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
     <nav class="mm-box" aria-label="Hauptmenü">
-      ${save ? saveCard(save) : ''}
+      ${save ? saveCard(save) : SLIM && anderer ? `<div class="mm-save"><b>Krümelbruch ist neu</b><span>Weniger Kram, mehr eigene Entscheidungen, ein klares Ziel. Es beginnt von vorn.</span><small>Dein großes Spiel (${esc(anderer)}) ist noch da: Knopf ganz unten.</small></div>` : ''}
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
       ${save && fame && !SLIM ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
@@ -484,7 +493,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
         ${isSteam() || DEMO ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
       </div>
-      ${DEMO ? '' : `<button data-a="fassung" class="mm-small">${SLIM ? 'Zurück zum großen Spiel' : 'Schlanke Fassung ausprobieren'}</button>`}
+      ${DEMO ? '' : `<button data-a="fassung" class="mm-small">${SLIM ? 'Großes Spiel (alte Fassung)' : 'Zum neuen Krümelbruch'}${anderer ? ` <em>${esc(anderer)}</em>` : ''}</button>`}
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;

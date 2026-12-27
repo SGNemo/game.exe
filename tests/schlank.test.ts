@@ -273,11 +273,25 @@ describe('Schlanke Fassung', () => {
   });
   it('Reset löscht nur die schlanke Fassung, wenn das große Spiel hier einen Stand hat', () => {
     const lager = (o: Record<string, string>) => { const m = new Map(Object.entries(o)); return { get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, removeItem: (k: string) => { m.delete(k); }, keys: () => [...m.keys()].sort() }; };
-    const a = lager({ [St.SAVE_KEY]: '{}', [St.BACKUP_KEY]: '{}', 'kruemelbruch-save': 'gross', 'kruemelbruch-backup': 'gross', 'kb-ui-size': '1', 'kb-fassung': 'schlank' });
+    const a = lager({ [St.SAVE_KEY]: '{}', [St.BACKUP_KEY]: '{}', 'kruemelbruch-save': 'gross', 'kruemelbruch-backup': 'gross', 'kb-ui-size': '1', 'kb-spiel': 'schlank' });
     expect(St.wipeAll(a)).toBe(2);
-    expect(a.keys()).toEqual(['kb-fassung', 'kb-ui-size', 'kruemelbruch-backup', 'kruemelbruch-save']);
-    const b = lager({ [St.SAVE_KEY]: '{}', 'kb-ui-size': '1', 'kb-fassung': 'schlank' });
-    St.wipeAll(b); expect(b.keys()).toEqual(['kb-fassung']);
+    expect(a.keys()).toEqual(['kb-spiel', 'kb-ui-size', 'kruemelbruch-backup', 'kruemelbruch-save']);
+    const b = lager({ [St.SAVE_KEY]: '{}', 'kb-ui-size': '1', 'kb-spiel': 'schlank' });
+    St.wipeAll(b); expect(b.keys()).toEqual(['kb-spiel']);
+  });
+  it('Übertragen: jeder Stand landet in seiner Fassung, der andere bleibt liegen', async () => {
+    const F = await import('../src/savefile'), X = await import('../src/ui/savexfer');
+    expect(St.FASSUNG).toBe('schlank');
+    const s = St.newState();
+    for (const text of [F.makeCode(s), F.makeFile(s)]) expect(F.readTransfer(text)).toMatchObject({ ok: true, fassung: 'schlank' });
+    const alt = JSON.parse(JSON.stringify(s)); alt.ore = 77; alt.run.maxDepth = 60; // Stand des großen Spiels: kein Kennzeichen, keine Werkbank
+    delete alt.run.bank; delete alt.fassung;
+    const r = F.readTransfer(JSON.stringify(alt));
+    if (!r.ok || !r.roh) throw new Error('nicht erkannt');
+    expect(r.fassung).toBe('gross');
+    const m = new Map([[St.SAVE_KEY, 'HIER'], ['kruemelbruch-save', 'ALT']]); let weg = false;
+    X.applyFremd(r.roh, r.fassung, undefined, { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }, () => { weg = true; });
+    expect([weg, m.get(St.SAVE_KEY), m.get('kruemelbruch-backup'), JSON.parse(m.get('kruemelbruch-save')!).ore]).toEqual([true, 'HIER', 'ALT', 77]);
   });
   it('nach dem Ende gibt es je Kernbruch noch ein Geschenk, bis alle sechs da sind', () => {
     expect([1, 3, 4, 5, 7, 12].map(S.urGeschenke)).toEqual([1, 3, 3, 4, 6, 6]);

@@ -1,4 +1,4 @@
-# Schlanke Fassung: schönere Bilder
+# Schönere Bilder
 - Jede Steindecke sieht jetzt aus wie eine echte Schicht im Berg: gesprungener Fels, Geröll mit glimmendem Pulver oder Schiefer mit Kristallen.
 - Weiche Stellen sind leuchtende Goldrisse, an denen ein kleiner Hammer klopft.
 - Die Werkbank ist jetzt wirklich eine: Eure Werkzeuge stehen auf dem Holztisch und haben alle ein eigenes Bild.

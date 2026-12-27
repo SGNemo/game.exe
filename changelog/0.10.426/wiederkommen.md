@@ -1,4 +1,4 @@
-# Schlanke Fassung: Wiederkommen und Traum-Mischungen
+# Wiederkommen und Traum-Mischungen
 
 - Steckst du fest? Dann mach eine Pause: Nach der ersten Stunde Spielzeit wird das Gestein an der Blockade weicher, während das Spiel zu ist. Beim Wiederkommen siehst du sofort, wie viel es gebracht hat. Dazu warten bis zu drei goldene Risse direkt hintereinander.
 - Nach dem Ende träumt der Ur-Krümel zwei Träume auf einmal. Es gibt 25 Mischungen, und keine spielt sich wie die andere.

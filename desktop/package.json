@@ -1,7 +1,7 @@
 {
   "name": "kruemelbruch-desktop",
   "productName": "Krümelbruch",
-  "version": "0.10.0",
+  "version": "0.10.426",
   "private": true,
   "description": "Krümelbruch als Desktop-Spiel (Electron-Hülle um das Browser-Spiel)",
   "main": "main.cjs",

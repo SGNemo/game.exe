@@ -29,7 +29,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 await page.addInitScript(([sv, ver]) => {
   if (sessionStorage.getItem('kb-ui')) return; sessionStorage.setItem('kb-ui', '1');
-  localStorage.clear(); localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', ver);
+  localStorage.clear(); localStorage.setItem('kb-spiel', 'gross'); localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', ver);
   localStorage.setItem('kb-tips', '0');
   localStorage.setItem('kb-boon-auto', '1'); // Boni und Themen von selbst wählen, sonst liegt deren Fenster über allen Bildern
   localStorage.setItem('kb-cinema', '0'); localStorage.setItem('kb-cam-tour', '0');

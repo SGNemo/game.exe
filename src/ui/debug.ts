@@ -7,7 +7,9 @@ import { DEMO } from '../data/demo';
 import { autoPlay } from '../world/autoplay';
 import { SCENARIOS, SCENARIO_BY_ID, scenarioPassed, scenarioReached } from '../data/scenarios';
 import { deserialize } from '../state';
-import { applyImport } from './savexfer';
+import { applyFremd, applyImport } from './savexfer';
+import { isSteam } from '../desktop';
+import { SLIM } from '../data/schlank';
 import type { Game } from '../world/game';
 
 export { autoPlay };
@@ -85,10 +87,11 @@ export class DebugPanel {
       const idx = await (await fetch('/tools/szenarien/index.json', { cache: 'no-store' })).json() as { hash: string; files: string[] };
       const name = `${id}-${seed}.json`;
       if (!idx.files.includes(name)) { say(`${name} fehlt: erst „npm run szenario -- --bauen --seeds=${Math.max(4, seed)}“ oder „Erspielen“`); return; }
-      const st = deserialize(await (await fetch(`/tools/szenarien/${idx.hash}/${name}`, { cache: 'no-store' })).text());
+      const text = await (await fetch(`/tools/szenarien/${idx.hash}/${name}`, { cache: 'no-store' })).text(), st = deserialize(text);
       if (!st) { say('Spielstand lässt sich nicht laden'); return; }
       say('lade …');
-      applyImport(st, this.lock);
+      if (SLIM) applyFremd(JSON.parse(text), 'gross', this.lock); // die Test-Spielstände gehören zum großen Spiel
+      else applyImport(st, this.lock);
     } catch {
       say('Nur lokal: erst „npm run szenario -- --bauen“, sonst „Erspielen“');
     }
@@ -120,8 +123,8 @@ export class DebugPanel {
 }
 
 declare const __TESTFASSUNG__: boolean | undefined;
-/** Testdatei für die Person (Bau mit TESTFASSUNG=1): zeigt nur die Tempo-Leiste. */
-export const testFassung = () => !DEMO && typeof __TESTFASSUNG__ !== 'undefined' && __TESTFASSUNG__;
+/** Test-Tempo: an in jedem Entwicklungs-Bau (Website, Desktop aus develop), aus in Demo, Steam und bei einem Release (vite.config.ts). */
+export const testFassung = () => !DEMO && !isSteam() && typeof __TESTFASSUNG__ !== 'undefined' && __TESTFASSUNG__;
 /** Test-Menü nur lokal (localhost) oder mit ?debug in der Adresse. */
 export function debugAllowed(): boolean {
   if (DEMO) return false; // nie in der Demo, auch nicht mit ?debug

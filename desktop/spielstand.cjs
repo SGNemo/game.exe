@@ -13,6 +13,10 @@ const crypto = require('node:crypto');
 
 const SAVE_KEY = 'kruemelbruch-save';
 const BACKUP_KEY = 'kruemelbruch-backup';
+// Zwei Fassungen, zwei Spielstände (src/state.ts STAND_KEYS): das Spiel (schlank) und das alte große Spiel.
+const SLIM_SAVE_KEY = 'kruemelbruch-schlank-save';
+const SLIM_BACKUP_KEY = 'kruemelbruch-schlank-backup';
+const FASSUNG_KEY = 'kb-spiel';
 const DIR = 'Kruemelbruch';
 // Die Demo hat eigene Namen (src/state.ts) und einen eigenen Ordner; das volle Spiel übernimmt ihren Stand einmal,
 // wenn es selbst noch keinen hat.
@@ -36,8 +40,11 @@ function pick(all) {
 
 /** Wann zuletzt gespeichert wurde (0 = kein lesbarer Spielstand). */
 function savedAt(data) {
+  return Math.max(...[SAVE_KEY, SLIM_SAVE_KEY, DEMO_SAVE_KEY].map((k) => savedAtKey(data, k)));
+}
+function savedAtKey(data, k) {
   try {
-    const at = Number(JSON.parse(data[SAVE_KEY] ?? data[DEMO_SAVE_KEY]).lastSave);
+    const at = Number(JSON.parse(data[k]).lastSave);
     return isFinite(at) && at > 0 ? at : 1;
   } catch { return 0; }
 }
@@ -79,6 +86,7 @@ function fromDemo(f) {
   const set = {};
   for (const [k, v] of Object.entries(f.data)) if (!k.startsWith('kruemelbruch-demo') && !k.startsWith('kb-demo')) set[k] = v;
   set[SAVE_KEY] = save;
+  set[FASSUNG_KEY] = 'gross'; // die Demo ist der Anfang des großen Spiels, dort geht es weiter
   return set;
 }
 
@@ -103,7 +111,7 @@ function createStore(appData, version, demo = false) {
   function start(all, mark) {
     const local = pick(all);
     const f = read();
-    if (!demo && !savedAt(local) && !(f && savedAt(f.data)) && !local[BACKUP_KEY]) {
+    if (!demo && !savedAt(local) && !(f && savedAt(f.data)) && !local[BACKUP_KEY] && !local[SLIM_BACKUP_KEY]) {
       // ganz neu hier: Stand der Demo mitnehmen (die Demo-Datei bleibt liegen)
       let d = null;
       try { d = fromDemo(parseFile(fs.readFileSync(path.join(appData, DEMO_DIR, FILE), 'utf8'))); } catch { /* keine Demo gespielt */ }
@@ -116,7 +124,17 @@ function createStore(appData, version, demo = false) {
       try { writeSafe(before, pack('vorher', lost)); } catch { return null; }
     }
     const set = use === 'file' ? { ...f.data } : {};
-    if (conflict) set[demo ? 'kruemelbruch-demo-backup' : BACKUP_KEY] = lost[demo ? DEMO_SAVE_KEY : SAVE_KEY];
+    if (conflict) {
+      // je Fassung einzeln: der neuere Stand gilt, der andere wird zur Sicherung. Gibt es ihn nur auf einer Seite, bleibt er.
+      const won = use === 'file' ? f.data : local;
+      for (const [k, b] of demo ? [[DEMO_SAVE_KEY, 'kruemelbruch-demo-backup']] : [[SAVE_KEY, BACKUP_KEY], [SLIM_SAVE_KEY, SLIM_BACKUP_KEY]]) {
+        if (!lost[k] || lost[k] === won[k]) continue;
+        const lostWins = savedAtKey(lost, k) > savedAtKey(won, k);
+        if (lostWins) set[k] = lost[k];
+        const older = lostWins ? won[k] : lost[k];
+        if (older) set[b] = older;
+      }
+    }
     if (use === 'file') {
       return { set, remove: Object.keys(local).filter((k) => !(k in set)), mark: { id: f.id, at: savedAt(f.data) } };
     }
@@ -126,4 +144,4 @@ function createStore(appData, version, demo = false) {
   return { file, start, write };
 }
 
-module.exports = { createStore, fromDemo, DEMO_SAVE_KEY, decide, pick, savedAt, parseFile, DEVICE_KEYS, SAVE_KEY, BACKUP_KEY };
+module.exports = { createStore, fromDemo, DEMO_SAVE_KEY, decide, pick, savedAt, parseFile, DEVICE_KEYS, SAVE_KEY, BACKUP_KEY, SLIM_SAVE_KEY, SLIM_BACKUP_KEY };

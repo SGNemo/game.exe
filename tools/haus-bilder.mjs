@@ -24,7 +24,7 @@ const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).ver
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 await page.addInitScript(([sv, ver]) => {
-  localStorage.clear(); localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', ver);
+  localStorage.clear(); localStorage.setItem('kb-spiel', 'gross'); localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', ver);
   localStorage.setItem('kb-tips', '0'); localStorage.setItem('kb-cinema', '0'); localStorage.setItem('kb-cam-tour', '0'); localStorage.setItem('kb-boon-auto', '1');
 }, [JSON.stringify(save), version]);
 page.on('pageerror', e => console.error('Seitenfehler:', e.message));

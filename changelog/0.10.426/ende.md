@@ -1,5 +1,5 @@
 # Ein richtiges Fest zum Schluss
-- Schlanke Fassung: Bleibt der Ur-Krümel wach, feiert das ganze Dorf mit Torte, Wimpeln und tanzenden Krümeln
+- Bleibt der Ur-Krümel wach, feiert das ganze Dorf mit Torte, Wimpeln und tanzenden Krümeln
 - Ein Rückblick zeigt eure ganze Reise in Zahlen: wie lange, wie tief und wer ihn jedes Mal geweckt hat
 - Danach steht im Dorf für immer ein Andenken. Klickt darauf, um die Reise noch einmal anzusehen oder noch einmal zu feiern
 - Alle acht Träume sind neu abgestimmt, damit jeder seinen eigenen Reiz hat und keiner die falsche Wahl ist

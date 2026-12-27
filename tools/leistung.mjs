@@ -65,7 +65,7 @@ await page.addInitScript(([sv, ver, schlank]) => {
   sessionStorage.setItem('kb-perf', '1');
   localStorage.clear();
   localStorage.setItem(schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save', sv);
-  if (schlank) localStorage.setItem('kb-fassung', 'schlank');
+  for (const k of ['kb-spiel', 'kb-fassung']) localStorage.setItem(k, schlank ? 'schlank' : 'gross'); // zweiter Name: Builds vor 0.10.426
   localStorage.setItem('kb-seen-version', ver);
   localStorage.setItem('kb-tips', '0');
   localStorage.setItem('kb-gfx', '"sharp"');

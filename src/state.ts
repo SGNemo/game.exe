@@ -1,9 +1,16 @@
 // Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
 
-export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : SLIM ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save';
+/** Spielstand und Sicherung je Fassung (die Demo hat eigene). */
+export const STAND_KEYS = {
+  schlank: { save: 'kruemelbruch-schlank-save', backup: 'kruemelbruch-schlank-backup' },
+  gross: { save: 'kruemelbruch-save', backup: 'kruemelbruch-backup' },
+} as const;
+export type Fassung = keyof typeof STAND_KEYS;
+export const FASSUNG: Fassung = SLIM ? 'schlank' : 'gross';
+export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : STAND_KEYS[FASSUNG].save;
 export const SAVE_VERSION = 3;
 /** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
-export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : SLIM ? 'kruemelbruch-schlank-backup' : 'kruemelbruch-backup';
+export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : STAND_KEYS[FASSUNG].backup;
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
@@ -215,7 +222,13 @@ export function newState(): GameState {
 }
 
 export function serialize(s: GameState): string {
-  return JSON.stringify(s);
+  return JSON.stringify(SLIM ? { ...s, fassung: 'schlank' } : s); // Kennzeichen, damit „Übertragen“ den Stand in die richtige Fassung legt
+}
+
+/** Zu welcher Fassung gehört ein roher Spielstand? Ohne Kennzeichen (vor 0.10.426) verrät ihn die Werkbank. */
+export function fassungVon(raw: unknown): Fassung {
+  const d = raw as { fassung?: unknown; run?: { bank?: unknown }; kern?: { ur?: unknown; traum?: unknown } } | null;
+  return d?.fassung === 'schlank' || d?.run?.bank || d?.kern?.ur || d?.kern?.traum ? 'schlank' : 'gross';
 }
 
 /** Liest einen Spielstand; fehlende Felder (ältere Versionen) werden mit Standardwerten ergänzt. */

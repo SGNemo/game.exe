@@ -1,6 +1,6 @@
 // Spielstand übertragen (z. B. Test-Website <-> Desktop-Version): als Datei oder als kopierbarer Code.
 // Reine Funktionen ohne DOM, damit sie getestet werden können. Fenster: src/ui/savexfer.ts.
-import { deserialize, serialize, SAVE_VERSION, type GameState } from './state';
+import { deserialize, FASSUNG, fassungVon, serialize, SAVE_VERSION, type Fassung, type GameState } from './state';
 import { BUILD } from './version';
 import { DEMO, DEMO_DEPTH, fitsDemo } from './data/demo';
 
@@ -19,7 +19,8 @@ export interface TransferInfo {
 }
 
 export type TransferResult =
-  | { ok: true; state: GameState; info: TransferInfo }
+  /** fassung = wohin er gehört; roh = unveränderter Stand, wenn das nicht die laufende Fassung ist */
+  | { ok: true; state: GameState; info: TransferInfo; fassung: Fassung; roh?: Record<string, unknown> }
   | { ok: false; why: 'leer' | 'kaputt' | 'fremd' | 'neuer' | 'demo'; info?: TransferInfo };
 
 const b64enc = (t: string) => btoa(unescape(encodeURIComponent(t)));
@@ -32,7 +33,7 @@ export function makeCode(s: GameState): string {
 
 /** Inhalt einer Spielstand-Datei: lesbares JSON mit Kopf (Spiel, Format, Version, Zeit). */
 export function makeFile(s: GameState, now = Date.now()): string {
-  return JSON.stringify({ spiel: 'Krümelbruch', format: 1, version: SAVE_VERSION, app: BUILD.version, at: now, stand: s });
+  return JSON.stringify({ spiel: 'Krümelbruch', format: 1, version: SAVE_VERSION, app: BUILD.version, at: now, stand: JSON.parse(serialize(s)) });
 }
 
 /** Dateiname mit Datum, z. B. kruemelbruch-2026-12-15-1830.kruemel */
@@ -75,8 +76,9 @@ export function readTransfer(text: string): TransferResult {
   if (info.version > SAVE_VERSION) return { ok: false, why: 'neuer', info };
   const state = deserialize(JSON.stringify(raw));
   if (!state) return { ok: false, why: 'kaputt', info };
-  if (DEMO && !fitsDemo(state)) return { ok: false, why: 'demo', info };
-  return { ok: true, state, info };
+  const fassung = fassungVon(raw);
+  if (DEMO && (fassung !== FASSUNG || !fitsDemo(state))) return { ok: false, why: 'demo', info };
+  return fassung === FASSUNG ? { ok: true, state, info, fassung } : { ok: true, state, info, fassung, roh: raw };
 }
 
 /** Fehlertext für die Anzeige. */

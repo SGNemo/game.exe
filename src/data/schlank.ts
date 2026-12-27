@@ -1,5 +1,6 @@
 // Schlanke Fassung (Wunsch der Person, 24.12.2026): dasselbe Spiel mit viel weniger Systemen, dafür mit echten Entscheidungen.
-// Sie läuft NEBEN dem großen Spiel (eigener Spielstand, Umschalten im Hauptmenü oder mit ?fassung=schlank / ?fassung=gross).
+// Seit 0.10.426 ist sie DAS Spiel (Wahl der Person, 27.12.). Das große Spiel bleibt daneben erhalten: eigener Spielstand,
+// Umschalten im Hauptmenü oder mit ?fassung=gross / ?fassung=schlank. Bot, Tests und Demo rechnen ohne Schalter weiter mit dem großen.
 // Ziel in einem Satz: Ganz unten schläft der Ur-Krümel unter sieben Steindecken. Grabt euch durch und weckt ihn!
 // - Steindecken: harte Schichten über die ganze Breite. Hinter jeder steckt etwas Neues, danach ist das Gestein weich (Schub).
 // - Werkbank: wenige Plätze, neun Werkzeuge. Jede Decke hat eine Schwäche. Jede Stufe macht ALLE nächsten Stufen teurer,
@@ -8,15 +9,17 @@
 import type { GameState } from '../state';
 import { NO_BOONS, type BoonStats } from './boons';
 
-export const FASSUNG_KEY = 'kb-fassung';
+/** Gewählte Fassung. Neuer Name mit Absicht: das alte 'kb-fassung' stammt aus der Zeit, als das große Spiel der normale Start war. */
+export const FASSUNG_KEY = 'kb-spiel';
 function readFassung(): boolean {
-  const g = globalThis as { SIM_SCHLANK?: number; location?: { search?: string }; localStorage?: Storage };
+  const g = globalThis as { SIM_SCHLANK?: number; document?: unknown; location?: { search?: string }; localStorage?: Storage };
   if (g.SIM_SCHLANK) return true;
+  if (!g.document) return false; // Bot und Tests ohne Browser: großes Spiel, solange niemand SCHLANK setzt
   try {
     const q = new URLSearchParams(g.location?.search || '').get('fassung');
     if (q === 'schlank' || q === 'gross') g.localStorage?.setItem(FASSUNG_KEY, q);
-    return g.localStorage?.getItem(FASSUNG_KEY) === 'schlank';
-  } catch { return false; }
+    return g.localStorage?.getItem(FASSUNG_KEY) !== 'gross';
+  } catch { return true; }
 }
 declare const __DEMO__: boolean | undefined;
 export const SLIM: boolean = !(typeof __DEMO__ !== 'undefined' && __DEMO__) && readFassung();

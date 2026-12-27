@@ -50,7 +50,7 @@ await page.addInitScript(([sv, ver, mute, schlank]) => {
   if (sessionStorage.getItem('kb-lang')) return;
   sessionStorage.setItem('kb-lang', '1');
   localStorage.clear();
-  const o = { [schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save']: sv, ...(schlank ? { 'kb-fassung': 'schlank' } : {}), 'kb-seen-version': ver, 'kb-tips': '0', 'kb-gfx': '"sharp"', 'kb-cinema': '0', 'kb-fps': '0', 'kb-away-save': 'false', 'kb-boon-auto': 'true', ...(mute ? { [mute]: '1' } : {}) };
+  const o = { [schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save']: sv, 'kb-spiel': schlank ? 'schlank' : 'gross', 'kb-fassung': schlank ? 'schlank' : 'gross', 'kb-seen-version': ver, 'kb-tips': '0', 'kb-gfx': '"sharp"', 'kb-cinema': '0', 'kb-fps': '0', 'kb-away-save': 'false', 'kb-boon-auto': 'true', ...(mute ? { [mute]: '1' } : {}) };
   for (const k in o) localStorage.setItem(k, o[k]);
 }, [JSON.stringify(save), version, flag('ton') ? '' : 'kruemelbruch-mute', flag('schlank')]);
 let errors = 0;

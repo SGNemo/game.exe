@@ -1,5 +1,5 @@
 // Test-Tempo (Wunsch der Person): das Spiel schneller laufen lassen, während man ganz normal selbst spielt.
-// Nur in der Entwicklung (localhost, ?debug) und in der Testdatei (Bau mit TESTFASSUNG=1), nie auf der Website, in der Demo oder auf Steam.
+// Nur in der Entwicklung (localhost, ?debug, Test-Website und Desktop-Version aus develop), nie in der Demo, auf Steam oder in einem Release (Tag v*).
 // Es werden nur mehr Schritte von game.update gerechnet, Zahlen und Regeln bleiben gleich. Nichts wird gespeichert: jeder Start beginnt mit ×1.
 import type { Game } from '../world/game';
 

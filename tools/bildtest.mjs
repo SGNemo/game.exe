@@ -16,7 +16,7 @@ import { join, extname, resolve, basename, normalize } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (n, d) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const DIST = resolve(arg('dist', 'dist')), SECS = Number(arg('dauer', 20)), OUT = arg('bilder', '');
-const STAENDE = arg('stand', 'src/data/menudemo.json,tools/staende/end-2.json.gz').split(',');
+const STAENDE = arg('stand', 'src/data/menudemo-schlank.json,src/data/menudemo.json,tools/staende/end-2.json.gz').split(',');
 if (!existsSync(join(DIST, 'index.html'))) { console.error('Kein Build in ' + DIST + ' (erst npm run build)'); process.exit(2); }
 if (OUT) mkdirSync(OUT, { recursive: true });
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' };
@@ -125,10 +125,11 @@ for (const stand of STAENDE) for (const licht of arg('licht', 'schoen,einfach').
   let netz = false;
   pg.on('pageerror', e => note((e.stack ?? e.message).split('\n').slice(0, 5).join('\n   ')));
   pg.on('console', m => { if (m.type() === 'error' && m.text().includes('[Krümelbruch]') && !(netz && m.text().includes('NETZTEST'))) note(m.text()); });
-  await pg.addInitScript(sv => {
+  await pg.addInitScript(([sv, schlank]) => {
     if (sessionStorage.getItem('bt')) return; sessionStorage.setItem('bt', '1');
-    localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', '99.0.0'); localStorage.setItem('kb-tips', '0');
-  }, JSON.stringify(save));
+    localStorage.setItem('kb-spiel', schlank ? 'schlank' : 'gross');
+    localStorage.setItem(schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', '99.0.0'); localStorage.setItem('kb-tips', '0');
+  }, [JSON.stringify(save), save.fassung === 'schlank' || !!save.run?.bank]); // Stand der schlanken Fassung hat eine Werkbank
   await pg.goto(url + (licht === 'schoen' ? '?gpulicht=1' : ''));
   await pg.click('[data-a="continue"]', { timeout: 60000 });
   await pg.waitForFunction(() => !!window.game, null, { timeout: 60000 });
