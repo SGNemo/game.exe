@@ -21,6 +21,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: sieben Steindecken als Wände vor jeder Neuheit, Werkbank mit wenigen Plätzen, kleiner Laden, Ziel „Weckt den Ur-Krümel“, Geschenke, Träume ab Lauf 2, Belohnung fürs Wiederkommen
 - Offen: Abstimmung der Spielzeiten, Demo (zeigt noch das große Spiel bis 45 m), englische Texte (rund ein Drittel), Test auf echter Grafikkarte, Klang anhören
 - Zurückgeholt nach dem ersten Kernbruch (v0.10.429): Kuriositäten, Helden-Krümel, Sternenhimmel, Grabwurm. Weiter draußen: Glücksrad, Rubbellose, Reisen, Stollenkarte, Weltenbruch, Boni-Wahl
+- Erfolge (v0.10.428): 30 neue ohne Gems-Laden, Ids taugen für Steam. Später dazu: Helden, Sternenbild, Kuriositäten, Grabwurm (seit 0.10.429 im Hauptspiel); Bilder für Steam
 
 ## Runde 56: Neues Licht in der Mine (v0.10.424)
 
