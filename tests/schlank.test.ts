@@ -36,7 +36,7 @@ describe('Schlanke Fassung', () => {
     S.DECKEN.slice(0, 6).forEach((d, k) => {
       const hp = (m: number) => F.hpAt(m) * S.slimHp(m);
       expect(hp(d - 0.5)).toBeGreaterThan(hp(d - 1.5) * 4);
-      expect(hp(d + 0.2)).toBeLessThan(hp(d - 1.5) * 3.5);
+      expect(hp(d + 0.2)).toBeLessThan(hp(d - 0.5) * 0.6); // weicher als die Decke selbst; gegen das Gestein davor darf es zulegen (Runde 58: Mitte viel zäher)
       expect(S.deckeAt(d - 0.5)).toBe(k);
       expect(S.deckeAt(d)).toBe(-1);
     });
