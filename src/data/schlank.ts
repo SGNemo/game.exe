@@ -522,10 +522,32 @@ export const slimCard = (id: string) => !SLIM || KARTEN.has(id) || id.startsWith
 /** Freischaltungen, die eine Decke bringt: ab dieser Tiefe. Alles, was hier und in WEITER fehlt, gibt es nicht. */
 const AB: Record<string, number> = Object.fromEntries(HINTER.map(([id], k) => [id, DECKEN[k]]));
 const WEITER = new Set(['brett', 'feld', 'geode', 'klang']);
+/** Aus dem großen Spiel zurückgeholt (Wunsch der Person, 27.12.), alles erst nach dem 1. Kernbruch und nicht auf einmal: Lauf 2 Kuriositäten
+ *  (von Anfang an), Sternenhimmel und zwei Helden, Lauf 3 der Grabwurm und Pip, Lauf 4 Mo. kern = Kernbrüche, tief = dazu diese Tiefe im Lauf.
+ *  Im 1. Lauf wirkt nichts davon. */
+export const ZURUECK = {
+  sterne: { kern: 1, tief: 25 }, grabwurm: { kern: 2, tief: 25 },
+  oma: { kern: 1, tief: 48 }, bruno: { kern: 1, tief: 112 }, pip: { kern: 2, tief: 92 }, mo: { kern: 3, tief: 125 },
+} as const;
+const zurueckDa = (s: GameState, id: keyof typeof ZURUECK) => {
+  const z = ZURUECK[id], n = s.kern?.count || 0;
+  return n > z.kern || (n === z.kern && (s.run?.maxDepth || 0) >= z.tief);
+};
+/** Was in Lauf n (1 = erster) von den zurückgeholten Dingen dazukommt (Fenster vor dem neuen Lauf). */
+export function neuInLauf(s: GameState, lauf: number): string[] {
+  const o: string[] = [];
+  if (lauf === 2) o.push('Beim Graben tauchen seltsame Dinge auf');
+  if (!s.unlocked?.sterne && ZURUECK.sterne.kern === lauf - 1) o.push('Der Sternenhimmel geht auf');
+  if (!s.unlocked?.grabwurm && ZURUECK.grabwurm.kern === lauf - 1) o.push('Ein Grabwurm zieht ein');
+  const h = (['oma', 'bruno', 'pip', 'mo'] as const).filter(id => ZURUECK[id].kern === lauf - 1 && !s.helden?.includes(id)).length;
+  if (h) o.push(h > 1 ? `${h} Helden warten im Gestein` : 'Ein Held wartet im Gestein');
+  return o;
+}
 /** null = normale Regel gilt; sonst: ist es in der schlanken Fassung frei? */
 export function slimUnlock(s: GameState, id: string): boolean | null {
   if (!SLIM) return null;
   if (id in AB) return (s.totals.maxDepth || 0) >= AB[id];
+  if (id === 'sterne' || id === 'grabwurm') return zurueckDa(s, id);
   return WEITER.has(id) ? null : false;
 }
 /** Tiere sind die Belohnung hinter der 6. Decke: vorher gibt es keine Käfige (alte Stände behalten ihre Tiere). */

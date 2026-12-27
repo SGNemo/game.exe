@@ -15,6 +15,7 @@
 //   und ein Booster-Pack. Alles bleibt für immer (auch über den Kernbruch).
 //
 // Rein (ohne DOM), damit es testbar ist. Welt: world/cosmos.ts, Fenster: ui/cosmos.ts.
+import { SLIM, slimUnlock } from './schlank';
 import type { GameState } from '../state';
 
 export interface ConstellationDef {
@@ -135,7 +136,7 @@ export function readCosmos(d: unknown): CosmosState {
   };
 }
 
-export const cosmosOpen = (s: GameState) => !!s.unlocked?.sterne || best(s) >= COSMOS_DEPTH || (s.kern?.count || 0) > 0;
+export const cosmosOpen = (s: GameState) => !!s.unlocked?.sterne || slimUnlock(s, 'sterne') || !SLIM && ( best(s) >= COSMOS_DEPTH || (s.kern?.count || 0) > 0);
 
 /** Tages-Schlüssel in Ortszeit. */
 export function starDay(now: Date = new Date()): string {

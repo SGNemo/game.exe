@@ -42,7 +42,7 @@ export function showHeroFind(game: Game, h: Held) {
 }
 
 /** Helden-Buch: gefundene mit Geschichte, fehlende als Schatten mit Hinweis, wo sie warten. */
-export function openHelden(game: Game, back?: () => void) {
+export function renderHelden(game: Game, ziel: HTMLElement) {
   const found = game.s.helden ?? [];
   const rows = HELDEN.map(h => {
     const has = found.includes(h.id);
@@ -55,13 +55,17 @@ export function openHelden(game: Game, back?: () => void) {
         ${has ? `<p class="hd-story">${esc(h.story)}</p><div class="hd-skill"><b>${esc(h.skill)}</b><span>${esc(h.skillText)}</span></div>` : '<p class="hd-story">Irgendwo da unten wartet noch jemand.</p>'}
       </div></div>`;
   }).join('');
-  const p = openModal(`<h2>Helden-Krümel <span class="hd-count">${found.length}/${HELDEN.length}</span></h2>
-    <p class="hd-sub">Einzelstücke mit eigenem Namen. Jeder wartet in einer bestimmten Tiefe und bleibt für immer.</p>
-    <div class="hd-list">${rows}</div>${back ? '<button class="hd-back">Zurück</button>' : ''}`);
-  p.classList.add('hdpanel');
-  p.querySelectorAll<HTMLElement>('.hd-row').forEach(el => {
+  ziel.innerHTML = `<p class="hd-sub">Einzelstücke mit eigenem Namen. Jeder wartet in einer bestimmten Tiefe und bleibt für immer.</p>
+    <div class="hd-list">${rows}</div>`;
+  ziel.querySelectorAll<HTMLElement>('.hd-row').forEach(el => {
     const h = HELD_BY_ID[el.dataset.id!];
     el.querySelector('.hd-rpic')!.appendChild(heroPic(h, 'idle', 4, !found.includes(h.id)));
   });
+}
+export function openHelden(game: Game, back?: () => void) {
+  const p = openModal(`<h2>Helden-Krümel <span class="hd-count">${(game.s.helden ?? []).length}/${HELDEN.length}</span></h2>
+    <div class="hd-buch"></div>${back ? '<button class="hd-back">Zurück</button>' : ''}`);
+  p.classList.add('hdpanel');
+  renderHelden(game, p.querySelector<HTMLElement>('.hd-buch')!);
   p.querySelector('.hd-back')?.addEventListener('click', () => back?.());
 }

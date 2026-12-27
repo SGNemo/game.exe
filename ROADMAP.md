@@ -20,8 +20,8 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Entscheidung der Person (27.12.): Die schlanke Fassung ist das normale Spiel, danach wird drum herum abgestimmt. Das große Spiel bleibt als alte Fassung im Hauptmenü, alte Spielstände beider Fassungen bleiben
 - Fertig: sieben Steindecken als Wände vor jeder Neuheit, Werkbank mit wenigen Plätzen, kleiner Laden, Ziel „Weckt den Ur-Krümel“, Geschenke, Träume ab Lauf 2, Belohnung fürs Wiederkommen
 - Offen: Abstimmung der Spielzeiten, Demo (zeigt noch das große Spiel bis 45 m), englische Texte (rund ein Drittel), Test auf echter Grafikkarte, Klang anhören
-- Erfolge (v0.10.428): 30 neue ohne Gems-Laden, Ids taugen für Steam. Später dazu: Helden, Sternenbild, Kuriositäten, Grabwurm, sobald es die im Hauptspiel gibt; Bilder für Steam
-- Aus dem großen Spiel könnte später zurückkommen (einzeln, erst nach dem ersten Kernbruch): Kuriositäten, Stuben- und Helden-Krümel zum Finden, Sternenhimmel, Grabwurm als Werkzeug oder Traum. Lieber weg lassen: Boni-Wahl (Werkbank ersetzt sie), Automatik-Reiter, Reisen, Stollenkarte, Weltenbruch
+- Zurückgeholt nach dem ersten Kernbruch (v0.10.429): Kuriositäten, Helden-Krümel, Sternenhimmel, Grabwurm. Weiter draußen: Glücksrad, Rubbellose, Reisen, Stollenkarte, Weltenbruch, Boni-Wahl
+- Erfolge (v0.10.428): 30 neue ohne Gems-Laden, Ids taugen für Steam. Später dazu: Helden, Sternenbild, Kuriositäten, Grabwurm (seit 0.10.429 im Hauptspiel); Bilder für Steam
 
 ## Runde 56: Neues Licht in der Mine (v0.10.424)
 

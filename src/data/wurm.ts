@@ -26,7 +26,8 @@ export const FUTTER: FutterDef[] = [
 export const FUTTER_BY_ID = Object.fromEntries(FUTTER.map(f => [f.id, f])) as Record<Futter, FutterDef>;
 
 /** Stand im Lauf (`s.run.wurm`); der Kernbruch lässt ihn neu schlüpfen. */
-export interface WurmState { eat: Record<Futter, number>; load: number; self: number; digs: number; blocks: number }
+/** happen (nur Hauptspiel): so viele Happen liegen bereit, einer je durchbrochener Steindecke. */
+export interface WurmState { eat: Record<Futter, number>; happen?: number; load: number; self: number; digs: number; blocks: number }
 export const newWurm = (): WurmState => ({ eat: { stein: 0, zahnrad: 0, glibber: 0 }, load: 0, self: 0, digs: 0, blocks: 0 });
 
 const num = (v: unknown, max: number) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Number(v))) : 0);
@@ -36,23 +37,27 @@ export function fixWurm(w: unknown): WurmState | undefined {
   const o = w as Partial<WurmState>, out = newWurm();
   let left = WURM_MEALS;
   for (const f of FUTTER) { const n = Math.min(left, Math.floor(num(o.eat?.[f.id], WURM_MEALS))); out.eat[f.id] = n; left -= n; }
+  if (o.happen !== undefined) out.happen = Math.floor(num(o.happen, WURM_MEALS));
   out.load = num(o.load, WURM_SEC + WURM_WAIT);
   out.self = num(o.self, WURM_SELF_SEC);
   out.digs = Math.floor(num(o.digs, 1e9)); out.blocks = Math.floor(num(o.blocks, 1e12));
   return out;
 }
 
-export const wurmOpen = (s: { kern?: { count: number } }) => !SLIM && (s.kern?.count || 0) >= WURM_KERN;
+export const wurmOpen = (s: { kern?: { count: number }; unlocked?: Record<string, number> }) => (SLIM ? !!s.unlocked?.grabwurm : (s.kern?.count || 0) >= WURM_KERN);
+/** Hauptspiel: Futter kostet nichts, hinter jeder Steindecke findet er einen Happen. Die Wahl, was er wird, bleibt. */
+export const satt = (w: WurmState) => meals(w) >= WURM_MEALS;
 export const meals = (w: WurmState) => w.eat.stein + w.eat.zahnrad + w.eat.glibber;
 /** Kosten der nächsten Mahlzeit (steigen mit jeder Mahlzeit, egal was er vorher gefressen hat), null = satt. */
 export const mealCost = (w: WurmState, f: Futter): number | null => FUTTER_BY_ID[f].cost[meals(w)] ?? null;
 export function canFeed(w: WurmState, mats: Record<string, number>, f: Futter): boolean {
+  if (SLIM) return !satt(w) && (w.happen || 0) > 0;
   const c = mealCost(w, f);
   return c !== null && (mats[f] || 0) >= c;
 }
 export function feed(w: WurmState, mats: Record<string, number>, f: Futter): boolean {
   if (!canFeed(w, mats, f)) return false;
-  mats[f] -= mealCost(w, f)!;
+  if (SLIM) w.happen = (w.happen || 0) - 1; else mats[f] -= mealCost(w, f)!;
   w.eat[f]++;
   w.self = 0;
   return true;
@@ -83,7 +88,8 @@ export function stepWurm(w: WurmState, dt: number, auto: boolean): boolean {
 /** Frisst er jetzt von selbst? Zählt nur, solange ein großer Vorrat da ist; nimmt das, wovon am meisten übrig ist. */
 export function stepSelfFeed(w: WurmState, mats: Record<string, number>, dt: number): Futter | null {
   let best: Futter | null = null, q = WURM_SELF_STOCK;
-  for (const f of FUTTER) {
+  if (SLIM) { if (canFeed(w, mats, 'stein')) best = FUTTER[meals(w) % FUTTER.length].id; }
+  else for (const f of FUTTER) {
     const c = mealCost(w, f.id);
     if (c === null) continue;
     const have = (mats[f.id] || 0) / c;

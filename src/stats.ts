@@ -445,7 +445,7 @@ export function computeStats(s: GameState): Stats {
     village: vs,
     monster: ms,
     boon: BO,
-    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp) * BO.xp; return r; })(),
+    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp) * (SLIM ? 1 + AUS.reise : 1) * BO.xp; return r; })(),
     zoo: zs,
     expedition: expeditionStats(L),
   };

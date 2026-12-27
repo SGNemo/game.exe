@@ -6,6 +6,9 @@ import { workerSheet, WORKERS } from '../data/cards';
 import { ETAPPEN, etappe, isGold, KISTEN_MAX, RAST_SEC, REISEZIELE, vorschau, zielOpen, ZIEL_BY_ID, type Kiste, type ReiseLoot, type ReiseZiel } from '../data/reisen';
 import { EXPEDITION_DEPTH, isUnlocked } from '../data/unlocks';
 import { RANKS } from '../data/expquest';
+import { SLIM } from '../data/schlank';
+import { curioCount } from '../data/curios';
+import { renderHelden } from './helden';
 import type { GameState } from '../state';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
@@ -14,7 +17,7 @@ import { renderCabinet } from './curios';
 import { rankHead, renderMap } from './expmap';
 import { esc, openModal } from './modal';
 
-type Tab = 'reisen' | 'regal' | 'karte';
+type Tab = 'reisen' | 'regal' | 'karte' | 'helden';
 let tab: Tab = 'reisen';
 /** Trupp, für den man gerade ein Ziel wählt */
 let wahl = 0;
@@ -37,15 +40,15 @@ export function updateForscherHud(s: GameState) {
 }
 
 export function openForscher(game: Game, which?: Tab) {
-  const s = game.s, reisen = isUnlocked(s, 'expedition');
+  const s = game.s, reisen = !SLIM && isUnlocked(s, 'expedition');
   tab = which ?? (reisen && (s.reise.kisten.length || tab === 'karte') ? 'reisen' : reisen ? tab : 'regal');
-  if (!reisen) tab = 'regal';
+  if (SLIM) tab = which === 'helden' || !curioCount(s) ? 'helden' : 'regal'; else if (!reisen) tab = 'regal';
   offen = [];
-  const tabs: [Tab, string][] = [['reisen', 'Reisen'], ['regal', 'Ausstellung'], ['karte', 'Karte']];
+  const tabs: [Tab, string][] = SLIM ? [['regal', 'Kuriositäten'], ['helden', 'Helden']] : [['reisen', 'Reisen'], ['regal', 'Ausstellung'], ['karte', 'Karte']];
   const p = openModal(`
     <h2>Forscherhaus</h2>
-    <nav class="achtabs fstabs">${tabs.filter(t => reisen || t[0] === 'regal').map(([id, n]) => `<button data-t="${id}">${n}</button>`).join('')}</nav>
-    ${reisen ? '' : `<p>Reisen und Karte kommen ab ${EXPEDITION_DEPTH} m dazu.</p>`}
+    <nav class="achtabs fstabs">${tabs.filter(t => SLIM || reisen || t[0] === 'regal').map(([id, n]) => `<button data-t="${id}">${n}</button>`).join('')}</nav>
+    ${reisen || SLIM ? '' : `<p>Reisen und Karte kommen ab ${EXPEDITION_DEPTH} m dazu.</p>`}
     <div class="fsbody"></div>`, true, () => { offen = []; });
   const body = p.querySelector<HTMLElement>('.fsbody')!;
   const show = () => {
@@ -53,7 +56,8 @@ export function openForscher(game: Game, which?: Tab) {
     body.replaceChildren();
     const seite = document.createElement('div');
     body.appendChild(seite);
-    if (tab === 'reisen') renderReisen(game, seite);
+    if (tab === 'helden') renderHelden(game, seite);
+    else if (tab === 'reisen') renderReisen(game, seite);
     else if (tab === 'karte') { renderMap(game, seite); seite.insertAdjacentHTML('afterbegin', rankHead(game)); }
     else renderCabinet(seite, s, () => game.refreshStats());
   };
