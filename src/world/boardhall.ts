@@ -514,7 +514,7 @@ export class BoardHall {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const wx = ux + i * S, wy = uy + j * S;
       if (wy + S <= 0) continue;
-      if (wx >= fl && wx + S <= fr && wy + S <= fh) continue; // ganz im Feld
+      if (wx >= fl + 20 && wx + S <= fr - 20 && wy + S <= fh) continue; // ganz im Feld (am Rand braucht fillSide sie)
       const id = `${i}|${j}`;
       let e = this.chunks.get(id);
       const skip = (px: number, py: number) => {
@@ -573,6 +573,19 @@ export class BoardHall {
     if (!this.sideAt || !this.solidPat) return null;
     this.solidPat.setTransform(new DOMMatrix().translate(this.sideAt[0], this.sideAt[1]));
     return this.solidPat;
+  }
+  /** 26.12.: dasselbe Fels-Bild wie neben dem Feld (mit Steinen und Fugen) in die gerade gesetzte Schnittfläche malen. */
+  fillSide(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): boolean {
+    const pat = this.sideFill();
+    if (!pat) return false;
+    ctx.fillStyle = pat;
+    ctx.fillRect(x, y, w, h);
+    const S = SIDE_CHUNK, ux = this.sideAt![0] - UNDER_SIDE, uy = this.sideAt![1];
+    for (let j = Math.floor((y - uy) / S); j * S + uy < y + h; j++) for (let i = Math.floor((x - ux) / S); i * S + ux < x + w; i++) {
+      const e = this.chunks.get(`${i}|${j}`);
+      if (e) ctx.drawImage(e.cv, ux + i * S, uy + j * S);
+    }
+    return true;
   }
   private chunkFrame = 0;
   private sideJob: Job<HTMLCanvasElement> | null = null;

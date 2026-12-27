@@ -15,10 +15,12 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
-## Schlanke Fassung (Versuch neben dem großen Spiel, v0.10.425)
+## Krümelbruch ist jetzt die schlanke Fassung (v0.10.426)
 
-- Fertig: sieben Steindecken als Wände vor jeder Neuheit, Werkbank mit wenigen Plätzen, kleiner Laden, Ziel „Weckt den Ur-Krümel“. Überlegt spielen ist bis zum Kernbruch klar schneller als planlos.
-- Offen: Die Person vergleicht beide Fassungen und entscheidet, was ins große Spiel kommt. Danach: Zeit nach dem Kernbruch, eigener Auftritt des Ur-Krümels, mehr Werkzeuge.
+- Entscheidung der Person (27.12.): Die schlanke Fassung ist das normale Spiel, danach wird drum herum abgestimmt. Das große Spiel bleibt als alte Fassung im Hauptmenü, alte Spielstände beider Fassungen bleiben
+- Fertig: sieben Steindecken als Wände vor jeder Neuheit, Werkbank mit wenigen Plätzen, kleiner Laden, Ziel „Weckt den Ur-Krümel“, Geschenke, Träume ab Lauf 2, Belohnung fürs Wiederkommen
+- Offen: Abstimmung der Spielzeiten, Demo (zeigt noch das große Spiel bis 45 m), englische Texte (rund ein Drittel), Test auf echter Grafikkarte, Klang anhören
+- Aus dem großen Spiel könnte später zurückkommen (einzeln, erst nach dem ersten Kernbruch): Kuriositäten, Stuben- und Helden-Krümel zum Finden, Sternenhimmel, Grabwurm als Werkzeug oder Traum. Lieber weg lassen: Boni-Wahl (Werkbank ersetzt sie), Automatik-Reiter, Reisen, Stollenkarte, Weltenbruch
 
 ## Runde 56: Neues Licht in der Mine (v0.10.424)
 

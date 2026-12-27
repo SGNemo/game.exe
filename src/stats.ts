@@ -216,7 +216,7 @@ export function computeStats(s: GameState): Stats {
   const L = (id: string) => s.upgrades[id] || 0;
   const C = (id: string) => s.cards[id] || 0;
   const R = (id: string) => relicLevel(s.relics, id);
-  const SB = setBonuses(s.cards, s.fused);
+  const SB = setBonuses(s.cards, s.fused, !s.kern.count);
   // Helden (legendäre Dorf-Arbeiter) und Herz des Berges: lineare Boni
   const heroOre = 1 + 0.25 * C('h_koenig') + 0.15 * R('herz') + SB.ore;
   const heroDmg = 1 + 0.25 * C('h_ritter') + 0.15 * R('herz') + SB.dmg;

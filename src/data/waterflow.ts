@@ -40,13 +40,13 @@ export const WATER = {
   /** ganz unten im Feld: Versickern je Zelle und Sekunde */
   SEEP_BOTTOM: 0.045,
   /** auf Zwischenböden: Versickern je Zelle und Sekunde (Pfützen bleiben eine ganze Weile) */
-  SEEP_FLOOR: 0.0035,
+  SEEP_FLOOR: 0.012,
   /** dünner als das breitet sich nichts mehr aus (Oberflächenspannung: Pfützen bleiben Pfützen) */
   FILM: 0.035,
   /** darunter ist die Zelle trocken */
   MIN: 0.003,
   /** so lange (s) bleibt eine nasse Spur sichtbar */
-  WET_SEC: 40,
+  WET_SEC: 14,
 } as const;
 
 export function waterState(n: number): WaterState {

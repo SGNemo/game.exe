@@ -10,13 +10,14 @@ import { drawPlate, drawBubbleBox } from './bubble';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
-import { zooBonusShort, animalBonusText, babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
+import { tierBaby, tierEin, tierGolden, zooBonusShort, animalBonusText, babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
 import { asleep, BIOME_FAVS, FAV_PET_DUR, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { openZooAlbum } from '../ui/zoo';
+import { SLIM, kaefigeDa } from '../data/schlank';
 import type { Game } from './game';
 import { outlined } from './label';
 import { dayPhase, daylight } from './sky';
@@ -92,7 +93,7 @@ export class Zoo {
 
   private get z() { return this.g.s.zoo; }
   /** Steht der Tiergarten schon im Dorf? */
-  hasGarden(): boolean { return (this.z?.freed || 0) > 0 || (this.g.s.totals?.maxDepth || 0) >= GARDEN_TEASE; }
+  hasGarden(): boolean { return (this.z?.freed || 0) > 0 || ((this.g.s.totals?.maxDepth || 0) >= GARDEN_TEASE && kaefigeDa(this.g.s)); }
   /** Erz-Faktor durch Streichel-Glück */
   valueMult(): number { return this.buff > 0 ? 1 + this.g.st.zoo.petBuff : 1; }
 
@@ -100,11 +101,14 @@ export class Zoo {
   /** Neues Feld: Käfig-Blöcke verteilen (nur ab ZOO_DEPTH, eher in der unteren Hälfte). */
   seed(f: Field) {
     const depth = f.depth0 + f.rows / 2;
+    if (!kaefigeDa(this.g.s, f.depth0)) return;
     const n = cagesPerField(depth, this.g.s.upgrades.kaefigspur || 0);
     let want = Math.floor(n) + (rnd() < n - Math.floor(n) ? 1 : 0);
+    const erster = SLIM && !this.z.freed; // versprochen hinter der 6. Decke: der erste Käfig kommt sicher und liegt weit oben
+    if (erster) want = 1;
     for (let tries = 0; want > 0 && tries < 200; tries++) {
-      const y = Math.floor(2 + (f.rows - 2) * (0.35 + 0.65 * rnd()));
-      const i = f.at(Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
+      const y = erster ? 1 + Math.floor(rnd() * 3) : Math.floor(2 + (f.rows - 2) * (0.35 + 0.65 * rnd()));
+      const i = f.at(erster ? Math.floor(f.cols / 2 + (rnd() - 0.5) * 10) : Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
       if (i < 0 || !f.isMinable(i) || f.special[i] || f.link[i] >= 0 || f.formOf(i) >= 0) continue;
       f.special[i] = SPECIAL_OF[rollRescue(f.depth(i))];
       want--;
@@ -196,7 +200,7 @@ export class Zoo {
     g.sparkle(gx, GROUND_Y - 10, 12);
     for (let k = 0; k < 6; k++) this.hearts.push({ x: gx + (rnd() - 0.5) * 30, y: -10, vy: -14 - rnd() * 10, life: 1.6, big: true });
     if (shiny) {
-      g.banner = { text: 'SHINY-TIER!', sub: `Ein goldener ${a.name} glitzert im Tiergarten · zählt wie ${3} Tiere für die Freundschaft`, life: 4.5, color: '#ffe08a' };
+      g.banner = { text: 'SHINY-TIER!', sub: `${tierGolden(a)} glitzert im Tiergarten · zählt wie ${3} Tiere für die Freundschaft`, life: 4.5, color: '#ffe08a' };
       for (let k = 0; k < 3; k++) g.ring(gx, GROUND_Y - 10, ['#ffe08a', '#ffffff', '#ffd166'][k], 30 + k * 18);
       g.sparkle(gx, GROUND_Y - 10, 40);
       sfx('legendary');
@@ -207,7 +211,7 @@ export class Zoo {
       g.rewards.toast({ text: `Freundschaft mit ${a.name}: Stufe ${lvl}!`, sub: `${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)} für immer`, color: RARITY_COLOR[a.rarity] });
       sfx('win');
     } else {
-      g.rewards.toast({ text: `Noch ein ${a.name}!`, sub: `jetzt ${before + 1} im Tiergarten · nächste Freundschaft bei mehr Tieren`, color: RARITY_COLOR[a.rarity] });
+      g.rewards.toast({ text: `Noch ${tierEin(a)}!`, sub: `jetzt ${before + 1} im Tiergarten · nächste Freundschaft bei mehr Tieren`, color: RARITY_COLOR[a.rarity] });
       sfx('win', 1.2);
     }
   }
@@ -353,7 +357,7 @@ export class Zoo {
       g.confetti(x, GROUND_Y - 10, 40);
       g.sparkle(x, GROUND_Y - 10, 16);
       for (let k = 0; k < 8; k++) this.hearts.push({ x: x + (rnd() - 0.5) * 24, y: -10, vy: -14 - rnd() * 12, life: 1.8, big: true });
-      g.banner = { text: shiny ? 'SHINY-NACHWUCHS!' : 'NACHWUCHS!', sub: `Ein kleines ${a.name}-Baby im Tiergarten · zählt für die Freundschaft`, life: 4, color: shiny ? '#ffe08a' : '#ff9ad0' };
+      g.banner = { text: shiny ? 'SHINY-NACHWUCHS!' : 'NACHWUCHS!', sub: `Ein kleines ${tierBaby(a)} im Tiergarten · zählt für die Freundschaft`, life: 4, color: shiny ? '#ffe08a' : '#ff9ad0' };
       sfx(shiny ? 'legendary' : 'holo');
     }
   }
@@ -375,7 +379,7 @@ export class Zoo {
     g.confetti(x, GROUND_Y - 10, 24);
     for (let k = 0; k < 6; k++) this.hearts.push({ x: x + (rnd() - 0.5) * 20, y: -10, vy: -12 - rnd() * 10, life: 1.6, big: k < 2 });
     g.float(x, GROUND_Y - 24, 'Groß geworden!', '#ffd8a8', 7);
-    g.rewards.toast({ text: `${a.name}-Baby ist groß geworden!`, sub: 'Es wohnt jetzt als erwachsenes Tier im Tiergarten', color: '#ffb8d8' });
+    g.rewards.toast({ text: `${tierBaby(a)} ist groß geworden!`, sub: 'Es wohnt jetzt als erwachsenes Tier im Tiergarten', color: '#ffb8d8' });
     this.onGrow?.(id);
     sfx('holo');
   }

@@ -333,6 +333,25 @@ export class DeepDetail {
       if (FX.glow > 0.3) glow(ctx, x, y + H / 2 - 2, 5, p.lit, 0.14 * s);
       return true;
     }
+    if (st === 'obsidian') { // Glas-Druse in der Wand: dunkle Mulde, darin drei Splitter mit Licht- und Schattenseite
+      if ((a * 97) % 1 < 0.6) return true; // selten, sonst wirkt sie wie ein Stempel
+      const n = 8 + Math.floor(b * 6);
+      for (let j = -n; j <= n; j++) {
+        const w = Math.round(n * 1.25 * Math.sqrt(Math.max(0, 1 - (j / n) ** 2)) + (h3(j, a * 71, 5) - 0.5) * 2.4);
+        if (w > 0) { px(-w, j, w * 2, 1, rgba(p.lo, 0.26)); px(-w, j, 1, 1, rgba('8,4,14', 0.3)); if (j > 0) px(w - 1, j, 1, 1, rgba(p.mid, 0.2)); }
+      }
+      for (let k = 0; k < 3; k++) {
+        const H = k === 1 ? 12 + Math.floor(a * 5) : 6 + Math.floor(h3(k, b * 31, 6) * 5), B = k === 1 ? 5 : 3, X = (k - 1) * 6 + Math.floor(b * 2), L = (k - 1) * 0.22 + (b - 0.5) * 0.12;
+        for (let j = 0; j < H; j++) {
+          const w = Math.min(B, Math.max(1, Math.round((H - j) * 0.7))), xx = Math.round(X + L * j - w / 2), yy = n - 3 - j - (k === 1 ? 0 : 1);
+          px(xx, yy, w, 1, rgba(p.mid, 0.42)); px(xx, yy, 1, 1, rgba(p.hi, 0.42));
+          if (w > 2) { px(xx + w - 1, yy, 1, 1, rgba('10,5,18', 0.6)); px(xx + w - 2, yy, 1, 1, rgba(p.lo, 0.6)); }
+        }
+      }
+      for (let k = -2; k < 3; k++) px(k * 4 - 1 + Math.floor(a * 2), n - 3, 3, 2, rgba('14,8,24', 0.45)); // Geröll am Fuß
+      px(Math.floor(b * 2), n - 12, 1, 2, rgba(p.hi, 0.15 + 0.4 * breathe(t, 8, a)));
+      return true;
+    }
     if (st === 'stern') { // Goldader im Fels: schräger Gang mit Körnern, die nacheinander glimmen
       const n = 12 + Math.floor(a * 10);
       let yy = 0;

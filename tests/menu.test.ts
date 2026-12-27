@@ -21,5 +21,5 @@ describe('Hauptmenü: Neues Spiel und Sicherung', () => {
     expect(mem.getItem('kruemelbruch-save')).toBe('ALT');
     expect(mem.getItem(BACKUP_KEY)).toBeNull();
     expect(restoreBackup()).toBe(false);
-  });
+  }, 30000); // lädt das ganze Menü, das dauert auf vollen Rechnern über 5 s
 });

@@ -56,6 +56,8 @@ button {
   padding: 4px 10px;
 }
 button:hover:not(:disabled) { border-color: var(--neon); background: #2a1748; }
+/* helle Haupt-Knöpfe bleiben unter der Maus hell, sonst steht dunkle Schrift auf Lila */
+button.primary:hover:not(:disabled) { border-color: #fff2c8; background: #ffe08a; }
 button:active:not(:disabled) { box-shadow: inset -2px -2px 0 rgba(255,255,255,.07), inset 2px 2px 0 rgba(0,0,0,.45); transform: translateY(1px); }
 button:focus-visible { outline: 2px solid var(--ore); outline-offset: -4px; }
 button.danger { border-color: #c0392b; color: #ffb3a8; }
@@ -937,6 +939,8 @@ body.collapsed #donbox:not(.inline) { left: 50%; --donw: calc(100vw - 680px * va
 #tipbox.tip-huerde .tarrow.left { border-right-color: #ffb36a; } #tipbox.tip-huerde .tarrow.right { border-left-color: #ffb36a; }
 #tipring { position: fixed; z-index: 8; pointer-events: none; border: 2px solid rgba(255,210,90,.9); box-shadow: 0 0 10px rgba(255,210,90,.55), inset 0 0 8px rgba(255,210,90,.25); animation: tipglow 2.2s ease-in-out infinite; }
 #tipring.world { border-style: dashed; border-color: rgba(255,210,90,.55); }
+/* 26.12. (Person: weiße blinkende Linie trennt das Feld ab): um große Bereiche der Welt kein Rahmen, der Pfeil genügt */
+#tipring.gross { display: none; }
 @keyframes tipglow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .lexlist { display: grid; gap: 6px; }
 .lexrow { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 8px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }

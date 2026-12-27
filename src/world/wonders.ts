@@ -457,7 +457,7 @@ export class Wonders {
     g.curios.onWonder(x, y);
     if (g.onScreen(x, y)) void import('../sfx').then(m => m.sfx('relic', p.gold ? 0.6 : 0.8), () => {});
     const kinds = wonderKinds(s).size;
-    const bits = [newKind ? p.def.sub : '', `+${oreTxt(v)}`, p.gold ? `+${WONDER_GOLD_SHARDS} Pack-Splitter, +1 Rubbellos` : '', newKind ? `Wunder-Galerie ${kinds}/${WONDERS.length}` : ''].filter(Boolean);
+    const bits = [newKind ? p.def.sub : '', `+${oreTxt(v)}`, p.gold ? `+${WONDER_GOLD_SHARDS} Pack-Splitter${g.luck.ticketsOn() ? ', +1 Rubbellos' : ''}` : '', newKind ? `Wunder-Galerie ${kinds}/${WONDERS.length}` : ''].filter(Boolean);
     g.rewards.toast({ text: p.gold ? `GOLDENES WUNDER: ${p.def.name}!` : `Wunder entdeckt: ${p.def.name}`, sub: bits.join(' · '), color: p.gold ? '#ffd04d' : p.def.color, life: p.gold ? 6 : undefined });
   }
 

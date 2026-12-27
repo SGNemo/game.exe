@@ -90,7 +90,7 @@ for (const [bau, dir] of BAUTEN) {
       let z = 4242;
       Math.random = () => { z = (z + 0x6D2B79F5) >>> 0; let t = z; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       window.__saat = n => { z = n; };
-      for (const [k, v] of Object.entries({ 'kruemelbruch-save': sv, 'kb-seen-version': '99.0.0', 'kb-tips': '0', 'kb-cinema': '0', 'kb-boon-auto': '1', 'kb-vol-music': '0' })) localStorage.setItem(k, v);
+      for (const [k, v] of Object.entries({ 'kb-spiel': 'gross', 'kruemelbruch-save': sv, 'kb-seen-version': '99.0.0', 'kb-tips': '0', 'kb-cinema': '0', 'kb-boon-auto': '1', 'kb-vol-music': '0' })) localStorage.setItem(k, v);
     }, JSON.stringify(s));
     await pg.clock.install({ time: JETZT });
     await pg.goto(url);

@@ -3,6 +3,12 @@
 // Häuser-Upgrades bei den Wohnhäusern. Übergeordnetes (Feld, Bauen, Kampf, Automatik) bleibt im normalen Menü.
 // Rein (ohne Welt), damit es getestet werden kann. Ändert nichts an Zahlen oder Spielständen.
 
+import { SLIM } from './schlank';
+
+/** Schlanke Fassung: nur zwei Reiter in der Mine (Arbeiter, Feld), Glück und Trichter am Brett. */
+const SLIM_TAB: Partial<Record<PlaceTab, PlaceTab>> = { welt: 'feld', bau: 'feld', kampf: 'feld', auto: 'board' };
+export const slimTab = (t: PlaceTab): PlaceTab => SLIM ? SLIM_TAB[t] ?? t : t;
+
 /** Reiter der Upgrade-Leiste. */
 export type PlaceTab = 'krumel' | 'board' | 'village' | 'bldg' | 'homes' | 'welt' | 'feld' | 'bau' | 'kampf' | 'auto';
 
@@ -68,7 +74,7 @@ export interface Place { tab: PlaceTab; cat: string }
  * cat = Kategorie im Reiter: Gruppenname oder „b:<Gebäude>“ für ein Gebäude.
  */
 export function placeOf(def: { id: string; group: string }, built: (kind: string) => boolean): Place {
-  if (MAP_CAT[def.id]) return { tab: 'welt', cat: MAP_CAT[def.id] };
+  if (MAP_CAT[def.id]) return { tab: slimTab('welt'), cat: MAP_CAT[def.id] };
   if (def.group === 'Dorf') {
     if (HOME_IDS.includes(def.id)) return { tab: 'homes', cat: 'Häuser' };
     // Runde 12b: auch noch nicht gebaute Gebäude stehen im Reiter Gebäude (bauen = dort freischalten)
@@ -77,7 +83,7 @@ export function placeOf(def: { id: string; group: string }, built: (kind: string
   for (const [kind, ex] of Object.entries(BUILDING_EXTRA)) {
     if ((ex.groups?.includes(def.group) || ex.ids?.includes(def.id)) && built(kind)) return { tab: 'bldg', cat: 'b:' + kind };
   }
-  return { tab: GROUP_TAB[def.group] ?? 'feld', cat: SUBCAT[def.id] ?? def.group };
+  return { tab: slimTab(GROUP_TAB[def.group] ?? 'feld'), cat: SLIM && def.group === 'Expedition' ? 'Seitenstollen' : SUBCAT[def.id] ?? def.group };
 }
 
 /**

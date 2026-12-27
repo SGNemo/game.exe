@@ -339,6 +339,7 @@ export class VillageFx {
 
   /** Fähnchen auf dem rechten Pfosten der Lichterkette am Schacht: flattert je nach Wind. */
   private renderFlag(ctx: CanvasRenderingContext2D) {
+    if ((this.g.intro?.propVis('shaft') ?? 1) < 1) return; // im Intro erst mit dem fertigen Förderturm
     const g = this.g, f = g.field, t = g.time, wind = g.weather.wind;
     const px = f.shaftX1 + 10, top = GROUND_Y - 42;
     ctx.fillStyle = '#3a2630'; ctx.fillRect(px - 1, top, 1, 17);

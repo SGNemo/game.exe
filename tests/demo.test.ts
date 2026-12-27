@@ -95,7 +95,7 @@ describe('Demo', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kb-demo-')), st = JSON.stringify({ lastSave: 100, ore: 5 });
     createStore(dir, '1', true).write({ 'kruemelbruch-demo-save': st, 'kb-lang': 'en', 'kb-demo-ende': '1' });
     const voll = createStore(dir, '1');
-    expect(voll.start({}, null)).toEqual({ set: { 'kruemelbruch-save': st, 'kb-lang': 'en' }, remove: [], mark: null });
+    expect(voll.start({}, null)).toEqual({ set: { 'kb-spiel': 'gross', 'kruemelbruch-save': st, 'kb-lang': 'en' }, remove: [], mark: null });
     expect(voll.start({ 'kruemelbruch-save': JSON.stringify({ lastSave: 1 }) }, null)).toBeNull();
     expect(createStore(dir, '1', true).start({}, null).set['kruemelbruch-demo-save']).toBe(st);
   });

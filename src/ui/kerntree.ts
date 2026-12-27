@@ -1,11 +1,13 @@
 // Runde 43 (Kritiker-Liste, Wunsch der Person): der Kern-Baum als echter kleiner Baum.
 // Mitte = der Kern, von dort wachsen drei Wege nach außen: Graben (Wurzeln nach unten), Erz & Brett (Ast links)
 // und Glück (Ast rechts). Nur Ansicht: Kosten, Stufen und Regeln kommen unverändert aus KERN_UPS (kein neues Balancing).
+import { SLIM } from '../data/schlank';
 import { oreTxt } from '../coins';
 import { KERN_BY_ID, KERN_UPS, kernUpOpen, type KernUpDef } from '../data/progress';
 import { drawSprite, hasAnim } from '../assets';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
+import { slimKern } from '../data/schlank';
 import { effectStep, esc } from './modal';
 
 /** Größe der Szene in Bild-Pixeln (wird ganzzahlig hochskaliert). */
@@ -40,6 +42,10 @@ export const TREE_NODES: TreeNode[] = [
   { id: 'k_gain', x: 206, y: 92, branch: 'glueck', parent: 'k_packs', icon: ['ui_icons', 'core', 1] },
   { id: 'k_reel4', x: 174, y: 50, branch: 'glueck', parent: 'k_packs', icon: ['ui_icons', 'slot', 1] },
 ];
+if (SLIM) { // die schlanke Fassung hat die obersten Knoten nicht: die Äste greifen weiter aus, statt oben Leere zu lassen
+  const lage: Record<string, [number, number]> = { k_value: [86, 78], k_cheap: [62, 54], k_buyer: [34, 36], k_shards: [154, 78], k_packs: [178, 54], k_gain: [206, 36] };
+  for (const n of TREE_NODES) if (lage[n.id]) [n.x, n.y] = lage[n.id];
+}
 export const NODE_BY_ID: Record<string, TreeNode> = Object.fromEntries(TREE_NODES.map(n => [n.id, n]));
 const R = 10; // Knoten-Radius in Bild-Pixeln
 
@@ -313,7 +319,7 @@ export function mountKernTree(game: Game, host: HTMLElement, onChange: () => voi
     open: id => kernUpOpen(s, KERN_BY_ID[id]),
     max: id => { const u = KERN_BY_ID[id]; return u.max !== undefined && (s.kern.ups[id] || 0) >= u.max; },
     afford: id => s.kern.shards >= KERN_BY_ID[id].cost(s.kern.ups[id] || 0),
-    shown: () => true,
+    shown: slimKern,
   };
   // Startauswahl: das günstigste, das man sich leisten kann, sonst Kern-Kraft
   const cand = KERN_UPS.filter(u => st.shown(u.id) && st.open(u.id) && !st.max(u.id) && st.afford(u.id)).sort((a, b) => a.cost(st.lvl(a.id)) - b.cost(st.lvl(b.id)));

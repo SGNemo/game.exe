@@ -19,13 +19,13 @@ export interface EtappenState { l: number; n: number; t: number }
 export const hatEtappen = (depth0: number): boolean => depth0 >= ETAPPE_AB;
 
 /** Wie viele Marken sind bei diesem geschafften Anteil erreicht? */
-export const etappenBei = (done: number): number => ETAPPEN.filter(m => done >= m).length;
+export const etappenBei = (done: number, marken: readonly number[] = ETAPPEN): number => marken.filter(m => done >= m).length;
 
 /** Ein Schritt. Gibt die Sekunden zurück, die die gerade geschaffte Etappe gedauert hat (0 = keine geschafft). */
-export function stepEtappen(e: EtappenState, layer: number, done: number, dt: number): number {
-  if (e.l !== layer) { e.l = layer; e.n = etappenBei(done); e.t = 0; return 0; }
+export function stepEtappen(e: EtappenState, layer: number, done: number, dt: number, marken: readonly number[] = ETAPPEN): number {
+  if (e.l !== layer) { e.l = layer; e.n = etappenBei(done, marken); e.t = 0; return 0; }
   e.t += dt;
-  const n = etappenBei(done);
+  const n = etappenBei(done, marken);
   if (n <= e.n) return 0;
   const t = e.t;
   e.n = n; e.t = 0;

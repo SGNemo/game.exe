@@ -274,7 +274,7 @@ const GLOW: Record<string, [string, number]> = {
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
   ...KERN_GLOW,
   ...DEEP_GLOW,
-  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
+  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 5], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
 
 /** Deterministischer Hash (gleiches Feld = gleiche Deko, auch nach Neuladen). */
@@ -788,10 +788,12 @@ export class Scenery {
   private renderLake(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, v = this.view(), t = g.time;
     if (!v) return;
-    const runs = this.lakeRuns(v.r0, v.r1);
+    // 26.12.: dieselben Seen wie `game.water`, damit ein See beim Auslaufen nicht kurz verschwindet und neue langsam volllaufen
+    const runs = g.water.lakes() ?? this.lakeRuns(v.r0, v.r1);
     for (let n = 0; n < runs.length; n += 3) {
       const y = runs[n], x = runs[n + 1], e = runs[n + 2];
-      if (e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
+      if (y < v.r0 || y > v.r1 || g.water.lakeFill(y, x) < 0.15) continue;
+      if (e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t, g.water.lakeFill(y, x));
     }
   }
 
@@ -825,8 +827,8 @@ export class Scenery {
     return out;
   }
 
-  private drawWater(ctx: CanvasRenderingContext2D, x0: number, x1: number, bottom: number, len: number, t: number) {
-    const lvl = 5 + Math.min(4, len), top = bottom - lvl, w = x1 - x0;
+  private drawWater(ctx: CanvasRenderingContext2D, x0: number, x1: number, bottom: number, len: number, t: number, fill = 1) {
+    const lvl = Math.min(BLOCK, Math.max(1, Math.round((5 + Math.min(4, len)) * fill))), top = bottom - lvl, w = x1 - x0;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, top, w, lvl);

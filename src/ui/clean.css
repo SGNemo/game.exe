@@ -133,6 +133,10 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 12px; let
 /* Runde 51: Etappen bei 25/50/75 % */
 #layerbar .lbtrack u { position: absolute; top: 0; bottom: 0; width: calc(4px * var(--ui)); margin-left: calc(-2px * var(--ui)); background: #5a4a7a; box-shadow: 0 0 0 calc(1px * var(--ui)) #120b20; transition: background .4s; }
 #layerbar .lbtrack u.on { background: #ffd166; }
+/* Schlanke Fassung: hier liegt ein Fund, schon vorher in warmem Gold zu sehen */
+#layerbar .lbtrack u.riss:not(.on), #layerbar .lbtrack u.stufe:not(.on) { background: #a8713f; }
+#layerbar .lbtrack u.stufe { width: calc(8px * var(--ui)); margin-left: calc(-4px * var(--ui)); }
+#layerbar.fund #lbname { color: #ffcf6a; }
 #layerbar .lbtrack u[hidden] { display: none; }
 #layerbar b { flex: none; color: var(--ink); font-weight: normal; min-width: calc(64px * var(--ui)); text-align: right; }
 #layerbar.done b { color: var(--ore); }
@@ -160,7 +164,7 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 
 /* Runde 37: eine Knopf-Schrift. Schriften liegen jetzt im Spiel (src/fonts.css), damit nie eine
    Ersatz-Schrift auftaucht; die letzten Knöpfe mit Fließtext-Schrift bekommen Silkscreen. */
-.mm-box button.mm-small { font: 12px Silkscreen, monospace; letter-spacing: .03em; }
+.mm-box button.mm-small.mm-small { font: 12px Silkscreen, monospace; letter-spacing: .03em; text-align: center; justify-content: center; }
 .cabbtn b { font: 12px Silkscreen, monospace; letter-spacing: .03em; }
 .cabbtn.fresh { animation: none; box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
 #savegoal .sg-cost { white-space: nowrap; }
@@ -276,3 +280,33 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 /* Runde 50: Zahlen der Krümel-Leiste mit fester Breite, damit „59 → 60“ die Wörter daneben nicht verschiebt */
 .res.crew .cs b { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
 .res.crew { box-sizing: border-box; align-content: flex-start; }
+
+/* Polish 25.12.: goldene Knöpfe, die gerade nicht gehen, sind dunkel und ruhig statt milchig grau */
+button.primary:disabled { opacity: 1; filter: none; background: var(--panel2); border-color: var(--line); color: var(--dim); box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
+.up .lv { white-space: nowrap; }
+/* Glücks-Balken im Pack-Fenster: „noch 7“ sitzt in der Zeile (erbte Hüpfen und Schatten vom Zähler-Abzeichen) */
+.luckstrip .luckbar > em { animation: none; box-shadow: none; }
+/* Kartenrahmen: Stufe und Kopien auf dunklen Schildchen statt dunkler Schrift auf dem Rahmen */
+.pcard:not(.fullart) .pl, .pcard:not(.fullart) .pc { height: calc(4 * var(--u)); padding: 0 calc(1 * var(--u)); background: #1a1228; color: #f0e4ff; box-shadow: 0 0 0 calc(.5 * var(--u)) #120c1c; }
+.pcard:not(.fullart) .pl { left: calc(2 * var(--u)); }
+.pcard:not(.fullart) .pc { right: calc(2 * var(--u)); }
+/* Set-Knöpfe in gleich breiten Spalten, Zahl im Sammel-Balken lesbar, Überschrift auf einer Höhe mit dem Balken */
+.setchips { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.setchip { grid-template-columns: 1fr auto; text-align: left; }
+.colbar > b { padding: 1px 6px 0; background: rgba(18, 12, 28, .78); text-shadow: none; }
+#panel .albumtop h3, .albumtop h3 { margin: 0; align-self: center; }
+/* Kern-Baum: Vorher und Nachher wie in der Upgrade-Leiste, ohne Durchstreichen */
+#panel .kt-eff s { text-decoration: none; color: #9a8db8; }
+#panel .kt-eff b.nx { color: #9af07a; }
+#panel .kt-eff i.to { font-style: normal; color: var(--dim); margin: 0 4px; }
+/* HUD: alle fünf Rohstoffe und „arbeiten/ruhen/warten“ passen in eine Zeile */
+#hudmain .res.mats { column-gap: 7px; }
+.res.crew { column-gap: 6px; }
+.res.crew .cs { gap: 4px; }
+.res.crew .cs b { min-width: 1.7em; }
+
+/* 25.12. schlanke Fassung ab Lauf 2: Wichtiges sticht heraus, Sammel-Meldung bleibt leise */
+.toast.wichtig { border-color: var(--c); border-left-width: calc(var(--strip) + 3px); padding: 7px 12px 8px; }
+.toast.wichtig b { font-size: 15px; }
+.toast.leise { opacity: .82; }
+.toast.leise b { color: var(--dim); }

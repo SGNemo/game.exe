@@ -1,0 +1,12 @@
+# Schönere Höhlen und ruhigere Fenster
+- Tropfsteine, Kristalle, Eis und Lava im Hintergrund sind neu gezeichnet, mit Licht- und Schattenseite.
+- Lose Balken und eckige schwarze Kanten in der Mine sind weg.
+- Der Kern-Baum breitet seine Äste aus wie ein richtiger Baum.
+- An der Werkbank steht der Name jedes Werkzeugs auf einem eigenen Schild.
+- Kartenalbum, Packs und Anzeigen sind aufgeräumt, nichts wird mehr abgeschnitten.
+- Die Kamerafahrt im Hauptmenü schaut nicht mehr in schwarzen Nebel.
+- Im Fenster „Kernbruch“ und bei „Unsere Reise“ siehst du jetzt den ganzen Berg im Schnitt: das Dorf, alle Steindecken, euren Schacht und ganz unten den Ur-Krümel
+- Jeder Traum hat bei der Auswahl ein eigenes Bild und zeigt, wie die Mine darin aussieht
+- Die fernen Berge haben Grate, Schatten und Schneereste statt einer glatten Fläche
+- An der Werkbank sind auch bei sieben Plätzen alle Namen ganz zu lesen
+- Die feine dunkle Linie links und rechts im Boden neben der Mine ist weg

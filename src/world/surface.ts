@@ -1,5 +1,8 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
+import { RELIEF_H, reliefJob } from './fernrelief';
+import { sliceValue, type Job } from './slicejob';
+import { HUEGEL_H, HUEGEL_PAL, HUEGEL_W, huegelPixel } from './vorhuegel';
 import { wrapX } from './weather';
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { BIOME_ANIMALS, BIOME_LOOKS, CARAVAN_TIME, animalCount, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
@@ -25,6 +28,9 @@ const h1 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; 
 
 /** Ab welcher Stufe welcher Teil erscheint (Übersicht, die Stufen-Texte stehen in data/surface.ts). */
 export const PART_STAGE = { near: 1, lights: 1, backdrop: 2, deco: 2, shooting: 2, skyline: 3, aurora: 4, lanterns: 4, balloon: 5, castle: 6, zeppelin: 7, observatory: 8 };
+
+/** Schatten, tiefer Schatten, Licht, helle Kante (über der Himmelsfarbe der Bergkette) */
+const RELIEF_FARBE = [[0, 0, 0, 0], [16, 8, 40, 38], [16, 8, 40, 72], [214, 190, 255, 24], [232, 218, 255, 52]];
 
 export class Surface {
   /** Stufe mit Nachkomma (0..5) und Biom, jedes Bild neu aus dem Spielstand */
@@ -200,6 +206,7 @@ export class Surface {
     const skyA = stageAlpha(L, tal ? PART_STAGE.skyline : PART_STAGE.backdrop);
     if (!tal) tile('skyline', 'mid_' + b.id, 0.82, 28, skyA);
     // Runde 10: Burg (Stufe 6) und Sternwarte (Stufe 8) stehen fern auf den Hügeln, zwischen Bergen und Wald
+    this.renderVorhuegel(ctx, x0, x1);
     this.renderLandmark(ctx, 'castle', PART_STAGE.castle, 300, 0.8, 18);
     this.renderLandmark(ctx, 'observatory', PART_STAGE.observatory, -320, 0.8, 16);
     tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near));
@@ -262,7 +269,49 @@ export class Surface {
     this.ridgeTint = `rgb(${c.map(q => Math.round(q / 24) * 24).join(',')})`; // grobe Stufen: jede Farbe legt ein gefärbtes Bild an
     // Runde 49: deckend, sonst schimmern Mond, Sonne und Sterne durch den Berg
     ctx.fill(path);
+    // Politur 25.12.: vorher eine glatte Fläche. Ein Bild je Abschnitt, entsteht in Häppchen und blendet weich ein.
+    ctx.globalAlpha *= (hz ? 1 - 0.7 * hz.a : 1) * (1 - 0.35 * this.night());
+    const deck = ctx.globalAlpha; let dran = false;
+    ctx.imageSmoothingEnabled = false;
+    for (let q = a; q < b; q++) {
+      let c2 = this.relief.get(q);
+      if (!c2) {
+        if (this.relief.size > 14) for (const k2 of this.relief.keys()) if (k2 < a - 2 || k2 > b + 2) this.relief.delete(k2);
+        // ein Abschnitt nach dem anderen; wer weggeschaut hat, braucht den angefangenen nicht mehr
+        if (this.reliefNeu && (this.reliefNeu.q < a || this.reliefNeu.q >= b)) this.reliefNeu = null;
+        this.reliefNeu ??= { q, job: reliefJob(q * CH, CH, x => Math.round(ridgeHeight(Math.floor(x / step) * step) / 2) * 2) };
+        if (this.reliefNeu.q !== q || dran) continue;
+        dran = true;
+        const px = sliceValue(this.reliefNeu.job);
+        if (!px) continue;
+        this.reliefNeu = null;
+        c2 = document.createElement('canvas'); c2.width = CH; c2.height = RELIEF_H;
+        const z = c2.getContext('2d')!, im = z.createImageData(CH, RELIEF_H);
+        px.forEach((v, i) => { if (v) im.data.set(RELIEF_FARBE[v], i * 4); });
+        z.putImageData(im, 0, 0);
+        this.relief.set(q, c2); this.reliefAb.set(q, performance.now());
+      }
+      const auf = (performance.now() - this.reliefAb.get(q)!) / 700;
+      ctx.globalAlpha = auf < 1 ? deck * auf : deck;
+      ctx.drawImage(c2, q * CH, -RELIEF_H);
+    }
     ctx.restore();
+  }
+  private relief = new Map<number, HTMLCanvasElement>();
+  private reliefAb = new Map<number, number>();
+  private reliefNeu: { q: number; job: Job<Uint8Array> } | null = null;
+
+  /** Waldhügel vor den Bergen, solange die eigenen Hügel des Bioms noch fehlen (vorhuegel.ts). */
+  private huegel: HTMLCanvasElement | null = null;
+  private renderVorhuegel(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    if (stageAlpha(this.level, PART_STAGE.near) >= 1) return;
+    if (!this.huegel) {
+      const c = this.huegel = document.createElement('canvas'); c.width = HUEGEL_W; c.height = HUEGEL_H;
+      const k = c.getContext('2d')!;
+      huegelPixel().forEach((v, i) => { if (v) { k.fillStyle = HUEGEL_PAL[v]; k.fillRect(i % HUEGEL_W, Math.floor(i / HUEGEL_W), 1, 1); } });
+    }
+    const off = this.g.camX * 0.75;
+    for (let x = Math.floor((x0 - off) / HUEGEL_W) * HUEGEL_W; x < x1 - off; x += HUEGEL_W) ctx.drawImage(this.huegel, Math.round((x + off) * 4) / 4, -HUEGEL_H);
   }
 
   /** Ein fernes Bauwerk (Sheet surface_late): sitzt bei Kamera über dem Dorf `dx` neben dem Schacht, wandert mit Parallaxe. */

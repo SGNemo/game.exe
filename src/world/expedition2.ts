@@ -6,6 +6,7 @@
 // - Wasser- und Gastaschen: gesperrt, bis Krümel eine Pumpe/einen Lüfter gebaut haben. Nie ein Hindernis für die Ebene.
 // Knappe Materialien als Tor: Holz, Zahnräder und Leuchtkristalle (aus Kristallhöhlen, selten aus tiefen Fundstellen).
 // Grafik: Sprites aus Sheet 'expedition2', solange es fehlt Platzhalter.
+import { SLIM } from '../data/schlank';
 import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -63,6 +64,7 @@ export class ExpeditionPlus {
   addRuf(n: number, x?: number, y?: number) {
     const g = this.g, e = g.s.expRank;
     if (!e || n <= 0) return;
+    if (SLIM) { e.ruf += n; return; } // dort gibt es kein Forscherhaus
     const before = rankOf(e.ruf);
     e.ruf += n;
     if (x !== undefined && y !== undefined) g.float(x, y - 30, `+${n} Ruf`, '#f0c8ff', 7);

@@ -23,9 +23,10 @@ export const FOG_CAP = 6;
  * Größte Deckkraft ganz weit weg. Runde 31: nicht mehr ganz schwarz (neues Feld wirkte kaputt). Runde 32 (Person:
  * zu viel sichtbar): wieder fast dicht, nur die Form ist ganz dunkel zu erahnen.
  */
-export const FOG_FAR = 0.95;
+export const FOG_FAR = 0.97;
+/** 26.12. (Person: man sieht die bedeckten Blöcke zu schnell): nur der freigelegte Block ist klar, schon der nächste liegt fast im Dunkeln. */
 /** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich ins Dunkle; Wunsch der Person: einen Block früher). */
-export const FOG_ALPHA = [0, 0, 0.55, 0.84, 0.92, FOG_FAR, FOG_FAR];
+export const FOG_ALPHA = [0, 0, 0.82, 0.94, FOG_FAR, FOG_FAR, FOG_FAR];
 
 /**
  * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
@@ -72,7 +73,9 @@ export const LIGHT_MAX_DIST = 1;
  * Runde 32 (Person: hinter dem Nebel schienen Fackeln, Stege, Truhen durch): Licht lichtet nur den Rand am Aufgedeckten
  * (Abstand bis hier), nie tiefer – sonst leuchtet eine Fackel am Schluchtrand das ganze Areal dahinter aus.
  */
-export const LIGHT_REACH_DIST = 3;
+export const LIGHT_REACH_DIST = 2;
+/** 26.12.: Licht hellt verdeckte Blöcke nur etwas auf, es deckt sie nicht mehr auf (über der Grenze von `hidden`). */
+export const LIGHT_COVERED = 0.64;
 
 /**
  * Deckkraft-Deckel je Zelle durch Licht (1 = kein Licht, 0 = ganz hell).
@@ -99,6 +102,7 @@ export function lightReveal(cols: number, rows: number, dist: Uint8Array, lights
         a = a * a * (3 - 2 * a); // weich
         const i = y * cols + x;
         if (dist[i] > LIGHT_REACH_DIST) continue;
+        if (dist[i] > 1 && a < LIGHT_COVERED) a = LIGHT_COVERED;
         if (a < o[i]) o[i] = a;
       }
     }
@@ -271,12 +275,20 @@ export class Fog {
     ctx.imageSmoothingQuality = 'high';
     // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
     const y0 = -this.top * block;
-    ctx.drawImage(cv, 0, 0, W, H, left - M * block, y0, W * block, H * block);
+    // Politur 25.12.: Mitte und Ränder stoßen genau auf einer Bildschirm-Pixel-Grenze aneinander. Vorher lagen sie 0,5 px
+    // übereinander, das gab links und rechts eine feine dunkle Linie vom Dorfboden bis ganz nach unten.
+    const m = ctx.getTransform(), L = left - M * block, R = left + (this.cols + M) * block;
+    const Ls = (Math.ceil(m.a * L + m.e) - m.e) / m.a, Rs = (Math.floor(m.a * R + m.e) - m.e) / m.a;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(Ls, y0, Rs - Ls, H * block);
+    ctx.clip();
+    ctx.drawImage(cv, 0, 0, W, H, L, y0, W * block, H * block);
+    ctx.restore();
     // weiter draußen: die äußerste Spalte der Leinwand in die Breite ziehen, damit Höhe für Höhe genau dieselbe Deckkraft
     // weiterläuft (Runde 22: vorher eigener Verlauf, der an der Grenze eine sichtbare Kante/Stufe gab)
-    const L = left - M * block, R = left + (this.cols + M) * block;
-    if (viewX0 < L) ctx.drawImage(cv, 0, 0, 1, H, viewX0, y0, L - viewX0 + 0.5, H * block);
-    if (viewX1 > R) ctx.drawImage(cv, W - 1, 0, 1, H, R - 0.5, y0, viewX1 - R + 0.5, H * block);
+    if (viewX0 < Ls) ctx.drawImage(cv, 0, 0, 1, H, viewX0, y0, Ls - viewX0, H * block);
+    if (viewX1 > Rs) ctx.drawImage(cv, W - 1, 0, 1, H, Rs, y0, viewX1 - Rs, H * block);
     ctx.restore();
   }
 }

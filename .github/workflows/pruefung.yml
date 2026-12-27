@@ -34,8 +34,8 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: # vier Rechner nebeneinander, dort gibt es keine Grafikkarte und das Malen dauert
-        stand: [src/data/menudemo.json, tools/staende/end-2.json.gz]
+      matrix: # sechs Rechner nebeneinander, dort gibt es keine Grafikkarte und das Malen dauert
+        stand: [src/data/menudemo-schlank.json, src/data/menudemo.json, tools/staende/end-2.json.gz]
         licht: [schoen, einfach]
     steps:
       - uses: actions/checkout@v5

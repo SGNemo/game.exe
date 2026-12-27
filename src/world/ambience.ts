@@ -11,6 +11,7 @@ import { glow, glowCone, glowMany, glowPx, glowSink } from './glow';
 import { FX } from './fx';
 import { drawSprite, hasAnim } from '../assets';
 import type { AmbMix } from '../ambsound';
+import { traumLicht, traumSchein } from './traumwelt';
 import { weltArt } from '../data/weltfx';
 
 // Ton-Teil erst beim Spielen laden (braucht den Browser; Tests und Bot laufen ohne)
@@ -178,6 +179,8 @@ export class Ambience {
       target = mix(DARK_BASE, rgb(cave.tint), 0.16);
       ta = 0.42;
     } else { target = DARK_BASE; ta = 0.4; }
+    const tl = g.camY > GROUND_Y + 30 ? traumLicht(g) : undefined;
+    if (tl) target = mix(target, tl.dunkel, 0.8);
     const k = 1 - Math.exp(-dt * 0.8);
     this.dark = mix(this.dark, target, k);
     this.darkA += (ta - this.darkA) * k;
@@ -536,9 +539,11 @@ export class Ambience {
     g.geode.light(d);
     g.ding.light(d);
     g.gaeste.light(d);
+    g.klopf.light(d);
+    traumSchein(d, g);
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.shownTorches()) {
-      if (!vis(x, y, 60)) continue;
+      if (!vis(x, y, 60) || g.intro?.hidesTorch(x, y)) continue;
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
       glow(d, x, y - 4, (g.calm ? 40 : 52) + fl * 4, WARM, g.calm ? 0.17 : 0.22); // Runde 22: ruhige Tiefe, kleinerer Hof
       glow(d, x, y - 5, 14 + fl * 2, WARM_CORE, 0.35);

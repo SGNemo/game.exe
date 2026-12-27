@@ -17,4 +17,9 @@ describe('Vollständiger Reset', () => {
     expect(wipeAll(st)).toBe(5);
     expect(st.keys()).toEqual(['anderes-spiel']);
   });
+  it('lässt den Spielstand der schlanken Fassung und die gemeinsamen Einstellungen liegen', () => {
+    const st = fakeStore({ [SAVE_KEY]: '{}', 'kruemelbruch-schlank-save': '{}', 'kb-ui-size': '1' });
+    expect(wipeAll(st)).toBe(1);
+    expect(st.keys()).toEqual(['kruemelbruch-schlank-save', 'kb-ui-size']);
+  });
 });

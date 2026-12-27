@@ -148,7 +148,7 @@ export class RewardHud {
       return;
     }
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast' + (t.look ? ' ' + t.look : '');
     el.style.setProperty('--c', t.color);
     el.innerHTML = `<b><span></span><em></em></b><small></small>`;
     el.querySelector('span')!.textContent = t.text;

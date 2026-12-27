@@ -7,7 +7,7 @@ export const MAX_CALLS = 3;
 
 /** Reihenfolge der Wichtigkeit (vorn = wichtiger). Seltene große Klicks vor Dauer-Zählern. */
 export const CALL_ORDER = [
-  'btn-kern', 'geodebox', 'klangbox', 'weltkraft', 'wurmbox', 'rundebox',
+  'btn-kern', 'bossbox', 'geodebox', 'klangbox', 'weltkraft', 'wurmbox', 'rundebox',
   'btn-packs', 'btn-stube', 'btn-rubbel', 'expmap', 'skybtn',
   'btn-boon', 'btn-ultra', 'btn-more',
 ] as const;

@@ -9,13 +9,14 @@
 // BROWSER_PFAD=<datei>: anderer Browser als der von Playwright (auf GitHub: das vorhandene Chrome)
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
 import { join, extname, resolve, basename, normalize } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (n, d) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const DIST = resolve(arg('dist', 'dist')), SECS = Number(arg('dauer', 20)), OUT = arg('bilder', '');
-const STAENDE = arg('stand', 'src/data/menudemo.json,tools/staende/end-2.json.gz').split(',');
+const STAENDE = arg('stand', 'src/data/menudemo-schlank.json,src/data/menudemo.json,tools/staende/end-2.json.gz').split(',');
 if (!existsSync(join(DIST, 'index.html'))) { console.error('Kein Build in ' + DIST + ' (erst npm run build)'); process.exit(2); }
 if (OUT) mkdirSync(OUT, { recursive: true });
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' };
@@ -59,6 +60,8 @@ function scrollPruefung() {
         if (v > max) { max = v; wo = r; }
       }
       window.himmelWerte = (window.himmelWerte ?? []); window.himmelWerte.push(`${wetter} ${y} ${z}: ${max.toFixed(1)} @${wo}`);
+      // selten und bisher nicht nachstellbar (25.12., Zeile 80): Bild und Zustand festhalten, damit man die Ursache sieht
+      if (max > 15 && !window.himmelBild) window.himmelBild = [cv.toDataURL(), JSON.stringify({ wetter, y, z, wo, zeit: g.time, tag: g.sky.day, aufloesung: k, nebel: g.cosmos.nebA, all: g.cosmos.deepA, komet: g.cosmos.comet, schnuppe: g.sky.shoot, biom: g.surface.biome?.id, zeilen: zeilen.slice(Math.max(0, wo - 12), wo + 12) })];
       if (max > 15) aus.add(`Himmel (${wetter}): Linie oder harte Kante quer durchs Bild, Zeile ${wo}, Kamera ${y}, Zoom ${z}, Sprung ${max.toFixed(1)}`);
     }
   }
@@ -122,10 +125,11 @@ for (const stand of STAENDE) for (const licht of arg('licht', 'schoen,einfach').
   let netz = false;
   pg.on('pageerror', e => note((e.stack ?? e.message).split('\n').slice(0, 5).join('\n   ')));
   pg.on('console', m => { if (m.type() === 'error' && m.text().includes('[Krümelbruch]') && !(netz && m.text().includes('NETZTEST'))) note(m.text()); });
-  await pg.addInitScript(sv => {
+  await pg.addInitScript(([sv, schlank]) => {
     if (sessionStorage.getItem('bt')) return; sessionStorage.setItem('bt', '1');
-    localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', '99.0.0'); localStorage.setItem('kb-tips', '0');
-  }, JSON.stringify(save));
+    localStorage.setItem('kb-spiel', schlank ? 'schlank' : 'gross');
+    localStorage.setItem(schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', '99.0.0'); localStorage.setItem('kb-tips', '0');
+  }, [JSON.stringify(save), save.fassung === 'schlank' || !!save.run?.bank]); // Stand der schlanken Fassung hat eine Werkbank
   await pg.goto(url + (licht === 'schoen' ? '?gpulicht=1' : ''));
   await pg.click('[data-a="continue"]', { timeout: 60000 });
   await pg.waitForFunction(() => !!window.game, null, { timeout: 60000 });
@@ -148,6 +152,12 @@ for (const stand of STAENDE) for (const licht of arg('licht', 'schoen,einfach').
   if (licht === 'schoen' && !aktiv) note('Grafikkarten-Licht war nicht an, der Weg wurde nicht geprüft');
   await zu();
   for (const t of await pg.evaluate(scrollPruefung)) note(t);
+  const him = await pg.evaluate(() => window.himmelBild);
+  if (him) {
+    const ziel = join(OUT || tmpdir(), `himmel-${basename(stand, '.json')}-${licht}.png`);
+    writeFileSync(ziel, Buffer.from(him[0].split(',')[1], 'base64'));
+    note(`Himmel-Bild: ${ziel}, Zustand ${him[1]}`);
+  }
   if (process.argv.includes('--werte')) console.log((await pg.evaluate(() => window.himmelWerte)).join('\n'));
   // Sicherheitsnetz: ein künstlicher Fehler mitten im Bild darf keine Verschiebung zurücklassen und das Bild nicht anhalten
   netz = true;

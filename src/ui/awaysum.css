@@ -32,6 +32,9 @@
 .awayrow b { font: 16px/1.3 Silkscreen, monospace; color: var(--c); text-shadow: 1px 1px 0 #000; }
 .awayrow b em { font: 12px Tiny5, monospace; font-style: normal; color: #fff; }
 .awayrow small { font: 12px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: #ddd5ec; }
+.awayur { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding: 10px 14px; background: #1d1236; border: 2px solid #3a2a55; border-left: 5px solid #b89aff; }
+.awayur > div { flex: 1; } .awayur canvas { display: block; image-rendering: pixelated; }
+.awayur b { color: #d9c8ff; font-size: 17px; } .awayur p { margin: 4px 0 0; font-size: 16px; line-height: 1.4; } .awayur strong { color: var(--ore); }
 .awaynote { font-size: 13px; color: var(--dim); margin-top: 10px; }
 .awaybtns { margin-top: 16px; justify-content: flex-end; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .awaytile { animation: none; opacity: 1; transform: none; } .awaypic canvas, .awaytile.done b { animation: none; } }

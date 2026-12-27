@@ -1,6 +1,7 @@
 // Kuriositäten (Easter Eggs) in der Welt: selten ein Block mit etwas Seltsamem darin, Meilenstein-Funde
 // (Level, Kernbruch) und die Zeitkabine, die kurz im Stollen auftaucht. Daten und Regeln: data/curios.ts.
 // Bewusst leise: ein Fund = Glitzern, das Ding schwebt hoch, eine Meldung. Kein Fenster, das das Spiel anhält.
+import { SLIM } from '../data/schlank';
 import { drawSprite, hasAnim } from '../assets';
 import { completedCount } from '../data/cosmos';
 import {
@@ -137,6 +138,7 @@ export class Curios {
 
   // ---------------- Fund ----------------
   find(id: string, x: number, y: number, by?: string) {
+    if (SLIM) return; // schlanke Fassung: keine Kuriositäten
     const g = this.g, c = this.c, d = CURIO_BY_ID[id];
     if (!d || c.found[id]) return;
     c.found[id] = Date.now();

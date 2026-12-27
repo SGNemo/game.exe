@@ -67,7 +67,7 @@ async function shoot(dir, label) {
     if (sessionStorage.getItem('kb-perf')) return;
     sessionStorage.setItem('kb-perf', '1');
     localStorage.clear();
-    localStorage.setItem('kruemelbruch-save', sv);
+    localStorage.setItem('kb-spiel', 'gross'); localStorage.setItem('kruemelbruch-save', sv);
     localStorage.setItem('kb-seen-version', ver);
     localStorage.setItem('kb-tips', '0');
     localStorage.setItem('kb-gfx', '"sharp"'); // JSON, sonst greift die automatische Auflösung

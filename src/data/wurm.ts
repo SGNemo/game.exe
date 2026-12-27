@@ -2,6 +2,7 @@
 // Gespielt wird er so: Du schickst ihn per Klick los und fütterst ihn (sechs Mahlzeiten je Lauf). Was er frisst,
 // bestimmt, was er kann. Wer nichts tut, verliert nichts: er gräbt dann von selbst, nur später.
 // Rein, ohne Welt (Ablauf und Bild: world/wurm.ts). Alles gedeckelt über die Zahl der Blöcke.
+import { SLIM } from './schlank';
 export const WURM_KERN = 2;
 /** So lange ruht er nach einer Grabung; danach wartet er auf deinen Klick, nach WURM_WAIT s gräbt er von selbst. */
 // Runde 51: halb so oft, dafür doppelt so lange Gänge; von Hand geschickt noch einmal deutlich mehr (WURM_HAND).
@@ -41,7 +42,7 @@ export function fixWurm(w: unknown): WurmState | undefined {
   return out;
 }
 
-export const wurmOpen = (s: { kern?: { count: number } }) => (s.kern?.count || 0) >= WURM_KERN;
+export const wurmOpen = (s: { kern?: { count: number } }) => !SLIM && (s.kern?.count || 0) >= WURM_KERN;
 export const meals = (w: WurmState) => w.eat.stein + w.eat.zahnrad + w.eat.glibber;
 /** Kosten der nächsten Mahlzeit (steigen mit jeder Mahlzeit, egal was er vorher gefressen hat), null = satt. */
 export const mealCost = (w: WurmState, f: Futter): number | null => FUTTER_BY_ID[f].cost[meals(w)] ?? null;

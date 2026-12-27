@@ -19,7 +19,7 @@ import { fmt } from '../format';
 import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
+import { buyCheapestKern, canKernbruch, kernDepth, kernStats } from '../data/progress';
 import { DEMO, DEMO_DEPTH, demoHard, demoDone, demoNext, demoRepeat, setDemoHard } from '../data/demo';
 import { rhythmBest } from '../data/rhythm';
 import { PACK_METERS, sleepMats, UPGRADE_BY_ID } from '../data/upgrades';
@@ -93,8 +93,12 @@ import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_I
 import { oreTxt } from '../coins';
 import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
-import { renderDecken } from './decken';
-import { DECKEN, deckeMult, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
+import { bruchStart, renderDecken } from './decken';
+import { renderMuerb } from './muerb';
+import { FARBE_FELS, FARBE_WAND, renderTraum, traumFarbe, traumLicht } from './traumwelt';
+import { Klopfstelle } from './klopf';
+import { Urfest } from './urfest';
+import { DECKEN, etappeBroeckelt, etappeFund, FUND_MARKEN, fundEbene, regung, type Fund, geschenkVon, traumWeich, deckeMult, deckenDurch, rissMult, rissStep, urgestein, deckenLage, deckenLegen, deckenPruefen, HINTER, SCHLAF, SLIM } from '../data/schlank';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
@@ -627,10 +631,10 @@ export class Game {
    * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
    * und überdeckt weder HUD noch Feld-Mitte. `game.banner = {...}` bleibt als Schreibweise gültig.
    */
-  set banner(b: { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null) {
-    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2, quiet: b.quiet, keep: b.keep });
+  set banner(b: { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean; art?: string } | null) {
+    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2, quiet: b.quiet, keep: b.keep, art: b.art });
   }
-  get banner(): { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null { return null; }
+  get banner(): { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean; art?: string } | null { return null; }
   /**
    * Ruhiger Anfang (Runde 39): in den ersten Minuten eines neuen Spiels landen Stimmungs-Meldungen
    * (neue Höhle, Seitenhöhle, Oberwelt) nur im Verlauf, damit Tipps und Ziele nicht untergehen.
@@ -807,6 +811,7 @@ export class Game {
     // kaputte Spielstände (Seitenstollen waren endlos gewachsen): Ebene neu anlegen
     const broken = s.field && (s.field.cols > 200 || s.field.rows > 200) ? s.field : null;
     const f = broken ? null : s.field;
+    if (SLIM) deckenLegen(s.kern.count, kernDepth(s));
     this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, broken?.layer ?? 0, broken?.depth0 ?? 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
@@ -832,6 +837,7 @@ export class Game {
   restartRun() {
     this.relicRun.flushAll(); // Runde 20: getragene Fundstücke gehen nie verloren
     this.st = computeStats(this.s);
+    if (SLIM) { deckenLegen(this.s.kern.count, kernDepth(this.s)); this.deckenFest = []; } // Decken des alten Laufs nicht mehr feiern
     this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
     this.balls = [];
@@ -1257,6 +1263,8 @@ export class Game {
   camAt() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
   hasCamGoal() { return !!this.camGoal; }
   /** Kino-Modus noch nicht starten (Nahansicht offen, dort läuft gerade etwas). */
+  /** Test-Tempo (ui/tempo.ts): zu viel gezählte Sekunden ohne Eingabe wieder abziehen. */
+  idleBack(sec: number) { if (this.idleT > 0) this.idleT = Math.max(0, this.idleT - Math.max(0, sec)); }
   holdIdle() { this.idleT = Math.min(this.idleT, 0); }
   /** Zuletzt selbst gezogen oder per Mausrad/Knopf gezoomt (Spielzeit). */
   private touchT = -99;
@@ -2425,6 +2433,10 @@ export class Game {
 
   /** Schlanke Fassung: Decke durchbrochen? Geschenk, Feier und Hinweis (Fenster: ui/werkbank.ts). */
   deckenFest: number[] = [];
+  klopf = new Klopfstelle(this);
+  urfest = new Urfest(this);
+  /** Schlanke Fassung: „Unsere Reise“ am Andenken */
+  onReise?: () => void;
   private deckenTick() {
     const neu = deckenPruefen(this.s);
     if (!neu.length) return;
@@ -2432,14 +2444,16 @@ export class Game {
     this.refreshStats();
     if (this.headless) return;
     const k = neu[neu.length - 1], f = this.field;
-    this.shake = Math.max(this.shake, 6);
-    const y = Math.min(f.height, Math.max(0, (DECKEN[k] - f.depth0) / f.span * f.height));
-    for (let n = 0; n < 5; n++) this.boom(f.left + rnd() * f.width, y, 26, 1);
-    this.confetti(0, y, 80);
-    this.splash = { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 };
+    this.shake = Math.max(this.shake, 5);
+    const y = Math.min(f.height, Math.max(0, (deckenLage()[k] - f.depth0) / f.span * f.height));
+    bruchStart(this, k, y, { label: `Steindecke ${k + 1} von ${DECKEN.length} durchbrochen`, text: SCHLAF[k], sub: this.s.kern.count ? `${geschenkVon(this.s.run.bank)} Gratis-Stufen · das Gestein darunter ist weich` : `Neu: ${HINTER[k][1]} · das Gestein darunter ist weich`, color: '#ffd98a', life: 5, max: 5 });
   }
-  /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (nur Steindecken). */
-  deckeHilft(i: number): number { if (!SLIM) return 1; const k = this.field.decke(i); return k < 0 ? 1 : deckeMult(this.s.run.bank, k); }
+  /** Schlanke Fassung: so viel stärker wirken die eingespannten Werkzeuge auf diese Zelle (Steindecken), dazu die Vorarbeit im ganzen Abschnitt. */
+  deckeHilft(i: number): number {
+    if (!SLIM) return 1;
+    const b = this.s.run.bank, k = this.field.decke(i), d = this.field.depth(i);
+    return (k < 0 ? traumWeich(b) : deckeMult(b, k)) * rissMult(b, deckenDurch(d)) * (this.s.kern.count ? urgestein(this.s.kern.count, d - kernDepth(this.s)) : 1);
+  }
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   tooHard(i: number, k: Krumel) {
     const f = this.field;
@@ -2968,7 +2982,7 @@ export class Game {
       ctx.font = '5px "Pixelify Sans", monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = h.color;
-      outlined(ctx, h.name, x, top - 4);
+      outlined(ctx, h.name, x, top - 6);
       ctx.restore();
     }
   }
@@ -3991,7 +4005,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.klang.on && this.klang.takes()) { this.userActed(); return this.klang.click(x, y); }
-    if (this.geode.click(x, y) || this.gaeste.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
+    if (this.geode.click(x, y) || this.klopf.click(x, y) || this.gaeste.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
     if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
@@ -4040,7 +4054,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
     if (this.klang.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
-    if (this.geode.hover(x, y) || this.gaeste.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.geode.hover(x, y) || this.klopf.hover(x, y) || this.gaeste.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
@@ -4399,7 +4413,7 @@ export class Game {
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
-    if (stepBreaker(this.breaker, dt, this.stallT, this.s.kern.count)) {
+    if (!SLIM && stepBreaker(this.breaker, dt, this.stallT, this.s.kern.count)) {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
@@ -4447,13 +4461,36 @@ export class Game {
     const f = this.field;
     if (!hatEtappen(f.depth0) || f.appear < 1 || !(f.peak > 0) || f.alive <= 0) return;
     const e = (this.s.run.etappe ??= { l: -1, n: 0, t: 0 });
-    const sec = stepEtappen(e, f.layer, 1 - f.leftShare, dt);
+    const vor = e.l === f.layer ? e.n : 9, sec = stepEtappen(e, f.layer, 1 - f.leftShare, dt, fundEbene(this.s, f.depth0, kernDepth(this.s)) ? FUND_MARKEN : undefined);
     if (!(sec > 0)) return;
     const ore = Math.max(0, this.s.oreRate) * etappenLohn(sec);
     if (ore > 0) { this.s.ore += ore; this.s.totals.ore += ore; this.s.run.ore += ore; }
+    const weich = etappeBroeckelt(this.s);
+    let fund: Fund | null = null;
+    for (let n = vor + 1; n <= e.n; n++) { // mehrere Marken auf einmal: jeder Fund zählt, gezeigt wird der beste
+      const w = etappeFund(this.s, f.depth0, kernDepth(this.s), n);
+      if (w === 'riss') this.klopf.schenken();
+      if (w && fund !== 'stufe') fund = w;
+    }
+    if (fund) { if (!this.headless) this.zeigeFund(fund, e.n, f.depth0); return; }
     if (sec < ETAPPE_FEIER || this.headless) return;
     sfx('milestone');
-    this.rewards.toast({ text: `Etappe ${e.n} von ${ETAPPEN.length} geschafft!`, sub: `Ebene ${f.layer + 1} · +${oreTxt(ore)}`, color: '#c9a2ff' });
+    this.rewards.toast({ text: `Etappe ${e.n} von ${ETAPPEN.length} geschafft!`, sub: `${weich ? 'der Rest wird weicher' : `Ebene ${f.layer + 1}`} · +${oreTxt(ore)}`, color: '#c9a2ff' });
+  }
+  /** Schlanke Fassung: Fund bei einer Marke der Ebene (data/schlank.ts). Die Gratis-Stufe ist der große Moment, der Riss der kleine. */
+  private zeigeFund(was: Fund, n: number, depth0: number) {
+    const satz = regung(depth0, n);
+    if (was === 'stufe') {
+      const z = this.klopf.stelle();
+      if (z) this.wucht.schlag(z[0], z[1], '#ffcf6a', 2);
+      this.wucht.kauf('mine', true);
+      this.splash = { label: `Fund in Ebene ${this.field.layer + 1}`, text: 'Werkzeugstahl gefunden!', sub: satz ?? 'Eine Gratis-Stufe wartet an der Werkbank', color: '#ffcf6a', life: 3.6, max: 3.6 };
+      sfx('milestone');
+      return;
+    }
+    const keine = this.klopf.ohne();
+    this.rewards.toast({ text: keine ? 'Das Gestein bröckelt!' : 'Ein goldener Riss springt auf!', sub: satz ?? (keine ? 'der Rest der Ebene wird weicher' : 'ein Klick darauf macht das Gestein weicher'), color: '#ffcf6a', go: keine ? undefined : () => this.klopf.hin() });
+    sfx('klopf');
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {
@@ -4498,7 +4535,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT, this.s.kern.count) };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: SLIM ? null : breakerState(this.breaker, this.stallT, this.s.kern.count) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {
@@ -4570,13 +4607,13 @@ export class Game {
       const st = checkStrata(this.s);
       if (st) { this.splash = { label: 'Neue Kern-Schicht', text: st.name, sub: `${st.depth} m · ${st.text}`, color: st.color, life: 3.6, max: 3.6 }; sfx('ultra'); }
       if (canKernbruch(this.s)) noteKernReached(this.s);
-      for (const d of claimSeals(this.s)) {
+      if (!SLIM) for (const d of claimSeals(this.s)) { // schlanke Fassung: keine Siegel und Denkmäler, man sieht sie dort nirgends
         this.banner = { text: 'Meister-Siegel: ' + d.name, sub: `${d.text} · +${d.shards} Kernsplitter`, life: 3.6, color: '#ffd25a' };
         this.confetti(0, -BLOCK * 3, 40);
         sfx('ultra');
       }
       // Runde 14: Denkmäler im Dorf (neue Stufe = Banner, Glanz-Stern = kleine Meldung)
-      const gains = claimMonuments(this.s);
+      const gains = SLIM ? [] : claimMonuments(this.s);
       if (gains.length) {
         const top = gains.filter(x => !x.glanz).pop();
         if (top) {
@@ -4759,10 +4796,12 @@ export class Game {
     this.geode.update(dt);
     this.ding.update(dt);
     this.gaeste.update(dt);
+    this.klopf.update(dt);
+    this.urfest.update(dt);
     this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
-    this.stories.update(dt);
+    if (!SLIM) this.stories.update(dt);
     this.weather.update(dt);
     this.villageFx.update(dt);
     this.winter.update(dt);
@@ -4774,7 +4813,7 @@ export class Game {
     this.blocks.update(dt);
     this.zoo.update(dt);
     this.pets.update(dt);
-    this.curios.update(dt);
+    if (!SLIM) this.curios.update(dt);
     this.drusen.update(dt);
     this.regel.update(dt);
     this.cosmos.update(dt);
@@ -4787,7 +4826,7 @@ export class Game {
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
     for (const b of ready) this.explode(b.i, b.m, b.soft);
-    if (SLIM) this.deckenTick();
+    if (SLIM) { if (rissStep(this.s, dt)) this.forgetHard(); this.deckenTick(); }
     if (this.st.boon.storm > 0) { // Runde 46: Gewitter (Rest mitnehmen, damit auch dt = 0,2 s stimmt)
       this.stormT += dt * this.st.boon.storm / 60;
       while (this.stormT >= 1) { this.stormT -= 1; this.lightning(); }
@@ -4873,6 +4912,7 @@ export class Game {
           return f.isAlive(i) && f.built(i) && f.special[i] !== 'tree' ? 1 : 0;
         },
         gestein: (x, y) => this.shownRock(y * f.cols + ein(x)),
+        lippe: (seite, y) => this.sideLipW(seite, y),
         art: (x, y) => {
           if (x < 0 || x >= f.cols) return 1;
           const i = y * f.cols + x;
@@ -4886,7 +4926,7 @@ export class Game {
     const sx = this.viewW / 2 + this.wackel[0] - this.camX * z, sy = this.viewH / 2 + this.wackel[1] - this.camY * z;
     // Glut-Höhlen sind selbst warm: dort wird das Licht cremefarben statt orange
     const m = f.depth0 + Math.max(0, Math.min(1, this.camY / Math.max(1, f.height))) * f.span;
-    return { karte: this.reliefOn && k.w ? k : null, x: sx + (f.left - k.rand) * z, y: sy, zoom: z, boden: sy + GROUND_Y * z, heiss: Math.max(0, Math.min(1, (m - 115) / 25)) * (m > 250 ? 0.6 : 1) };
+    return { karte: this.reliefOn && k.w ? k : null, x: sx + (f.left - k.rand) * z, y: sy, zoom: z, boden: sy + GROUND_Y * z, heiss: Math.max(0, Math.min(1, (m - 115) / 25)) * (m > 250 ? 0.6 : 1), stimm: traumLicht(this)?.schatten };
   }
   render(ctx: CanvasRenderingContext2D) {
     beginSliceFrame();
@@ -4927,7 +4967,7 @@ export class Game {
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
     this.renderField(ctx);
-    if (SLIM) renderDecken(ctx, this);
+    if (SLIM) { renderDecken(ctx, this); renderMuerb(ctx, this); traumFarbe(ctx, this, FARBE_FELS); }
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);
@@ -4936,6 +4976,7 @@ export class Game {
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
+    if (SLIM) renderTraum(ctx, this);
     this.deepVista.renderFront(ctx);
     this.weltLook.render(ctx);
     this.cozy.render(ctx);
@@ -5150,6 +5191,7 @@ export class Game {
     this.geode.renderFront(ctx);
     this.ding.renderFront(ctx);
     this.gaeste.renderFront(ctx);
+    this.klopf.render(ctx);
     this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
@@ -5400,7 +5442,9 @@ export class Game {
     const size = Math.round(Math.min(64 * ui, (span * 0.86) / Math.max(6, b.text.length) / 0.84));
     ctx.globalAlpha = out;
     // dunkles Band nur hinter der Schrift, Kanten als Raster
-    const bh = Math.round(size * 2.1), by = cy - Math.round(bh * 0.52);
+    // lange Sätze werden kleiner, Überschrift und Unterzeile aber nie unlesbar klein: dann wächst das Band mit
+    const lf = Math.max(Math.min(16 * ui, 24), size * 0.3), sf = Math.max(15 * ui, size * 0.26), ob = (lf - size * 0.3) * 1.2, un = (sf - size * 0.26) * 1.6;
+    const bh0 = Math.round(size * 2.1), by = cy - Math.round(bh0 * 0.52 + ob), bh = Math.round(bh0 + ob + un);
     ctx.fillStyle = 'rgba(12,7,22,0.72)';
     ctx.fillRect(0, by, W, bh);
     ctx.fillStyle = b.color;
@@ -5408,12 +5452,12 @@ export class Game {
     ctx.fillRect(mx - lw, by, lw * 2, px);
     ctx.fillRect(mx - lw, by + bh - px, lw * 2, px);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `${Math.round(size * 0.3)}px Silkscreen, monospace`;
+    ctx.font = `${Math.round(lf)}px Silkscreen, monospace`;
     ctx.lineWidth = Math.max(3, size * 0.06);
     ctx.strokeStyle = '#120d1c';
-    ctx.strokeText(b.label, mx, cy - size * 0.66);
+    ctx.strokeText(b.label, mx, cy - size * 0.66 - ob * 0.5);
     ctx.fillStyle = '#e8e2f2';
-    ctx.fillText(b.label, mx, cy - size * 0.66);
+    ctx.fillText(b.label, mx, cy - size * 0.66 - ob * 0.5);
     // Name: Buchstaben ploppen nacheinander auf, die ersten Momente blinkt die Schrift zwischen Weiß und Zonen-Farbe
     ctx.font = `${size}px Silkscreen, monospace`;
     const shown = Math.min(b.text.length, Math.floor(age / 0.045));
@@ -5432,11 +5476,11 @@ export class Game {
     }
     ctx.textAlign = 'center';
     if (age > 0.5) {
-      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
+      ctx.font = `${Math.round(sf)}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
-      ctx.strokeText(b.sub, mx, cy + size * 0.82);
+      ctx.strokeText(b.sub, mx, cy + size * 0.82 + un * 0.4);
       ctx.fillStyle = '#e8e2f2';
-      ctx.fillText(b.sub, mx, cy + size * 0.82);
+      ctx.fillText(b.sub, mx, cy + size * 0.82 + un * 0.4);
     }
     ctx.globalAlpha = 1;
   }
@@ -5455,37 +5499,50 @@ export class Game {
     if (this.zoom < 0.9) return;
     const pat = this.boardHall.sideFill() ?? this.rockPattern(ctx, false); // Runde 49: dasselbe Gestein wie daneben
     if (!pat) return;
-    const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 11, 2654435761) >>> 0) % 1000) / 1000;
     const y0 = Math.max(0, Math.floor(v.y0 / 2) * 2), y1 = Math.min(f.height, Math.ceil(v.y1));
     for (const side of [0, 1] as const) {
       const ex = side === 0 ? f.left : f.left + f.width;
       if (ex < v.x0 - 16 || ex > v.x1 + 16) continue;
-      const col = side === 0 ? 0 : f.cols - 1;
-      const tip: [number, number, number][] = [];
+      const tip: number[] = [];
       ctx.fillStyle = pat;
       // alle Streifen einer Seite als ein Pfad (überlappen nie; Leistung Runde 31)
       ctx.beginPath();
       for (let y = y0; y < y1; y += 2) {
-        const i = f.at(col, Math.floor(y / BLOCK));
-        if (i < 0 || f.isChasm(i)) continue;
-        const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
-        const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
-        // Runde 53: dazu große, langsame Buchten, damit der Rand auch rausgezoomt nicht gerade wirkt
-        const g = Math.floor((y + side * 3301) / 70), gu = (y % 70) / 70, sg = gu * gu * (3 - 2 * gu);
-        let w = Math.min(BLOCK, Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 6 + (h1(g + 900) * (1 - sg) + h1(g + 901) * sg) * 9));
-        // Runde 49: auch über Blöcke und offene Höhle, sonst steht am kleinen Feld eine schnurgerade Wand; Blöcke nur am Saum
-        if (!(f.solid[i] || f.edge[i]) && f.hp[i] > 0) w = Math.min(9, Math.ceil(w * 0.85));
-        const x = side === 0 ? ex : ex - w;
-        ctx.rect(x, y, w, 2);
-        tip.push([side === 0 ? ex + w : ex - w - 1, y, w]);
+        const w = this.sideLipW(side, y);
+        if (!w) continue;
+        ctx.rect(side === 0 ? ex : ex - w, y, w, 2);
+        tip.push(side === 0 ? ex + w : ex - w - 1, y);
       }
       if (!tip.length) continue;
-      ctx.fill();
+      if (this.boardHall.sideFill()) {
+        ctx.save();
+        ctx.clip();
+        this.boardHall.fillSide(ctx, side === 0 ? ex : ex - BLOCK - 4, y0, BLOCK + 4, y1 - y0);
+        ctx.restore();
+      } else ctx.fill();
       ctx.fillStyle = 'rgba(8,4,14,0.45)';
       ctx.beginPath();
-      for (const [x, y] of tip) ctx.rect(x, y, 1, 2);
+      for (let n = 0; n < tip.length; n += 2) ctx.rect(tip[n], tip[n + 1], 1, 2);
       ctx.fill();
     }
+  }
+  /** Breite der Gesteins-Zunge am Feldrand in Welt-Höhe y (0 = keine); auch das Relief rechnet damit. */
+  private sideLipW(side: 0 | 1, yy: number): number {
+    const f = this.field, y = Math.floor(yy / 2) * 2;
+    const i = f.at(side === 0 ? 0 : f.cols - 1, Math.floor(y / BLOCK));
+    if (i < 0 || f.isChasm(i)) return 0;
+    const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 11, 2654435761) >>> 0) % 1000) / 1000;
+    const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
+    const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
+    // Runde 53: dazu große, langsame Buchten, damit der Rand auch rausgezoomt nicht gerade wirkt
+    const g = Math.floor((y + side * 3301) / 70), gu = (y % 70) / 70, sg = gu * gu * (3 - 2 * gu);
+    const w = Math.min(BLOCK, Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 6 + (h1(g + 900) * (1 - sg) + h1(g + 901) * sg) * 9));
+    // Runde 49: auch über Blöcke und offene Höhle, sonst steht am kleinen Feld eine schnurgerade Wand. Über Blöcken und
+    // festem Fels nur am Saum: sonst blieb vom Fels ein schmaler heller Streifen übrig, der wie eine Linie wirkte (26.12.).
+    const fest = (n: number) => !!(f.solid[n] || f.edge[n] || f.hp[n] > 0);
+    // schmale Fels-Leiste vor offener Höhle: ganz ins Gestein daneben aufnehmen
+    if ((f.solid[i] || f.edge[i]) && !fest(side === 0 ? i + 1 : i - 1)) return BLOCK + Math.min(3, w >> 2);
+    return fest(i) ? Math.min(9, Math.ceil(w * 0.85)) : w;
   }
 
   private renderEarthLip(ctx: CanvasRenderingContext2D) {
@@ -5529,6 +5586,12 @@ export class Game {
         if (hh > 0) rects.push(x0 + px, hh);
       }
     }
+    // 26.12. (Person: Feld wirkt klar abgetrennt): Erde franst auch über die obersten Blöcke, sonst liegt dort eine gerade helle Kante
+    for (let c = c0; c <= c1; c++) {
+      if (open(c) || inShaft(c) || f.isChasm(c)) continue;
+      const x0 = f.left + c * BLOCK;
+      for (let px = 0; px < BLOCK; px++) { const hh = Math.min(5, lip(x0 + px)); if (hh > 0) rects.push(x0 + px, hh); }
+    }
     // Muster etwas weiter oben abgreifen: dort ist sicher Erde (direkt unter 0 beginnt im Muster schon das Feld-Gestein)
     ctx.save();
     ctx.translate(0, LIP_SAMPLE);
@@ -5547,6 +5610,7 @@ export class Game {
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
     this.scenery.renderBack(ctx);
+    if (SLIM) traumFarbe(ctx, this, FARBE_WAND);
     // Runde 20: Mehrblock-Motive in der Rückwand, sichtbar wo die Blöcke davor abgebaut sind
     this.funde.sync(f, `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`);
     this.funde.drawBack(ctx, f, this.view);
@@ -6323,6 +6387,7 @@ export class Game {
       }
     }
     const vk = 1 - 0.45 * villageNightVeil(this.sky.day);
+    for (const p of this.envProps) if (p.kind === 'urkruemel') { light(p.x - 53, GROUND_Y - 37, 58 * vk, 0.9); light(p.x + 53, GROUND_Y - 37, 58 * vk, 0.9); light(p.x, GROUND_Y - 40, 56 * vk, 0.7); }
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 * vk : p.kind === 'campfire' ? 70 : 36 * vk, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
