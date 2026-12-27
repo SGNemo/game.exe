@@ -192,6 +192,7 @@ export class Klopfstelle {
     if (this.zelle < 0) return false;
     const g = this.g, i = this.zelle;
     klopfen(g.s);
+    g.s.totals.risse = (g.s.totals.risse || 0) + 1;
     this.zelle = -1; this.maus = false;
     this.vorrat = Math.max(0, this.vorrat - 1);
     this.t = this.vorrat > 0 ? klopfPause(g.s.run.bank) - 0.8 : 0;

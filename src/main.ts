@@ -74,6 +74,7 @@ import { openLexicon, TutorialGuide } from './ui/tutorial';
 import { startIntro, wantsIntro } from './ui/intro';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
+import { initErfolge } from './ui/erfolge';
 import { initCollect, updateCollectHud } from './ui/collect';
 import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
@@ -148,7 +149,7 @@ function applyOffline(s: GameState, now: number) {
   }
   // Schlanke Fassung (nach der ersten Stunde): das Gestein ist weiter gebröckelt, und goldene Risse warten
   const weich = schlafBroeckeln(s, r.seconds), risse = schlafRisse(s, r.seconds);
-  if (weich > 1) { game?.forgetHard(); game?.klopf.warten(risse); }
+  if (weich > 1) { s.totals.pausen = (s.totals.pausen || 0) + 1; game?.forgetHard(); game?.klopf.warten(risse); }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
@@ -418,7 +419,7 @@ async function start() {
   rewardHud = new RewardHud(game);
   hintBox = new HintBox(game, { show: id => { if (document.body.classList.contains('collapsed')) document.getElementById('sidebtn')?.click(); panel.showUpgrade(id); }, packs: () => openPackMenu(game) }); // Runde 55: Klick führt hin
   guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
-  initAchievements(game); // Erfolge, Gems, Gem-Laden
+  if (SLIM) initErfolge(game); else initAchievements(game); // schlank: kleine Liste ohne Laden; sonst Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   if (DEMO) initDemoEnde(game); // Demo-Fassung: Schluss bei 45 m
   initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
