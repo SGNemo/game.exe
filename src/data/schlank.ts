@@ -74,9 +74,9 @@ export function deckeAt(depth: number): number {
 /** Direkt hinter einer Decke ist das Gestein so viel weicher; bis zur nächsten Decke steigt es wieder auf normal. */
 export const WEICH = 0.22;
 /** Grund-Härte je Abschnitt (vor der 1. Decke, nach der 1. …): die Werkbank macht viel stärker als die Kleinkram-Upgrades vorher. */
-export const ABSCHNITT_HP = [19, 212, 185, 50, 34, 200, 700, 330]; // vorn 3.5, 12, 14, 12: da kam in 6 min das halbe Spiel auf einmal (Wunsch der Person: erst kennenlernen)
+export const ABSCHNITT_HP = [19, 300, 3000, 40000, 60000, 8000, 2400, 330]; // vorn 3.5, 12, 14, 12: da kam in 6 min das halbe Spiel auf einmal (Wunsch der Person: erst kennenlernen). Runde 58: 16 bis 90 m viel zäher, sonst fielen die Decken 3 bis 5 in 20 min und danach kam zwei Stunden nichts; hinten kurz halten, über 330 stand man dort 40 min an einer Wand
 /** Ab dem 2. Lauf: weicheres Gestein zwischen den Decken, dafür sind die Decken selbst die Wände. */
-export const ABSCHNITT_SPAETER = [3.5, 50, 300, 1000, 600, 200, 100, 14]; // zuletzt 38: der Rest vor dem Kern fraß ohne Klicks ein Drittel des Laufs
+export const ABSCHNITT_SPAETER = [10, 800, 16000, 50000, 12000, 1000, 200, 14]; // zuletzt 38: der Rest vor dem Kern fraß ohne Klicks ein Drittel des Laufs
 export const DECKE_SPAETER = 0.5;
 /** Härte-Faktor der schlanken Fassung. */
 export function slimHp(depth: number): number {
@@ -266,7 +266,7 @@ export const RISS_MIN = [2, 3, 4, 6, 9, 12, 14, 14];
 /** Ab Lauf 2: unten kürzer, sonst steckte die Hälfte eines Laufs in den letzten zwei Abschnitten. */
 export const RISS_MIN_SPAETER = [2, 3, 4, 6, 8, 9, 10, 10];
 /** Tempo ohne und mit lauter passenden Werkzeugen (dazwischen gleichmäßig nach Anteil der Plätze). */
-export const RISS_TEMPO = [0.4, 2];
+export const RISS_TEMPO = [0.7, 2]; // unten 0,4 kostete vor allem den, der nur ab und zu hereinschaut
 /** Dieser Anteil der Vorarbeit bleibt nach einer Decke: wer lange stand, kommt danach leichter weiter. */
 export const RISS_BLEIBT = 0.5;
 export const passende = (b: BankState, k: number) => { const t = schwaechen(b, k); return b.eq.filter(id => t.includes(WERKZEUG_BY_ID[id]?.tag)).length; };
