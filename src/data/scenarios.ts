@@ -32,7 +32,18 @@ export const SCENARIOS: Scenario[] = [
   { id: 'end', name: 'Endgame 200 m (Kern-Schichten)', kern: 0, depth: 200, maxHours: 22 },
   { id: 'welt1', name: 'Nach dem 1. Weltenbruch, 60 m', kern: 0, depth: 60, maxHours: 14, welt: 1 },
 ];
-export const SCENARIO_BY_ID: Record<string, Scenario> = Object.fromEntries(SCENARIOS.map(x => [x.id, x]));
+/**
+ * Teststellen des Hauptspiels (schlanke Fassung) für das Fenster „Teststand laden“ (data/teststand.ts). Eigene Ids, damit sie
+ * nicht mit den Szenarien des großen Spiels verwechselt werden; erspielt mit `npm run teststaende`.
+ */
+export const SLIM_SCENARIOS: Scenario[] = [
+  { id: 'slim-early', name: 'Early', kern: 0, depth: 17, maxHours: 2 },
+  { id: 'slim-mid', name: 'Mid', kern: 0, depth: 48, maxHours: 6 },
+  { id: 'slim-kern', name: 'Kurz vor dem 1. Kernbruch', kern: 0, depth: 0, maxHours: 10 },
+  { id: 'slim-late', name: 'Late', kern: 2, depth: 60, maxHours: 14 },
+  { id: 'slim-end', name: 'Endgame', kern: 4, depth: 60, maxHours: 20 },
+];
+export const SCENARIO_BY_ID: Record<string, Scenario> = Object.fromEntries([...SCENARIOS, ...SLIM_SCENARIOS].map(x => [x.id, x]));
 
 /** Ist der Spielstand an der Stelle des Szenarios? (Endgame: ab 10 Kernbrüchen im Lauf auf 200 m, egal wie viele genau) */
 export function scenarioReached(s: GameState, sc: Scenario): boolean {

@@ -1,3 +1,6 @@
+import { TESTSTAND } from './data/teststand'; // ganz oben lassen: wechselt den Speicherplatz, bevor andere Teile lesen
+import { direktRein, teststandZeile } from './ui/teststand';
+import './ui/teststand.css';
 import { langRow, wireLang } from './ui/langpick';
 import { openUpdateWindow } from './ui/updatebox';
 import { updateCalmCalls } from './ui/calmcalls';
@@ -228,7 +231,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <div class="row seg" id="autoshare">${[1, 0.75, 0.5, 0.25].map(v => `<button data-v="${v}" class="${v === game.autoShare ? 'on' : ''}">${v * 100} %</button>`).join('')}</div>
     <h3>Spielstand</h3>
     <p>Speichert alle 10 s auf diesem Gerät. Umziehen (Website ↔ Desktop, anderer PC): als Datei oder Code.</p>
-    <div class="row"><button id="xfer">Spielstand übertragen</button></div>
+    ${TESTSTAND ? '' : '<div class="row"><button id="xfer">Spielstand übertragen</button></div>'}
     <h3>Statistik</h3>
     <p>Spielzeit ${fmtTime(t.playSec)} · ${oreTxt(t.ore)} · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
     <p><b>Spielfortschritt ${Math.floor(completion(game.s) * 100)} %</b> · ${completionParts(game.s).map(p => `${p.name} ${Math.floor(p.prog * 100)} %`).join(' · ')}</p>
@@ -307,7 +310,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
   });
-  $('xfer').addEventListener('click', () => {
+  $('xfer')?.addEventListener('click', () => {
     save();
     openSaveTransfer({ current: () => { game.saveField(); return game.s; }, lock: () => { save(); resetting = true; } });
   });
@@ -381,7 +384,7 @@ async function start() {
   initModal();
   await loadAssets();
   // Runde 9: Hauptmenü vor dem Spiel (Weiterspielen, Neues Spiel, Einstellungen, Was ist neu, Ruhmeshalle)
-  const choice = await showMainMenu(loadLocal());
+  const choice = direktRein() ? (loadLocal() ? 'continue' : 'new') : await showMainMenu(loadLocal());
   const now = Date.now();
   const loaded = choice === 'new' ? null : loadLocal();
   const s = loaded ?? newState();
@@ -739,6 +742,7 @@ async function start() {
   // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
   const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
   const tempo = debug || testFassung() ? new TestTempo(game) : null;
+  if (tempo) teststandZeile(() => { save(); resetting = true; });
   const tempoLauf = (dt: number) => { if (tempo) guide.mal = tempo.mal; try { return !!tempo?.run(dt); } catch (e) { noteCrash('logik', e); return true; } };
   let lastT = performance.now();
   let hudT = 0;
