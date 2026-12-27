@@ -25,6 +25,8 @@ import { glow } from '../world/glow';
 import { swingFrame, TOOL_TIERS, toolTier } from '../data/tooltiers';
 import { isDesktop, isFullscreen, isSteam, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
 import { setZeichen, zeichen } from './zeichen';
+import { TESTSTAND, teststandName } from '../data/teststand';
+import { meinSpiel, openTeststand, teststandDa } from './teststand';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
 
@@ -326,7 +328,7 @@ function saveCard(s: GameState): string {
   if (s.kern?.count) bits.push(`${s.kern.count}× Kernbruch`);
   const ago = Date.now() - (s.lastSave || Date.now());
   const away = ago > 60_000 ? `Zuletzt vor ${fmtTime(ago / 1000)}` : 'Gerade eben gespielt';
-  return `<div class="mm-save"><b>Dein Dorf</b><span>${bits.map(esc).join(' · ')}</span><small>${esc(away)}</small></div>`;
+  return `<div class="mm-save"><b>${TESTSTAND ? `Teststand: ${teststandName()}` : 'Dein Dorf'}</b><span>${bits.map(esc).join(' · ')}</span><small>${esc(away)}</small></div>`;
 }
 
 function applyUi() {
@@ -482,18 +484,20 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     <h1 class="mm-title" aria-label="Krümelbruch">${titleWord('Krümel')}${titleWord('bruch', 6, '<canvas class="mm-mascot" aria-hidden="true"></canvas>')}</h1>
     <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${SLIM || DEMO ? '' : '<p class="mm-demo">Großes Spiel · alte Fassung</p>'}${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
     <nav class="mm-box" aria-label="Hauptmenü">
-      ${save ? saveCard(save) : SLIM && anderer ? `<div class="mm-save"><b>Krümelbruch ist neu</b><span>Weniger Kram, mehr eigene Entscheidungen, ein klares Ziel. Es beginnt von vorn.</span><small>Dein großes Spiel (${esc(anderer)}) ist noch da: Knopf ganz unten.</small></div>` : ''}
+      ${save ? saveCard(save) : SLIM && anderer && !TESTSTAND ? `<div class="mm-save"><b>Krümelbruch ist neu</b><span>Weniger Kram, mehr eigene Entscheidungen, ein klares Ziel. Es beginnt von vorn.</span><small>Dein großes Spiel (${esc(anderer)}) ist noch da: Knopf ganz unten.</small></div>` : ''}
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
       ${save && fame && !SLIM ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
       <div class="mm-more">
         <button data-a="settings">Einstellungen</button>
         <button data-a="news">Was ist neu?</button>
-        <button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>
+        ${TESTSTAND ? '' : '<button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>'}
         <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
         ${isSteam() || DEMO ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
       </div>
-      ${DEMO ? '' : `<button data-a="fassung" class="mm-small">${SLIM ? 'Großes Spiel (alte Fassung)' : 'Zum neuen Krümelbruch'}${anderer ? ` <em>${esc(anderer)}</em>` : ''}</button>`}
+      ${TESTSTAND ? '<button data-a="meins">Zu meinem Spiel</button>' : ''}
+      ${teststandDa() ? '<button data-a="teststand" class="mm-small">Early / Mid / Late testen</button>' : ''}
+      ${DEMO || TESTSTAND ? '' : `<button data-a="fassung" class="mm-small">${SLIM ? 'Großes Spiel (alte Fassung)' : 'Zum neuen Krümelbruch'}${anderer ? ` <em>${esc(anderer)}</em>` : ''}</button>`}
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;
@@ -596,6 +600,8 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     const act = (a: string) => {
       sfx('click');
       if (a === 'fassung') { setFassung(!SLIM); location.replace(location.pathname); return; }
+      if (a === 'teststand') { openTeststand(); return; }
+      if (a === 'meins') { meinSpiel(); return; }
       if (a === 'continue') done(save ? 'continue' : 'new');
       else if (a === 'new' && save) confirmNew(save, () => done('new'));
       else if (a === 'fame') done('fame');

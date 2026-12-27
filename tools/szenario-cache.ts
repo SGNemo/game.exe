@@ -45,7 +45,7 @@ function walk(dir: string, out: string[]) {
   for (const n of readdirSync(dir)) {
     const p = join(dir, n);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|json)$/.test(n) && !n.includes('menudemo')) out.push(p);
+    else if (/\.(ts|json)$/.test(n) && !n.includes('menudemo') && !n.startsWith('slim-')) out.push(p);
   }
 }
 

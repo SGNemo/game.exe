@@ -7,14 +7,15 @@ export const STAND_KEYS = {
 } as const;
 export type Fassung = keyof typeof STAND_KEYS;
 export const FASSUNG: Fassung = SLIM ? 'schlank' : 'gross';
-export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : STAND_KEYS[FASSUNG].save;
+export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : TESTSTAND ? TEST_SAVE_KEY : STAND_KEYS[FASSUNG].save;
 export const SAVE_VERSION = 3;
 /** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
-export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : STAND_KEYS[FASSUNG].backup;
+export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : TESTSTAND ? TEST_BACKUP_KEY : STAND_KEYS[FASSUNG].backup;
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
 import { FASSUNG_KEY, fixBank, SLIM } from './data/schlank';
+import { TEST_BACKUP_KEY, TEST_SAVE_KEY, TESTSTAND } from './data/teststand';
 import { fixBoons, mergeRule } from './data/boons';
 import { DEMO, fitsDemo } from './data/demo';
 import { fixWurm } from './data/wurm';
