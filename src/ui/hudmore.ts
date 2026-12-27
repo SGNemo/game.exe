@@ -7,9 +7,11 @@ import type { Game } from '../world/game';
 import { isUnlocked } from '../data/unlocks';
 import { HUD_TIPS } from './hudtip';
 import { gambleAutoOn } from '../data/gamblehand';
+import { SLIM } from '../data/schlank';
 
 /** Diese Knöpfe ziehen ins Menü „Mehr“ (in dieser Reihenfolge). */
-export const MORE_IDS = ['btn-daily', 'btn-treasure', 'btn-album', 'btn-ach'] as const;
+/** Schlanke Fassung: „Erfolge“ steht direkt in der Reihe, sonst gäbe es das Menü nur für diesen einen Knopf. */
+export const MORE_IDS: readonly string[] = ['btn-daily', 'btn-treasure', 'btn-album', ...(SLIM ? [] : ['btn-ach'])];
 const SEEN_KEY = 'kb-more-seen';
 
 let game: Game;

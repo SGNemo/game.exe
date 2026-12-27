@@ -14,7 +14,7 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-daily': ['Dorfbrett', 'Bitten der Bewohner und die Dorfkiste'],
   'btn-treasure': ['Schätze', 'Deine Fundstücke aus dem Feld und ihre Boni'],
   'btn-album': ['Album', 'Erz-Album: Sticker für jede Zone'],
-  'btn-ach': ['Erfolge', 'Erfolge bringen Gems (auch Dorfkisten und Bewohner-Herzen). Ausgeben im Gem-Laden'],
+  'btn-ach': SLIM ? ['Erfolge', 'Was ihr schon geschafft habt und was noch fehlt'] : ['Erfolge', 'Erfolge bringen Gems (auch Dorfkisten und Bewohner-Herzen). Ausgeben im Gem-Laden'],
   'btn-ultra': ['Ultra', 'Ultra-Punkte für dauerhafte Verbesserungen ausgeben'],
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
   'btn-more': ['Mehr', 'Aufgaben, Schätze, Album und Erfolge'],

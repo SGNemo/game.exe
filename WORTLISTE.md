@@ -15,6 +15,8 @@ Damit Begriffe in der englischen Version überall gleich heißen. Alles hier sin
 | Kernsplitter | core shard | |
 | Splitter, Pack-Splitter | shard, pack shard | |
 | Rückenwind | tailwind | |
+| Ur-Krümel | Primal Crumb | wie primal crystal |
+| Steindecke | stone ceiling | |
 | Lauf, Lauf-Thema | run, run theme | |
 | Ebene | layer | |
 | Feld | field | |

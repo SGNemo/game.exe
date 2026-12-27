@@ -33,7 +33,7 @@ Stand 23.12.2026. Bei Steam ist nichts angemeldet. Alles unter „Erst mit Steam
 
 1. **Cloud**: Auto-Cloud braucht laut Steamworks keinen Code. Eintragen: Root `WinAppDataRoaming`, Ordner `Kruemelbruch`, Muster `spielstand.json` (nicht `vorher.json`). Gleicht vor und nach jedem Spiel ab. Zu entscheiden: eigener Ordner je Steam-Konto (`{64BitSteamID}`) für PCs mit mehreren Spielern, das Spiel muss dafür die Steam-Nummer kennen.
 2. **Overlay** (Shift+Tab): bei Electron heikel. Vorbereitet als Start-Option `--kb-overlay` (Grafik im Hauptprozess). Das Spiel startet damit; ob das Overlay erscheint, zeigt nur ein Test über Steam.
-3. **Erfolge**: Anbindung über `steamworks.js` (verbreitet, wirkt wenig gepflegt) oder `steamworks-ffi-node` (neuer, Angaben nur vom Autor). Beide brauchen die App-Nummer und laufendes Steam. Aufruf gehört in `main.cjs`, das Spiel meldet über `preload.cjs` nur die Id. Die Liste gibt es schon in `src/data/achievements.ts`, für Steam eine kleine Auswahl nehmen.
+3. **Erfolge**: Anbindung über `steamworks.js` (verbreitet, wirkt wenig gepflegt) oder `steamworks-ffi-node` (neuer, Angaben nur vom Autor). Beide brauchen die App-Nummer und laufendes Steam. Aufruf gehört in `main.cjs`, das Spiel meldet über `preload.cjs` nur die Id. Die Liste steht in `src/data/erfolge.ts` (30 Stück, `id` = Name für Steam, Text deutsch, englisch in `src/lang/en/erfolge.json`). Beim Start alle Ids aus `s.ach` melden, danach jede neue in `melden` (`src/ui/erfolge.ts`). Fehlt noch: Bilder für Steam (je eins bunt und grau, Größe dann in Steamworks nachsehen).
 4. **Hochladen** (SteamPipe) und Startdatei `Kruemelbruch.exe` eintragen.
 
 ## Steam Deck

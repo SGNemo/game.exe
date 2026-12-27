@@ -600,6 +600,9 @@ function sampleRate() {
     if (!catchHist.slice(Math.max(0, n - 13), n - 8).some(Boolean) && r > res.boom) { res.boom = r; res.boomAt = Math.round(t); res.boomDepth = s.run.maxDepth; }
   }
 }
+// ERFOLGE=1 (mit SCHLANK=1): wann welcher Erfolg kommt (data/erfolge.ts), am Ende die offenen mit Stand
+const Erf = process.env.ERFOLGE && process.env.SCHLANK ? await import('../src/data/erfolge') : null;
+let erfNext = 0;
 const t0 = uhr();
 let hing = 0; // Runde 53: längster Stillstand seit dem letzten Reinschauen (wer selten schaut, trifft sonst fast nie den Moment)
 let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
@@ -607,7 +610,7 @@ let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
 function pauseSlim(sec: number) {
   if (process.env.PAUSE === '0') return;
   const weich = S.schlafBroeckeln(s, sec), risse = S.schlafRisse(s, sec);
-  if (weich > 1) { g.forgetHard(); (g as any).klopf.warten(risse); console.log(`PAUSE bei ${s.run.maxDepth} m: ${weich.toFixed(1)}-mal weicher, ${risse} Risse`); }
+  if (weich > 1) { s.totals.pausen = (s.totals.pausen || 0) + 1; g.forgetHard(); (g as any).klopf.warten(risse); console.log(`PAUSE bei ${s.run.maxDepth} m: ${weich.toFixed(1)}-mal weicher, ${risse} Risse`); }
 }
 let away = false, lastDiag = 0;
 log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}${START ? `, Start ${START} (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})` : ''}`);
@@ -640,6 +643,7 @@ try {
     }
     if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
     if (process.env.SCHLANK) deckeLog();
+    if (Erf && t >= erfNext) { erfNext = t + 5; for (const a of Erf.erfolgePruefen(s, g.crewSize())) console.log(`ERFOLG ${(t / 3600).toFixed(2)} h Kern ${s.kern.count} ${a.id} ${a.name}`); }
     hing = Math.max(hing, g.stallT);
     if (!away) activeT += DT;
     if (!away) handTick(DT);
@@ -752,6 +756,7 @@ log(`${res.speed}× Echtzeit, ${((uhr() - t0) / 1000).toFixed(0)} s Rechenzeit`)
 if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
 console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.gamble.tickets || 0, donWins: s.gamble.donWins || 0, donLost: s.gamble.donLost || 0, spins: s.gamble.spins, packsOpened: s.packsOpened }));
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
+if (Erf) for (const a of Erf.ERFOLGE.filter(a => !s.ach[a.id])) console.log(`OFFEN ${a.id} ${Erf.erfolgWert(a, s, g.crewSize())}/${a.ziel}`);
 // SAVEEND=datei.json: Spielstand am Ende speichern (zum Weiterspielen im Browser: Einstellungen → Spielstand übertragen)
 // --menudemo (npm run menudemo): Schau-Spielstand für den Hauptmenü-Hintergrund ohne eigenen Spielstand
 const saveEnd = process.env.SAVEEND || (flag('menudemo') ? 'src/data/menudemo.json' : '');
