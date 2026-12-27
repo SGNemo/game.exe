@@ -64,9 +64,10 @@
  "Baut 10 Brücken über die Schluchten": "Build 10 bridges across the chasms",
  "Rasselbande": "Rascals",
  "Befreit fünf verschiedene Tierarten": "Free five different kinds of animals",
- "{0} Erfolge nachgetragen": "{0} achievements added",
+ "{0} Erfolge nachgetragen": "{0} trophies added",
  "Alles, was ihr schon geschafft habt. Klick zum Ansehen.": "Everything you have already done. Click to view.",
- "Erfolg: {0}": "Achievement: {0}",
+ "Erfolg: {0}": "Trophy: {0}",
  "<b>{0} von {1}</b> geschafft. Sie bleiben für immer, und keiner lässt sich verpassen.": "<b>{0} of {1}</b> done. They are yours forever, and none can be missed.",
- "Was ihr schon geschafft habt und was noch fehlt": "What you have done and what is still open"
+ "Was ihr schon geschafft habt und was noch fehlt": "What you have done and what is still open",
+ "erfolge.ts|Erfolge": "Trophies"
 }

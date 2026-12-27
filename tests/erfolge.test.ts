@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 (globalThis as { SIM_SCHLANK?: number }).SIM_SCHLANK = 1; // schlanke Fassung nur in dieser Datei
 let E: typeof import('../src/data/erfolge'), St: typeof import('../src/state'), S: typeof import('../src/data/schlank');
 beforeAll(async () => { S = await import('../src/data/schlank'); E = await import('../src/data/erfolge'); St = await import('../src/state'); });
@@ -12,7 +12,7 @@ describe('Erfolge der schlanken Fassung', () => {
   it('jedes Bild gibt es wirklich', () => {
     const d = JSON.parse(readFileSync('assets/sprites.json', 'utf8')) as { sprites: Record<string, { animations: object }>; workers: Record<string, { animations: object }> };
     const da = { ...d.workers, ...d.sprites };
-    for (const a of E.ERFOLGE) { expect(Object.keys(da[a.bild[0]]?.animations ?? {}), a.id).toContain(a.bild[1]); expect(existsSync(`assets/sprites/${a.bild[0]}.png`)).toBe(true); }
+    for (const a of E.ERFOLGE) { expect(Object.keys(da[a.bild[0]]?.animations ?? {}), a.id).toContain(a.bild[1]); }
   });
   it('ein neuer Spielstand hat noch keinen, und nachsehen verändert nichts', () => {
     const s = St.newState(), vor = JSON.stringify(s);

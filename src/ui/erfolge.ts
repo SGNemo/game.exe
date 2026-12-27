@@ -1,6 +1,6 @@
 // Erfolge der schlanken Fassung: Knopf im HUD, ruhige Meldung in der Spur, ein Fenster mit allen auf einen Blick.
 // Liste und Prüfung in data/erfolge.ts. Kein Laden, keine Gems, keine Wirkung aufs Spiel.
-import { sheetFrame, sheetFrameH, spriteCanvas } from '../assets';
+import { spriteCanvas } from '../assets';
 import { ERFOLG_GRUPPEN, ERFOLGE, erfolgeDa, erfolgePruefen, erfolgWert, type Erfolg } from '../data/erfolge';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -45,8 +45,19 @@ function melden(neu: Erfolg[], alt: boolean) {
   if (!alt) sfx('milestone');
 }
 
-/** Bild in ganzen Pixeln so groß wie möglich ins Feld (56 px). */
-const bild = (a: Erfolg) => spriteCanvas(...a.bild, Math.max(1, Math.floor(56 / Math.max(sheetFrame(a.bild[0]), sheetFrameH(a.bild[0]), 1))));
+/** Bild ohne leeren Rand, in ganzen Pixeln so groß, wie es ins Feld (60 px) passt. */
+function bild(a: Erfolg): HTMLCanvasElement {
+  const roh = spriteCanvas(...a.bild, 1), w = roh.width, d = roh.getContext('2d')!.getImageData(0, 0, w, roh.height).data;
+  let l = w, r = -1, o = roh.height, u = -1;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) { const x = (i >> 2) % w, y = Math.floor((i >> 2) / w); l = Math.min(l, x); r = Math.max(r, x); o = Math.min(o, y); u = Math.max(u, y); }
+  if (r < 0) return roh;
+  const b = r - l + 1, h = u - o + 1, n = Math.max(1, Math.floor(60 / Math.max(b, h))), c = document.createElement('canvas');
+  c.width = b * n; c.height = h * n;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(roh, l, o, b, h, 0, 0, c.width, c.height);
+  return c;
+}
 
 function karte(a: Erfolg): string {
   const am = game.s.ach[a.id], w = erfolgWert(a, game.s, game.crewSize());

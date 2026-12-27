@@ -33,7 +33,7 @@ export const ERFOLG_GRUPPEN: ErfolgGruppe[] = [
     e('DECKE_7', 'Nur noch die Schale', 'Durchbrecht alle sieben Steindecken', ['werkzeug', 'donner'], 7, decken),
     e('KERN_1', 'Guten Morgen!', 'Weckt den Ur-Krümel zum ersten Mal', ['urkruemel', 'blinzel'], 1, s => s.kern.count),
     e('KERN_4', 'Jetzt gibt es Kuchen', `Weckt ihn ${WECKEN}-mal, dann bleibt er wach`, ['urkruemel', 'wach'], WECKEN, s => s.kern.count),
-    e('TIEFE_200', 'Unter dem Keller', 'Grabt 200 m tief', ['recap_icons', 'depth'], 200, s => s.totals.maxDepth),
+    e('TIEFE_200', 'Unter dem Keller', 'Grabt 200 m tief', ['expedition', 'lift_cabin'], 200, s => s.totals.maxDepth),
   ] },
   { name: 'Werkbank', farbe: '#e8b06a', liste: [
     e('RISS_1', 'Goldrichtig', 'Klopft auf einen goldenen Riss', ['werkzeug', 'traum_klopf'], 1, s => s.totals.risse || 0),
@@ -59,15 +59,15 @@ export const ERFOLG_GRUPPEN: ErfolgGruppe[] = [
   { name: 'Nagelbrett und Glück', farbe: '#ff9ac8', liste: [
     e('KUGELN_1000', 'Kugelrund', 'Lasst 1.000 Kugeln durchs Nagelbrett rollen', ['ui_icons', 'ball'], 1000, s => s.totals.balls),
     e('KUGELN_50000', 'Es rollt und rollt', 'Lasst 50.000 Kugeln durchs Nagelbrett rollen', ['ui_icons', 'plinko'], 50000, s => s.totals.balls),
-    e('AUTOMAT_50', 'Noch eine Runde', 'Dreht 50-mal am Glücksautomaten', ['slot_symbols', 'seven'], 50, s => s.gamble.spins),
+    e('AUTOMAT_50', 'Noch eine Runde', 'Dreht 50-mal am Glücksautomaten', ['slot_machine', 'win'], 50, s => s.gamble.spins),
   ] },
   { name: 'Dorf, Tiere und Monster', farbe: '#8ad67a', liste: [
     e('HAUS_5', 'Nachbarschaft', 'Habt fünf Häuser im Dorf', ['ui_icons', 'house'], 5, s => s.upgrades.house || 0),
     e('FEST_10', 'Immer was los', 'Feiert 10 Dorffeste', ['ui_icons', 'village'], 10, s => s.totals.fests || 0),
-    e('BOSS_1', 'Großes Ding', 'Besiegt einen Boss', ['recap_icons', 'boss'], 1, s => s.monster.bosses),
+    e('BOSS_1', 'Großes Ding', 'Besiegt einen Boss', ['boss_schleim', 'idle'], 1, s => s.monster.bosses),
     e('MONSTER_100', 'Ruhe im Stollen', 'Vertreibt 100 Monster', ['ui_icons', 'sword'], 100, s => s.monster.kills),
-    e('BRUECKE_10', 'Auf die andere Seite', 'Baut 10 Brücken über die Schluchten', ['ui_icons', 'relic'], 10, s => s.exp.bridges),
-    e('TIERE_5', 'Rasselbande', 'Befreit fünf verschiedene Tierarten', ['zoo_heart', 'heart'], 5, s => viele(s.zoo.animals)),
+    e('BRUECKE_10', 'Auf die andere Seite', 'Baut 10 Brücken über die Schluchten', ['build', 'bridge'], 10, s => s.exp.bridges),
+    e('TIERE_5', 'Rasselbande', 'Befreit fünf verschiedene Tierarten', ['tier_igel', 'igel_happy'], 5, s => viele(s.zoo.animals)),
   ] },
 ];
 export const ERFOLGE: Erfolg[] = ERFOLG_GRUPPEN.flatMap(g => g.liste);
