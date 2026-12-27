@@ -5,7 +5,8 @@
  * selbst); alle Zeitgeber nehmen den Rest mit. Vor dem 2. Kernbruch passiert nichts, auch kein Zufallswurf.
  */
 import { handLate } from '../data/hand';
-import { canFeed, feed, FUTTER_BY_ID, meals, newWurm, stepSelfFeed, stepWurm, type Futter, wurmArt,  wurmLen, wurmOpen, wurmOre, wurmPath, wurmReady, wurmSide, type WurmState } from '../data/wurm';
+import { bankOf, SLIM } from '../data/schlank';
+import { canFeed, feed, FUTTER_BY_ID, meals, newWurm, WURM_MEALS, stepSelfFeed, stepWurm, type Futter, wurmArt,  wurmLen, wurmOpen, wurmOre, wurmPath, wurmReady, wurmSide, type WurmState } from '../data/wurm';
 import { drawSprite } from '../assets';
 import { sfx } from '../sfx';
 import { BLOCK, type Field } from './field';
@@ -38,7 +39,9 @@ export class Wurm {
   constructor(private g: Game) {}
 
   get on(): boolean { return wurmOpen(this.g.s); }
-  get state(): WurmState { return (this.g.s.run.wurm ??= newWurm()); }
+  get state(): WurmState { return (this.g.s.run.wurm ??= SLIM ? { ...newWurm(), happen: Math.min(WURM_MEALS, bankOf(this.g.s).durch) } : newWurm()); }
+  /** Hauptspiel: Steindecke durchbrochen, dahinter liegt ein Happen für ihn. */
+  happen(n: number) { if (this.on) { const w = this.state; w.happen = Math.min(WURM_MEALS - meals(w), (w.happen || 0) + n); w.self = 0; } }
   get digging(): boolean { return !!this.grab; }
   reset() { this.grab = null; this.home = -1; this.aim = false; this.pop = 0; this.munch = 0; }
   /** Erz-Faktor für den Block, den er gerade frisst (sonst 1). */
@@ -83,7 +86,7 @@ export class Wurm {
     const g = this.g, f = g.field;
     let best = -1, hp = -1;
     const pick = (i: number) => {
-      if (i < 0 || !f.isMinable(i) || !this.reach(f.sideOf(i))) return;
+      if (i < 0 || !f.isMinable(i) || f.decke(i) >= 0 || !this.reach(f.sideOf(i))) return;
       const h = f.hp[f.anchor(i)];
       if (h > hp) { hp = h; best = i; }
     };
@@ -151,10 +154,11 @@ export class Wurm {
     for (let n = from; n <= Math.min(end, Math.floor(q.at)); n++) {
       const [px, py] = q.path[n], i = f.at(Math.floor(px), Math.floor(py));
       if (i < 0 || i === q.last) continue;
+      if (f.isAlive(i) && f.decke(i) >= 0) { q.at = end + REST * SPEED * 4; break; } // eine Steindecke ist ihm zu hart: die müssen die Krümel brechen
       // schräger Schritt: eine Ecke mitfressen, sonst wäre der Gang nicht durchgängig
       if (q.last >= 0 && f.x(i) !== f.x(q.last) && f.y(i) !== f.y(q.last)) {
         const a = f.at(f.x(i), f.y(q.last)), b = f.at(f.x(q.last), f.y(i)), c = a >= 0 && !f.solid[a] ? a : b;
-        if (c >= 0 && f.isAlive(c) && f.sideOf(c) === q.side) this.bite(q, c);
+        if (c >= 0 && f.isAlive(c) && f.decke(c) < 0 && f.sideOf(c) === q.side) this.bite(q, c);
         if (g.field !== f || g.clearT >= 0) break;
       }
       q.last = i;
@@ -170,7 +174,7 @@ export class Wurm {
         const x = f.x(i) + (flat ? 0 : d), y = f.y(i) + (flat ? d : 0);
         if (x < 0 || x >= f.cols || y < 0 || y >= f.rows) continue;
         const s = f.at(x, y);
-        if (s >= 0 && f.isAlive(s) && f.sideOf(s) === q.side && this.bite(q, s)) q.sides++;
+        if (s >= 0 && f.isAlive(s) && f.decke(s) < 0 && f.sideOf(s) === q.side && this.bite(q, s)) q.sides++;
       }
       if (g.field !== f || g.clearT >= 0) break; // Ebene geschafft
     }

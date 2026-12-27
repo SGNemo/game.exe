@@ -20,6 +20,7 @@
 //  - 'date':    Kalender-Fund: liegt nur an bestimmten Tagen (`days`, 'MM-TT' oder 'fr13') neben der Statue im Dorf; need = Rekordtiefe.
 //               Zählen nicht für „alle Kuriositäten“ (sonst müsste man ein Jahr warten), stehen im Kabinett extra.
 // Runde 10: Fortsetzungen (`after`): kommen erst, wenn die Vorgänger-Kuriosität gefunden ist (Geschichten gehen weiter).
+import { SLIM } from './schlank';
 import type { GameState } from '../state';
 
 export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient' | 'sky' | 'plinko' | 'portal' | 'camp' | 'cosmos' | 'jukebox' | 'wonder' | 'click' | 'date';
@@ -53,7 +54,7 @@ export interface CurioDef {
 }
 
 // Anspielungen stehen absichtlich nur hier im Kommentar, nicht im Spiel.
-export const CURIOS: CurioDef[] = [
+const ALLE: CurioDef[] = [
   // Super-Mario-Fragezeichenblock
   { id: 'frageblock', name: '?-Block', where: 'dig', minDepth: 25, color: '#ffd04d', shout: 'PLING!',
     hint: 'Steckt irgendwo in den oberen Stollen.',
@@ -239,6 +240,15 @@ export const CURIOS: CurioDef[] = [
     text: 'An einem Freitag, dem 13., lief eine schwarze Katze von links nach rechts durchs Dorf. Alle Krümel hielten den Atem an. Dann ließ sie sich kraulen und schnurrte. Pech hatte an diesem Tag niemand. {name} schon gar nicht.' },
 ];
 
+/** Hauptspiel: keine Portale und kein Basislager, und der Kern liegt nie viel tiefer als 160 m. Tiefes rückt darum zusammen. */
+export const SLIM_TIEF = (m: number) => (m <= 100 ? m : Math.round(100 + (m - 100) * 0.35));
+export const slimCurios = (l: CurioDef[]): CurioDef[] => l.filter(d => d.where !== 'portal' && d.where !== 'camp').map(d => ({
+  ...d, ...(d.minDepth ? { minDepth: SLIM_TIEF(d.minDepth) } : {}), ...(d.need && ['ambient', 'sky', 'plinko', 'click'].includes(d.where) ? { need: SLIM_TIEF(d.need) } : {}),
+}));
+export const CURIOS: CurioDef[] = SLIM ? slimCurios(ALLE) : ALLE;
+/** Im Hauptspiel gibt es sie erst nach dem 1. Kernbruch. */
+export const curiosDa = (s: Pick<GameState, 'kern'>) => !SLIM || (s.kern?.count || 0) > 0;
+
 /** Runde 38: Kuriositäten ohne Kalender-Funde (die zählen für „alle gefunden“). */
 export const CURIO_MAIN = CURIOS.filter(d => d.where !== 'date');
 export const CURIO_DATES = CURIOS.filter(d => d.where === 'date');
@@ -323,6 +333,7 @@ export function pickDigCurio(c: CurioState, depth0: number, depth1: number, play
 export function dueMilestone(s: GameState): string | null {
   const c = s.curio;
   if (!c || (s.totals.playSec || 0) - c.last < CURIO_GAP_MILESTONE) return null;
+  if (SLIM && (!curiosDa(s) || s.run.maxDepth < 15)) return null; // nicht mitten in den Fenstern des Kernbruchs
   for (const d of CURIOS) {
     if (!curioReady(c, d)) continue;
     if (d.where === 'level' && (s.xp?.lvl || 0) >= (d.need || 0)) return d.id;

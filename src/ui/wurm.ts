@@ -1,6 +1,7 @@
 // Runde 48: Grabwurm in der Bedienung: Kasten neben dem Kugel-Knopf (Losschicken, Futter) und das Futter-Fenster.
 // Regeln in data/wurm.ts, Ablauf im Feld in world/wurm.ts.
 import { handLate } from '../data/hand';
+import { SLIM } from '../data/schlank';
 import { canFeed, FUTTER, mealCost, meals, WURM_MEALS, WURM_SEC, WURM_WAIT, wurmArt, wurmLen, wurmName, wurmOre, wurmReady, wurmSide, type Futter } from '../data/wurm';
 import { drawSprite, spriteCanvas } from '../assets';
 import { fmt } from '../format';
@@ -82,11 +83,12 @@ export function openWurm(game: Game) {
     <div class="wf-top"><div class="wf-pic"></div>
       <div class="wf-stats"><span>Gang <b>${wurmLen(w, true, late)} Blöcke</b></span><span>Seiten <b>+${wurmSide(w, true, late)} Blöcke</b></span><span>Erz <b>×${num(wurmOre(w))}</b></span></div></div>
     <p>Futter macht ihn größer. Was er am meisten frisst, das wird er. Beim Kernbruch schlüpft ein neuer.</p>
+    ${SLIM ? `<p>${n >= WURM_MEALS ? '' : w.happen ? `<b>${w.happen === 1 ? 'Ein Happen liegt' : `${w.happen} Happen liegen`} bereit.</b> Was soll er fressen?` : 'Hinter der nächsten Steindecke findet er wieder einen Happen.'}</p>` : ''}
     <div class="wf-meals" title="Mahlzeiten in diesem Lauf">${Array.from({ length: WURM_MEALS }, (_, i) => `<i>${eaten[i] ? `<span class="matico ${eaten[i]}"></span>` : ''}</i>`).join('')}<small>${n >= WURM_MEALS ? 'Er ist satt.' : `${n} von ${WURM_MEALS} Mahlzeiten`}</small></div>
     <div class="wf-food">${FUTTER.map(f => {
       const c = mealCost(w, f.id), have = Math.floor(game.s.mats[f.id] || 0);
       return `<div class="wf-card"><div class="wf-ico" data-art="${f.id}"></div><b>${f.name}</b><span>${f.effect[0].toUpperCase() + f.effect.slice(1)}</span>
-        ${c === null ? '' : `<small class="${have >= c ? 'ok' : ''}"><span class="matico ${ICO[f.id]}"></span>${fmt(have)} / ${fmt(c)}</small>`}
+        ${c === null || SLIM ? '' : `<small class="${have >= c ? 'ok' : ''}"><span class="matico ${ICO[f.id]}"></span>${fmt(have)} / ${fmt(c)}</small>`}
         <button data-f="${f.id}" ${canFeed(w, game.s.mats, f.id) ? '' : 'disabled'}>${c === null ? 'satt' : 'Füttern'}</button></div>`;
     }).join('')}</div>
     <div class="row wf-foot"><button class="primary" id="wf-go" ${wurmReady(w) && !W.digging ? '' : 'disabled'}>Losschicken</button><small>${W.digging ? 'Er gräbt gerade.' : wurmReady(w) ? 'Danach ins Feld klicken.' : 'Er ruht noch.'}</small></div>`);

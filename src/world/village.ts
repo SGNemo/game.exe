@@ -781,7 +781,7 @@ export class Village {
 
   /** Runde 13: Musik-Box (Platte dreht sich, solange Musik läuft; sonst gedimmt). */
   /** Runde 49: steht das Forscherhaus schon? */
-  hatForscher() { const s = this.g.s; return !SLIM && isUnlocked(s, 'dorf') && (isUnlocked(s, 'expedition') || curioCount(s) > 0); }
+  hatForscher() { const s = this.g.s; return isUnlocked(s, 'dorf') && (SLIM ? s.kern.count > 0 && (curioCount(s) > 0 || !!s.helden?.length) : isUnlocked(s, 'expedition') || curioCount(s) > 0); }
   forscherX(): number | null { return this.props.find(p => p.kind === 'forscher')?.x ?? null; }
   /** Forscherhaus: Regal mit den ausgestellten Kuriositäten links, Haus rechts, wartende Kisten vor der Tür. */
   private drawForscher(ctx: CanvasRenderingContext2D, p: EnvProp) {
@@ -1883,6 +1883,10 @@ export class Village {
       lines.push(now ? `Läuft: ${now}` : 'Gerade läuft keine Musik.', 'Stücke wählen, sperren oder mischen.');
       return { title, lines, buttons: [{ label: 'Öffnen ♪', act: () => this.g.onJukebox?.() }] };
     } else if (p.kind === 'forscher') {
+      if (SLIM) {
+        const c = curioCount(s), h = s.helden?.length || 0;
+        return { title: 'Forscherhaus', lines: ['Hier steht, was ihr Seltsames findet, und hier wohnen die Helden.', [c ? `${c} ${c === 1 ? 'Kuriosität' : 'Kuriositäten'}` : '', h ? `${h} ${h === 1 ? 'Held' : 'Helden'}` : ''].filter(Boolean).join(' · ')], buttons: [{ label: 'Betreten', act: () => this.g.onForscher?.() }] };
+      }
       const n = s.reise.kisten.length;
       title = 'Forscherhaus';
       if (n) lines.push(n === 1 ? 'Eine Kiste wartet!' : `${n} Kisten warten!`);

@@ -34,7 +34,7 @@ export const ART_NAME: Record<string, [string, string]> = {
 export const WICHTIG: RegExp[] = [
   /Decke/, /Traum|träum/i, /Ur-Krümel/, /^NEUES TIER!$|^SHINY-TIER!$/, /^BOSS BESIEGT/, /^Wunder entdeckt/,
   /^(Episch|Legendär|Mythisch)/, /^(Episches|Legendäres|Mythisches) Fundstück/, /JACKPOT|VIERLING/, /^Kuchen für alle/,
-  /goldener Riss/i, /Geschenk/, /^Neue Karte|^Set komplett/,
+  /goldener Riss/i, /^Kuriosität gefunden/, / schließt sich an!$/, /Geschenk/, /^Neue Karte|^Set komplett/,
 ];
 
 export function istWichtig(text: string): boolean { return WICHTIG.some(r => r.test(text)); }

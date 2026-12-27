@@ -3,6 +3,7 @@
 // je mehr man insgesamt gefunden hat, desto stärker wirken alle drei (jeder weitere Fund zählt also). Drei gleiche Themen = Themen-Schau.
 // Der alte Schaden-Bonus (curioDmg) bleibt zusätzlich, wie er war. Rein: getestet in tests/ausstellung49.test.ts.
 import type { CurioState } from './curios';
+import { SLIM } from './schlank';
 
 export type Thema = 'kraft' | 'erz' | 'tempo' | 'karten' | 'reise';
 export const THEMEN: Record<Thema, { name: string; text: string; color: string; base: number }> = {
@@ -10,7 +11,7 @@ export const THEMEN: Record<Thema, { name: string; text: string; color: string; 
   erz: { name: 'Reichtum', text: 'Erz', color: '#ffd166', base: 0.02 },
   tempo: { name: 'Schwung', text: 'Lauf-Tempo', color: '#8af0b0', base: 0.02 },
   karten: { name: 'Glück', text: 'Splitter', color: '#ff9ad0', base: 0.03 },
-  reise: { name: 'Fernweh', text: 'Reise-Tempo', color: '#8ad0ff', base: 0.05 },
+  reise: { name: 'Fernweh', text: SLIM ? 'Erfahrung' : 'Reise-Tempo', color: '#8ad0ff', base: SLIM ? 0.04 : 0.05 }, // im Hauptspiel gibt es keine Reisen
 };
 const LISTE: Record<Thema, string> = {
   kraft: 'holzschwert zischblock kruemelibur leuchtstab goetze atemhelm schicksalsglut seehand arbeitsmuetze ballgesicht',

@@ -86,6 +86,7 @@ import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
 import { claimMonuments, MON_TIERS } from '../data/denkmal';
 import { BALL_BUNDLE, ballLoad, ballRate, computePlinkoStats, wroll, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { curiosDa } from '../data/curios';
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
@@ -2441,6 +2442,7 @@ export class Game {
     const neu = deckenPruefen(this.s);
     if (!neu.length) return;
     this.deckenFest.push(...neu);
+    this.wurm.happen(neu.length);
     this.refreshStats();
     if (this.headless) return;
     const k = neu[neu.length - 1], f = this.field;
@@ -4813,7 +4815,7 @@ export class Game {
     this.blocks.update(dt);
     this.zoo.update(dt);
     this.pets.update(dt);
-    if (!SLIM) this.curios.update(dt);
+    if (curiosDa(this.s)) this.curios.update(dt);
     this.drusen.update(dt);
     this.regel.update(dt);
     this.cosmos.update(dt);

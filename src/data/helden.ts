@@ -6,6 +6,7 @@
 // Welt: world/game.ts (Arten `oma`/`bruno`/`pip`/`mo`, Fähigkeiten `kennerblick`/`grosserRums`/`kettenschlag`/`tiefenruf`,
 // Namensschild `renderHeroes`), Fund-Fenster ui/helden.ts, Sprites tools/sprites_helden.py.
 import type { GameState } from '../state';
+import { SLIM, ZURUECK } from './schlank';
 
 export type HeldId = 'oma' | 'bruno' | 'pip' | 'mo';
 
@@ -66,6 +67,9 @@ export const HELDEN: Held[] = [
     every: 20, mult: 6,
   },
 ];
+
+// im Hauptspiel liegt der Kern flacher, und alle Helden kommen erst nach dem 1. Kernbruch
+if (SLIM) for (const h of HELDEN) { h.kern = ZURUECK[h.id].kern; h.depth = ZURUECK[h.id].tief; }
 
 export const HELD_BY_ID: Record<string, Held> = Object.fromEntries(HELDEN.map(h => [h.id, h]));
 export const HELD_IDS = HELDEN.map(h => h.id);

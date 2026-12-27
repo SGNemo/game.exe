@@ -1,6 +1,6 @@
 // Schlanke Fassung: Fenster „Werkbank“, der Knopf im HUD (nutzt den Bonus-Knopf des großen Spiels) und die Ziel-Leiste.
 // Regeln und Zahlen in data/schlank.ts. Karten-Bilder aus ui/boons.ts, damit alles gleich aussieht.
-import { gratisDarf, gratisFrei, TRAUM_BY_ID, UR_GESCHENKE, urGeschenke, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, fixMischungen, MISCH_JE, MISCHUNGEN, traeumeVon, traeumt, traumName, traumNehmen, traumOffen, traumWahl, type Traum, type BankState, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
+import { neuInLauf, gratisDarf, gratisFrei, TRAUM_BY_ID, UR_GESCHENKE, urGeschenke, fixTraeume, geschenkVon, plaetzeNach, TRAEUME, fixMischungen, MISCH_JE, MISCHUNGEN, traeumeVon, traeumt, traumName, traumNehmen, traumOffen, traumWahl, type Traum, type BankState, passende, rissMult, rissSatz, deckenLage, urNehmen, urOffen, urPose, urWahl, UR_BY_ID, WECKEN, schwaechen, ablegen, bankOf, bankOffen, DECKE_NAME, DECKE_TIPP, DECKEN, deckeMult, deckenDurch, einschmelzen, einspannen, HINTER, kannSchmelzen, malText, plaetze, SCHLAF, staerke, stufeKaufen, stufenPreis, TAG_COLOR, TAG_NAME, WERKZEUG_BY_ID, werkzeugDa, WERKZEUGE, wirkung, ZIEL_SATZ, type WerkzeugDef } from '../data/schlank';
 import type { Game } from '../world/game';
 import type { GameState } from '../state';
 import { boonIcon } from './boons';
@@ -220,12 +220,13 @@ export function mitnahmeHtml(s: GameState, auto: string | undefined, wind: numbe
   const ur = s.kern.ur ?? [], n = s.kern.count, offen = urOffen(s) > 0;
   // nur das Geschenk von diesem Kernbruch: beim 4. Mal gibt es keins, und irgendwann hat man alle
   const g = !offen && urGeschenke(n) > urGeschenke(n - 1) ? UR_GESCHENKE.find(x => x.id === ur[ur.length - 1]) : undefined;
+  const neu = neuInLauf(s, n + 1);
   const karte = (ico: string, art: string, name: string, text: string) => `<div><span class="bpic" data-ico="${ico}"></span><p><i>${art}</i><b>${name}</b><small>${text}</small></p></div>`;
   return `<div class="mitnahme"><div>
     ${g ? karte('ur_' + g.id, 'Geschenk, für immer', g.name, g.text) : ''}
     ${offen || traumOffen(s) ? `<p>Der Ur-Krümel wartet noch: ${offen ? 'Sein Geschenk' : 'Sein Traum'} ist nicht gewählt. Das geht auch im Lauf über den Knopf „Werkbank“.</p>` : ''}
     ${traeumeVon(s).map(t => karte('traum_' + t.id, 'Nur in diesem Lauf', t.name, t.plus)).join('')}
-    </div><p>Neu in Lauf ${s.kern.count + 1}: Bis ${wind} m schiebt euch Rückenwind, und hinter jeder Decke liegen ${geschenkVon(s.run.bank)} Gratis-Stufen.${auto ? ` Neu von selbst: <b>${auto}</b>.` : ''}</p></div>`;
+    </div><p>Neu in Lauf ${s.kern.count + 1}: Bis ${wind} m schiebt euch Rückenwind, und hinter jeder Decke liegen ${geschenkVon(s.run.bank)} Gratis-Stufen.${auto ? ` Neu von selbst: <b>${auto}</b>.` : ''}</p>${neu.length ? `<p>Das erwartet euch: <b>${neu.join(' · ')}</b>.</p>` : ''}</div>`;
 }
 /** Der neue Lauf geht los: Kamera zum Schacht, dazu ein Schriftzug mit dem Traum. */
 export function laufBeginnt(game: Game) {

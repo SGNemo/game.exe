@@ -1,11 +1,10 @@
 // Kuriositäten (Easter Eggs) in der Welt: selten ein Block mit etwas Seltsamem darin, Meilenstein-Funde
 // (Level, Kernbruch) und die Zeitkabine, die kurz im Stollen auftaucht. Daten und Regeln: data/curios.ts.
 // Bewusst leise: ein Fund = Glitzern, das Ding schwebt hoch, eine Meldung. Kein Fenster, das das Spiel anhält.
-import { SLIM } from '../data/schlank';
 import { drawSprite, hasAnim } from '../assets';
 import { completedCount } from '../data/cosmos';
 import {
-  AMBIENT_EVERY, AMBIENT_STAY, CAMP_STAY, COSMOS_STAY, CURIO_BY_ID, CURIO_GAP_MILESTONE, CURIOS, curioCount, curioReady, dueMilestone,
+  AMBIENT_EVERY, AMBIENT_STAY, CAMP_STAY, COSMOS_STAY, CURIO_BY_ID, CURIO_GAP_MILESTONE, CURIOS, curioCount, curioReady, curiosDa, dueMilestone,
   EVENT_EVERY, JUKEBOX_CHANCE, pickDigCurio, CAL_SEEN, dateCurios, POKE_GAP, POKE_NEED, PLINKO_EVERY, PLINKO_STAY, SKY_EVERY, SKY_STAY, type CurioDef, type CurioWhere,
 } from '../data/curios';
 import { wonderKinds } from '../data/wonders';
@@ -138,7 +137,7 @@ export class Curios {
 
   // ---------------- Fund ----------------
   find(id: string, x: number, y: number, by?: string) {
-    if (SLIM) return; // schlanke Fassung: keine Kuriositäten
+    if (!curiosDa(this.g.s)) return;
     const g = this.g, c = this.c, d = CURIO_BY_ID[id];
     if (!d || c.found[id]) return;
     c.found[id] = Date.now();
@@ -156,7 +155,7 @@ export class Curios {
     const n = curioCount(g.s);
     g.rewards.toast({
       text: `Kuriosität gefunden: ${d.name}`,
-      sub: `${n === 1 ? 'Was ist das denn? Steht jetzt im Regal am Forscherhaus im Dorf.' : `Schon ${n} von ${CURIOS.length} gefunden. Das Regal am Forscherhaus wirkt stärker.`}`,
+      sub: `${n === 1 ? 'Was ist das denn? Steht jetzt im Regal am Forscherhaus im Dorf.' : `Schon ${n} gefunden. Das Regal am Forscherhaus wirkt stärker.`}`,
       color: d.color, icon: 'special', life: 7,
     });
   }
