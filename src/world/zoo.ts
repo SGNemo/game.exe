@@ -5,7 +5,7 @@
 // Runde 31: Die Tiere laufen nur im eigenen Tiergarten-Gebiet (ui/zoopark.ts) herum; im Dorf zeigt
 // ein Bläschen über dem Tor, ob jemand gestreichelt werden will (Klick = hinein).
 // Streicheln: Herzen, Ton und „Streichel-Glück“ (alles Erz eine Weile mehr). Ein Tierpfleger macht das später von selbst.
-// Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde, Namen siehe ROADMAP.md).
+// Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde).
 import { drawPlate, drawBubbleBox } from './bubble';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';

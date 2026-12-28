@@ -1,7 +1,7 @@
 // Kuriositäten (Easter Eggs): seltene, augenzwinkernde Anspielungen auf bekannte Filme, Serien und Spiele.
 // Regeln (Wunsch der Person, Dezember 2026): nur manchmal schmunzeln, nicht spammen; eher Mid bis Late.
 // Nur Parodie: eigene Pixel-Sprites (Sheet `curio`), eigene Texte, keine Original-Logos, -Bilder, -Musik oder 1:1-Zitate.
-// Neue Kuriosität = Eintrag in CURIOS + Sprite gleichen Namens in tools/sprites_round12.py + Zeile in ROADMAP.md.
+// Neue Kuriosität = Eintrag in CURIOS + Sprite gleichen Namens in tools/sprites_round12.py + Zeile in docs/technik/kuriositaeten.md.
 // Woher sie kommen:
 //  - 'dig':     steckt selten in einem Block (ab minDepth, oder genau auf der Tiefe `at`); Krümel graben sie frei.
 //  - 'level':   taucht beim Erreichen eines Spieler-Levels auf.
