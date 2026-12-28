@@ -2,7 +2,7 @@
 // Die Krümel graben den Käfig frei und knacken das Schloss von selbst (ein Klick hilft mit).
 // Befreite Tiere ziehen für immer in den Tiergarten beim Dorf: anschauen, streicheln, kleiner Bonus.
 // Tiere bleiben über den Kernbruch. Jede Art gibt einen kleinen dauerhaften Bonus, der mit
-// „Freundschaft“ (weitere befreite Tiere derselben Art) wächst. Grafik: vorerst Platzhalter (siehe ROADMAP.md).
+// „Freundschaft“ (weitere befreite Tiere derselben Art) wächst. Grafik: vorerst Platzhalter.
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
