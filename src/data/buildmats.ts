@@ -23,7 +23,7 @@ export const BUILD_MATS: Record<string, Partial<Record<Mat, number>>> = {
   tavern: { stein: 40, holz: 10 },
   stall: { stein: 50, holz: 15 },
   bakery: { stein: 80, holz: 25 },
-  smithy: { stein: 120, holz: 30, glibber: 5 },
+  smithy: { stein: 80, holz: 20, glibber: 5 }, // Runde 26: war 120/30, Ziel „Baue die Schmiede“ hing oft 30–60 min
   storehouse: { stein: 100, holz: 50 },
   belltower: { stein: 180, holz: 40 },
   library: { stein: 150, holz: 80 },
@@ -32,9 +32,12 @@ export const BUILD_MATS: Record<string, Partial<Record<Mat, number>>> = {
   cardshop: { stein: 300, holz: 100 },
   observatory: { stein: 450, kristall: 2 },
   greenhouse: { stein: 300, holz: 150 },
-  wishwell: { stein: 550, glibber: 50, kristall: 3 },
+  wishwell: { stein: 220, glibber: 20, kristall: 1 },
   townhall: { stein: 900, holz: 250, zahnrad: 20 },
   gluecksrad: { stein: 400, holz: 120 },
+  // Runde 34: die Werke selbst sind billig (sie sollen ja gegen Stein-Mangel helfen)
+  steinbruch: { stein: 15 },
+  saegewerk: { stein: 30 },
 };
 
 /** Was das Upgrade auf der nächsten Stufe an Material kostet (leer = nichts). */
@@ -55,6 +58,25 @@ export function hasMats(s: GameState, id: string): boolean {
 /** Zieht das Material ab (vorher hasMats prüfen). */
 export function payMats(s: GameState, id: string) {
   for (const [m, n] of Object.entries(matCost(s, id)) as [Mat, number][]) s.mats[m] = (s.mats[m] || 0) - n;
+}
+
+/** Woher es das Material gibt (für Ziele und Hinweise). */
+export const MAT_SOURCE: Record<Mat, string> = {
+  stein: 'Abbau', holz: 'Bäume', glibber: 'Monster', zahnrad: 'Expedition', kristall: 'Expedition',
+};
+
+/** Was zum Bauen noch fehlt, z. B. „40 Stein (Abbau) · 5 Glibber (Monster)“ (null = alles da). */
+export function missingMatsText(s: GameState, id: string): string | null {
+  const miss = (Object.entries(matCost(s, id)) as [Mat, number][])
+    .map(([m, n]) => [m, n - Math.floor(s.mats[m] || 0)] as const).filter(([, d]) => d > 0);
+  return miss.length ? miss.map(([m, d]) => `${d} ${MAT_NAME[m]} (${MAT_SOURCE[m]})`).join(' · ') : null;
+}
+
+/** Anteil des Materials, das schon da ist (0..1; 1 = alles da oder nichts nötig). */
+export function matsFrac(s: GameState, id: string): number {
+  let have = 0, need = 0;
+  for (const [m, n] of Object.entries(matCost(s, id)) as [Mat, number][]) { need += n; have += Math.min(n, s.mats[m] || 0); }
+  return need ? have / need : 1;
 }
 
 /** Kurzer Text, z. B. „12 Stein · 10 Holz“ (leer = kein Material nötig). */

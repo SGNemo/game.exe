@@ -72,12 +72,28 @@ describe('Feld-Struktur', () => {
   });
 
   it('Vergrößern behält Struktur und bleibt erreichbar', () => {
-    const f = new Field(40, 24, 3, 60, chances());
-    const rocks = f.solid.filter(Boolean).length;
-    f.resize(46, 27, chances());
-    expect(f.solid.filter(Boolean).length).toBeGreaterThanOrEqual(rocks - 10);
-    expect(f.solid.length).toBe(46 * 27);
-    expect(f.build.length).toBe(46 * 27);
+    // Fester Zufall: mit freiem Zufall schlug der alte Vergleich der Fels-Anzahl in etwa 1 von 100 Läufen fehl. Der alte
+    // Feldrand wird beim Wachsen mit Absicht neu gebildet, gezählt wird deshalb nur der Fels im Inneren.
+    const echt = Math.random;
+    let vorher = 0, behalten = 0;
+    try {
+      let z = 20251222;
+      Math.random = () => { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; return z / 4294967296; };
+      for (let n = 0; n < 40; n++) {
+        const f = new Field(40, 24, 3, 60, chances());
+        const alt = f.solid.slice(), rand = Array.from(f.edge);
+        f.resize(46, 27, chances());
+        expect(f.solid.length).toBe(46 * 27);
+        expect(f.build.length).toBe(46 * 27);
+        expect(reachable(f)).toBe(true);
+        for (let i = 0; i < alt.length; i++) if (alt[i] && !rand[i]) {
+          vorher++;
+          if (f.solid[Math.floor(i / 40) * 46 + (i % 40) + 3]) behalten++; // 3 neue Spalten links
+        }
+      }
+    } finally { Math.random = echt; }
+    expect(vorher).toBeGreaterThan(500);
+    expect(behalten / vorher).toBeGreaterThan(0.9);
   });
 });
 
@@ -154,5 +170,36 @@ describe('Holz geht nicht aus', () => {
     doKernbruch(s);
     expect(s.mats.holz).toBe(EXP_START_WOOD);
     expect(EXP_START_WOOD).toBeGreaterThanOrEqual(2 * bridgeCost(7, 0).holz - 5);
+  });
+});
+
+describe('Verlorene Bauten (Runde 23)', () => {
+  it('Leiter an der Wand mit Boden bleibt, frei hängende und Brücke ins Leere verschwinden', async () => {
+    const { lostBuilds } = await import('../src/world/build');
+    const { LADDER, BRIDGE } = await import('../src/world/field');
+    const f = new Field(20, 10, 0, 0, chances(false, 0, 0));
+    f.solid.fill(0 as never); f.special.fill('' as never); f.build.fill(0);
+    // Raum x 2..12, y 2..7 aushöhlen (Rest bleibt Block)
+    for (let y = 2; y <= 7; y++) for (let x = 2; x <= 12; x++) f.hp[f.at(x, y)] = 0;
+    for (let y = 5; y <= 7; y++) f.build[f.at(2, y)] = LADDER; // an der Wand, Boden darunter
+    for (let y = 3; y <= 5; y++) f.build[f.at(7, y)] = LADDER; // mitten im Raum, in der Luft
+    for (let x = 9; x <= 10; x++) f.build[f.at(x, 4)] = BRIDGE; // beide Enden Luft
+    const lost = new Set(lostBuilds(f));
+    expect([5, 6, 7].some(y => lost.has(f.at(2, y)))).toBe(false);
+    expect([3, 4, 5].every(y => lost.has(f.at(7, y)))).toBe(true);
+    expect(lost.has(f.at(9, 4)) && lost.has(f.at(10, 4))).toBe(true);
+  });
+});
+
+describe('Krümel-Animation (Runde 27)', () => {
+  it('Graben schwingt weich, Atmen nur in Ruhe, Schritt-Tempo gedeckelt', async () => {
+    const { lungeCurve, restBreath, strideRate, STRIDE_MAX } = await import('../src/world/game');
+    expect(lungeCurve(1)).toBeCloseTo(0);
+    expect(lungeCurve(0)).toBe(0);
+    expect(lungeCurve(0.5)).toBeCloseTo(1);
+    for (let p = 0; p <= 1; p += 0.05) expect(lungeCurve(p)).toBeGreaterThanOrEqual(0);
+    expect(restBreath('walk', 1, 0)).toBe(0);
+    for (let t = 0; t < 6; t += 0.1) expect(Math.abs(restBreath('sleep', t, 0))).toBeLessThanOrEqual(0.6);
+    expect(strideRate(10000)).toBe(STRIDE_MAX);
   });
 });

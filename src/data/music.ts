@@ -3,7 +3,24 @@
 // Neues Stück = Eintrag in TRACKS mit passenden Schildchen in `tags` (Höhlen-Ids aus world/scenery.ts CAVES,
 // Biom-Ids aus data/surface.ts, Wetter-Ids aus data/stories.ts, dazu dorf/hoehle, tag/abend/nacht, tief).
 
-export interface Track {
+/** Ein Stück der Musik-Box: aus Noten live erzeugt oder ein fertiger Song der Person. */
+export type Track = NoteTrack | SongTrack;
+
+/** Fertiger Song als Datei in src/songs (abgemischt mit tools/song-mischen.mjs). */
+export interface SongTrack {
+  name: string;
+  /** Dateiname in src/songs ohne Endung */
+  song: string;
+  /** Wo er hingehört (songFits); die Schildchen sind für Anzeige und den Vergleich mit den erzeugten Stücken */
+  ort: 'dorf-tag' | 'dorf-nacht' | 'hoehle' | 'stube' | 'tiergarten';
+  /** läuft an seinem Ort so viel öfter als die anderen Songs (Standard 1) */
+  oft?: number;
+  tags: string[];
+  need?: TrackNeed;
+}
+export const isSong = (t: Track): t is SongTrack => 'song' in t;
+
+export interface NoteTrack {
   name: string;
   bpm: number;
   /** ein Akkord pro Takt (MIDI-Noten, tiefste zuerst), C4 = 60 */
@@ -33,6 +50,10 @@ export interface TrackNeed { depth?: number; kern?: number; text: string }
 export interface MusicProgress { depth: number; kern: number }
 
 
+const SONG_OBEN = ['hoehle', 'dirt', 'pilz', 'loam', 'knochen', 'stone', 'see', 'moos', 'stube'];
+const SONG_EIS = ['hoehle', 'hardstone', 'eis', 'jade'];
+const SONG_TIEF = ['hoehle', 'tief', 'obsidian', 'riss', 'magma', 'asche', 'kern', 'stern', 'leere', 'urfeuer', 'herz', 'jenseits'];
+
 export const TRACKS: Track[] = [
   // ---- die ersten sieben Stücke (Runde 3) ----
   { name: 'Krümel-Kaffee', bpm: 72, chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]],
@@ -52,7 +73,7 @@ export const TRACKS: Track[] = [
     tags: ['dorf', 'abend', 'tal', 'herbst'] },
   { name: 'Tiefe Schächte', bpm: 70, chords: [[52, 55, 59, 62, 66], [48, 52, 55, 59], [45, 48, 52, 55, 59], [47, 51, 54, 57]],
     scale: [59, 62, 64, 66, 67, 71, 74, 76], pad: 'warm', lead: 'sparse', drums: 'half', swing: 0.1, tone: 1300,
-    tags: ['hoehle', 'tief', 'obsidian', 'knochen', 'stone', 'uhr'] },
+    tags: ['tief', 'obsidian', 'knochen', 'stone', 'uhr'] },
   { name: 'Sternenstaub', bpm: 74, chords: [[53, 57, 60, 64, 67], [55, 58, 62, 65], [50, 53, 57, 60], [52, 55, 58, 62]],
     scale: [60, 62, 65, 67, 69, 72, 74, 77], pad: 'glass', lead: 'arp', drums: 'soft', swing: 0.12, tone: 2200,
     tags: ['nacht', 'sterne', 'riss', 'kueste', 'kristall'] },
@@ -150,6 +171,77 @@ export const TRACKS: Track[] = [
   { name: 'Laternenreigen', bpm: 92, chords: [[50, 57, 62, 66], [55, 59, 62, 67], [47, 54, 59, 62], [52, 55, 59, 64]],
     scale: [62, 64, 66, 69, 71, 74, 76, 78], pad: 'bell', lead: 'motif', drums: 'brush', swing: 0.14, tone: 2100,
     tags: ['fest', 'dorf', 'nacht'] },
+  // ---- Runde 25: Spielstube (läuft, solange man in die Halle beim Nagelbrett schaut) ----
+  { name: 'Spielstube', bpm: 84, chords: [[50, 53, 57, 60, 64], [43, 53, 57, 59, 64], [48, 52, 55, 59, 62], [45, 49, 55, 58, 61]],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'keys', lead: 'motif', drums: 'shuffle', swing: 0.22, tone: 1900,
+    tags: ['spielstube'] },
+  { name: 'Glückspfennig', bpm: 78, chords: [[53, 57, 60, 64], [52, 56, 59, 62], [45, 52, 55, 60], [50, 54, 57, 60, 64]],
+    scale: [57, 60, 62, 64, 67, 69, 72, 74], pad: 'pluck', lead: 'sparse', drums: 'brush', swing: 0.18, tone: 1700,
+    tags: ['spielstube'] },
+  { name: 'Würfelwalzer', bpm: 72, chords: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57, 62], [43, 50, 55, 59, 65]],
+    scale: [60, 62, 64, 65, 67, 69, 72, 76], pad: 'warm', lead: 'bell', drums: 'half', swing: 0.12, tone: 1600,
+    tags: ['spielstube'] },
+  // ---- Runde 38: tiefe Zonen, Tiergarten-Gebiet, Spielstube (ruhig, gemütlich) ----
+  { name: 'Basaltwiege', bpm: 62, chords: [[50, 53, 57, 60, 64], [46, 50, 53, 57], [43, 50, 53, 58], [45, 52, 55, 57]],
+    scale: [62, 64, 65, 67, 69, 72, 74, 76], pad: 'warm', lead: 'sparse', drums: 'half', swing: 0.1, tone: 1200,
+    tags: ['tief', 'obsidian', 'asche', 'schwefel', 'nacht'] },
+  { name: 'Herzschlummer', bpm: 60, chords: [[45, 52, 55, 60], [41, 48, 52, 57], [48, 52, 55, 59], [40, 47, 50, 55]],
+    scale: [57, 60, 62, 64, 67, 69, 72, 74], pad: 'organ', lead: 'bell', drums: 'none', swing: 0.06, tone: 1300,
+    tags: ['tief', 'herz', 'urfeuer', 'kern', 'magma'] },
+  { name: 'Sternenader-Lied', bpm: 66, chords: [[52, 56, 59, 63], [49, 52, 56, 59], [45, 52, 56, 61], [47, 51, 54, 56]],
+    scale: [64, 66, 68, 71, 73, 76, 78, 80], pad: 'kalimba', lead: 'arp', drums: 'soft', swing: 0.1, tone: 1900,
+    tags: ['tief', 'stern', 'riss', 'jenseits', 'leere', 'sterne'] },
+  { name: 'Tiergarten bei Nacht', bpm: 68, chords: [[53, 57, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57], [48, 52, 55, 57]],
+    scale: [60, 62, 65, 67, 69, 72, 74, 77], pad: 'kalimba', lead: 'flute', drums: 'brush', swing: 0.14, tone: 1600,
+    tags: ['tiergarten', 'nacht', 'dorf'] },
+  { name: 'Pfötchen', bpm: 74, chords: [[55, 59, 62, 66], [52, 55, 59, 62], [48, 52, 55, 59], [50, 54, 57, 59]],
+    scale: [62, 64, 67, 69, 71, 74, 76, 79], pad: 'pluck', lead: 'motif', drums: 'soft', swing: 0.15, tone: 1700,
+    tags: ['tiergarten', 'abend', 'dorf'] },
+  { name: 'Kartenhaus', bpm: 80, chords: [[46, 50, 53, 57], [43, 50, 53, 58], [51, 55, 58, 62], [41, 48, 51, 57]],
+    scale: [58, 60, 62, 65, 67, 70, 72, 74], pad: 'keys', lead: 'motif', drums: 'shuffle', swing: 0.2, tone: 1500,
+    tags: ['spielstube'] },
+
+  // ---- Runde 48: eine Stimmung je Welt nach dem Weltenbruch, dazu ein Stück fürs Winterfest ----
+  { name: 'Klangschalen', bpm: 58, chords: [[51, 55, 58, 62], [48, 55, 58, 63], [44, 51, 55, 60], [46, 53, 56, 60]],
+    scale: [63, 65, 67, 70, 72, 75, 77, 79], pad: 'glass', lead: 'bell', drums: 'none', swing: 0.06, tone: 1900,
+    tags: ['welt_amethyst', 'nacht'] },
+  { name: 'Goldene Stunde', bpm: 72, chords: [[53, 57, 60, 64], [50, 57, 60, 65], [46, 53, 57, 62], [48, 55, 58, 64]],
+    scale: [60, 62, 64, 65, 67, 69, 72, 74], pad: 'keys', lead: 'motif', drums: 'brush', swing: 0.16, tone: 1600,
+    tags: ['welt_gold', 'abend'] },
+  { name: 'Gezeitenlied', bpm: 64, chords: [[50, 54, 57, 61], [47, 54, 57, 62], [43, 50, 54, 59], [45, 52, 54, 57]],
+    scale: [62, 64, 66, 69, 71, 74, 76, 78], pad: 'kalimba', lead: 'flute', drums: 'soft', swing: 0.1, tone: 1700, waves: true,
+    tags: ['welt_tuerkis', 'nacht'] },
+  { name: 'Rosenlaube', bpm: 70, chords: [[55, 59, 62, 66], [52, 59, 62, 67], [48, 55, 59, 64], [50, 57, 60, 62]],
+    scale: [62, 64, 67, 69, 71, 74, 76, 79], pad: 'pluck', lead: 'flute', drums: 'brush', swing: 0.14, tone: 1600,
+    tags: ['welt_rosen', 'abend'] },
+  { name: 'Glutnest', bpm: 58, chords: [[45, 52, 55, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55]],
+    scale: [57, 60, 62, 64, 67, 69, 72, 74], pad: 'warm', lead: 'sparse', drums: 'half', swing: 0.08, tone: 1150,
+    tags: ['welt_glut', 'nacht'] },
+  { name: 'Kerzenschein', bpm: 60, chords: [[48, 52, 55, 59], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 53, 59]],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'choir', lead: 'bell', drums: 'none', swing: 0.05, tone: 1700,
+    tags: ['winterfest', 'dorf', 'nacht', 'schnee'] },
+
+  // ---- fertige Songs der Person (Dateien in src/songs), laufen an ihren Orten bevorzugt (SONG_WEIGHT).
+  // `oft: 2` = Songs, die von Haus aus lo-fi klingen; die ersten sechs sind mit tools/song-mischen.mjs nachgemischt.
+  { name: 'Village Dawn', song: 'village-dawn', ort: 'dorf-tag', tags: ['dorf', 'tag', 'tal', 'klar'] },
+  { name: 'Tiny Village Morning', song: 'tiny-village-morning', ort: 'dorf-tag', oft: 2, tags: ['dorf', 'tag', 'tal', 'klar'] },
+  { name: 'Warm Crust', song: 'warm-crust', ort: 'dorf-tag', oft: 2, tags: ['dorf', 'tag', 'abend', 'klar'] },
+  { name: 'Nightfall Over Town', song: 'nightfall-over-town', ort: 'dorf-nacht', tags: ['dorf', 'nacht', 'abend', 'sterne'] },
+  { name: 'Last Window', song: 'last-window', ort: 'dorf-nacht', oft: 2, tags: ['dorf', 'nacht', 'abend', 'sterne'] },
+  { name: 'Starlit Slumber', song: 'starlit-slumber', ort: 'dorf-nacht', oft: 2, tags: ['dorf', 'nacht', 'abend', 'sterne'] },
+  { name: 'Torchlight Hollow', song: 'torchlight-hollow', ort: 'hoehle', tags: SONG_OBEN },
+  { name: 'Dusty Cassette', song: 'dusty-cassette', ort: 'hoehle', oft: 2, tags: SONG_OBEN },
+  { name: 'Lantern Dig', song: 'lantern-dig', ort: 'hoehle', oft: 2, tags: SONG_OBEN },
+  { name: 'Crystal Caverns', song: 'crystal-caverns', ort: 'hoehle', tags: SONG_EIS },
+  { name: 'Crystal Wonder', song: 'crystal-wonder', ort: 'hoehle', oft: 2, tags: SONG_EIS },
+  { name: 'Frosty Cave', song: 'frosty-cave', ort: 'hoehle', oft: 2, tags: SONG_EIS },
+  { name: 'Abyssal Hearth', song: 'abyssal-hearth', ort: 'hoehle', tags: SONG_TIEF },
+  { name: 'Glowing Embers', song: 'glowing-embers', ort: 'hoehle', oft: 2, tags: SONG_TIEF },
+  { name: 'Earth Chamber', song: 'earth-chamber', ort: 'hoehle', oft: 2, tags: SONG_TIEF },
+  { name: 'Tiny Tavern', song: 'tiny-tavern', ort: 'stube', tags: ['spielstube'] },
+  { name: 'Tiny Tavern 2', song: 'tiny-tavern-2', ort: 'stube', oft: 2, tags: ['spielstube'] },
+  { name: 'Royal Flush', song: 'royal-flush', ort: 'stube', oft: 2, tags: ['spielstube'] },
+  { name: 'Cozy Burrow', song: 'cozy-burrow', ort: 'tiergarten', oft: 2, tags: ['tiergarten'] },
 ];
 
 /** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
@@ -165,7 +257,8 @@ const PLACE_HINT: Record<string, string> = {
   hardstone: 'Kristallgrotte', eis: 'Eishöhle', obsidian: 'Obsidian-Tiefen', riss: 'Sternenriss', magma: 'Magmakammer', asche: 'Aschefeld',
   kern: 'Glutmantel', leere: 'Die Leere', stern: 'Sternenader', urfeuer: 'Urfeuer', herz: 'Weltenherz', jenseits: 'Jenseits',
   moos: 'Moosgrotte', bernstein: 'Bernsteinhöhle', halle: 'Flüsterhalle', jade: 'Jadegarten', geist: 'Geisterhöhle', schwefel: 'Schwefelquellen',
-  schatz: 'Schatzgrotte', koralle: 'Korallengrotte', stube: 'Wurzelstube', uhr: 'Uhrwerkhalle',
+  schatz: 'Schatzgrotte', spielstube: 'Spielstube', tiergarten: 'Tiergarten-Gebiet', koralle: 'Korallengrotte', stube: 'Wurzelstube', uhr: 'Uhrwerkhalle',
+  welt_amethyst: 'Amethystwelt', welt_gold: 'Goldwelt', welt_tuerkis: 'Türkiswelt', welt_rosen: 'Rosenwelt', welt_glut: 'Glutwelt', winterfest: 'Winterfest',
   tal: 'Lila Tal', herbst: 'Herbstwald', winter: 'Schneeberge', wueste: 'Rote Wüste', kueste: 'Sternenküste', kristall: 'Kristalltal',
 };
 const WHEN_HINT: Record<string, string> = {
@@ -196,9 +289,23 @@ export interface MusicMood {
   depth: number;
   /** Runde 16: im Dorf läuft gerade ein Fest */
   fest?: boolean;
+  /** Runde 25: Kamera schaut in die Spielstube beim Nagelbrett */
+  hall?: boolean;
+  /** Runde 38: das Tiergarten-Gebiet ist offen */
+  park?: boolean;
+  /** Runde 48: Welt-Art nach dem Weltenbruch (amethyst, gold …) */
+  welt?: string;
+  /** Runde 48: das Winterfest läuft */
+  winter?: boolean;
 }
 
 export const MOOD_DEFAULT: MusicMood = { place: 'dorf', biome: 'tal', night: 0, dusk: 0, weather: 'klar', depth: 0 };
+
+/** Runde 48: Gewicht des Welt-Schildchens unter der Erde und im Dorf, Winterfest im Dorf, Faktor außerhalb. */
+export const WELT_TAG = 7;
+export const WELT_TAG_DORF = 2.5;
+export const WINTER_TAG = 5;
+export const OFF_PLACE = 0.15;
 
 /** Ab dieser Tiefe passt alles mit dem Schildchen „tief“. */
 export const DEEP_M = 80;
@@ -218,6 +325,13 @@ export function moodTags(m: MusicMood): Map<string, number> {
   if (day) t.set(day, dorf ? 1.5 : 0.5);
   // Runde 16: beim Dorffest spielt oben Festmusik
   if (m.fest && dorf) t.set('fest', 8);
+  // Runde 25: in der Spielstube läuft ihre eigene Musik
+  if (m.hall && !dorf) t.set('spielstube', 12);
+  // Runde 38: im Tiergarten-Gebiet eigene ruhige Stücke
+  if (m.park) t.set('tiergarten', 12);
+  // Runde 48: jede Welt hat ihr Stück, unten deutlich, oben im Dorf nur ab und zu; Winterfest-Stück im Dorf
+  if (m.welt) t.set('welt_' + m.welt, dorf ? WELT_TAG_DORF : WELT_TAG);
+  if (m.winter && dorf) t.set('winterfest', WINTER_TAG);
   return t;
 }
 
@@ -228,7 +342,39 @@ export function trackScore(tr: Track, m: MusicMood): number {
   for (const tag of tr.tags) s += tags.get(tag) ?? 0;
   const other = m.place === 'dorf' ? 'hoehle' : 'dorf';
   if (tr.tags.includes(other) && !tr.tags.includes(m.place)) s *= 0.35;
+  // Stuben-Musik nur in der Stube
+  if (tr.tags.includes('spielstube') && !m.hall) s *= 0.25;
+  if (tr.tags.includes('tiergarten') && !m.park) s *= 0.5;
+  // Runde 48: Welt-Stücke nur in ihrer Welt, Winterfest-Stück nur in der Festzeit (sonst ganz selten)
+  const wt = tr.tags.find(x => x.startsWith('welt_'));
+  if (wt && wt !== 'welt_' + (m.welt ?? '')) s *= OFF_PLACE;
+  if (tr.tags.includes('winterfest') && !m.winter) s *= OFF_PLACE;
   return s;
+}
+
+/** Fertige Songs an ihrem Ort: Gewicht gegenüber dem best passenden erzeugten Stück … */
+export const SONG_WEIGHT = 2;
+/** … und sie dürfen schon nach so vielen anderen Stücken wiederkommen (sonst nach 6). */
+export const SONG_GAP = 2;
+
+/** Gehört der Song gerade hierher? `zeit` = auch Tag und Nacht prüfen (ein laufender Song darf in den Abend hineinspielen). */
+export function songFits(t: SongTrack, m: MusicMood, zeit = true): boolean {
+  if (m.park || t.ort === 'tiergarten') return !!m.park && t.ort === 'tiergarten';
+  if (t.ort === 'stube') return m.place === 'hoehle' && !!m.hall;
+  if (t.ort === 'hoehle') return m.place === 'hoehle' && !m.hall && ((!!m.cave && t.tags.includes(m.cave)) || (t.tags.includes('tief') && m.depth >= DEEP_M));
+  if (m.place !== 'dorf' || m.fest) return false;
+  return !zeit || (t.ort === 'dorf-tag' ? m.night <= 0.6 : m.night >= 0.3 || m.dusk > 0.5);
+}
+
+/** Gewicht eines Stücks bei der Wahl nach Ort. Songs zählen an ihrem Ort immer mehr als das beste erzeugte Stück, woanders kaum. */
+function weightAt(tr: Track, m: MusicMood, best: number): number {
+  if (!isSong(tr)) return Math.pow(trackScore(tr, m), 3);
+  return songFits(tr, m) ? Math.pow(best, 3) * SONG_WEIGHT * (tr.oft ?? 1) : 0.05 * Math.pow(trackScore(tr, m), 3);
+}
+
+/** Passt das laufende Stück noch zum Ort (`share` = Anteil am besten Stück)? */
+export function stillFits(tr: Track, m: MusicMood, share: number): boolean {
+  return isSong(tr) ? songFits(tr, m, false) : trackScore(tr, m) >= bestScore(m) * share;
 }
 
 /** Runde 13: Lieblingsstücke kommen so viel öfter. */
@@ -246,7 +392,9 @@ export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: ()
   if (n === 0) return 0;
   const keep = Math.min(6, Math.max(0, n - 2));
   const block = new Set(keep > 0 ? recent.slice(-keep) : []);
-  const w = TRACKS.map((tr, i) => !ok[i] || block.has(i) ? 0 : (follow ? Math.pow(trackScore(tr, m), 3) : 1) * (opt.fav?.[i] ? FAV_WEIGHT : 1));
+  const near = new Set(keep > 0 ? recent.slice(-Math.min(keep, SONG_GAP)) : []);
+  const best = follow ? bestScore(m) : 0;
+  const w = TRACKS.map((tr, i) => !ok[i] || (isSong(tr) ? near : block).has(i) ? 0 : (follow ? weightAt(tr, m, best) : 1) * (opt.fav?.[i] ? FAV_WEIGHT : 1));
   const sum = w.reduce((a, b) => a + b, 0);
   let x = r() * sum;
   for (let i = 0; i < w.length; i++) { x -= w[i]; if (w[i] > 0 && x <= 0) return i; }
@@ -255,7 +403,8 @@ export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: ()
 
 /** Ein Schlüssel für den Ort: ändert er sich für eine Weile, darf die Musik früher wechseln. */
 export function moodKey(m: MusicMood): string {
-  return m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}` : `hoehle:${m.cave ?? ''}`;
+  const w = m.welt ? ':' + m.welt : '';
+  return m.park ? 'tiergarten' : m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}${m.winter ? ':winter' : ''}` : `hoehle:${m.hall ? 'spielstube' : m.cave ?? ''}${w}`;
 }
 
 /** Bestes Stück für den Ort (für die Anzeige „passt gerade“). */

@@ -45,7 +45,7 @@ export const FACIES: Record<string, Facies[]> = {
     F('kalk', [226, 220, 200], 0.13, [250, 246, 230], 0.45, 'dots'),
     F('schiefer', [34, 44, 78], 0.32, [80, 96, 140], 0.45, 'lines'),
     F('rost', [172, 82, 40], 0.24, [210, 120, 60], 0.45, 'blotch'),
-    F('gruen', [64, 124, 92], 0.24, [110, 170, 120], 0.4, 'grain'),
+    F('gruen', [86, 112, 96], 0.14, [120, 150, 124], 0.35, 'grain'), // 0.10.92: gedämpft, wirkte wie ein grüner Film
   ],
   hardstone: [
     F('granit', [206, 150, 150], 0.14, [240, 200, 200], 0.55, 'grain'),
@@ -111,42 +111,36 @@ export interface Vein { pts: number[] }
 export function veinPixels(seed: number, cols: number, rows: number, dir: number): Map<number, number[]> {
   const r = seeded(seed + 303), W = cols * BLK, H = rows * BLK;
   const out = new Map<number, number[]>();
-  const n = 2 + Math.floor(r() * 3) + Math.floor((cols * rows) / 500);
-  for (let v = 0; v < n; v++) {
-    const ang = dir * 0.5 + (r() - 0.5) * 1.4;
-    const len = 80 + r() * 260;
-    let x = r() * W, y = r() * H;
-    const dx = Math.cos(ang), dy = Math.sin(ang), wob = 1.5 + r() * 2.5, fq = 0.04 + r() * 0.05, ph = r() * 6.28;
-    const fork = r() < 0.4 ? len * (0.3 + r() * 0.4) : -1;
-    let lastKey = -1;
+  const put = (px: number, py: number) => {
+    if (px < 0 || py < 0 || px >= W || py >= H) return;
+    const cx = (px / BLK) | 0, cy = (py / BLK) | 0, ci = cy * cols + cx;
+    let a = out.get(ci);
+    if (!a) out.set(ci, (a = []));
+    const k = (py - cy * BLK) * BLK + (px - cx * BLK);
+    if (a[a.length - 1] !== k) a.push(k);
+  };
+  /**
+   * Runde 25 (Gesamtbild): Adern laufen wie Risse – die Richtung wandert langsam (statt gerader Linie über
+   * 300 px, die im Dunkeln wie ein Zeichenfehler aussah), sie sind kürzer, haben Lücken und laufen an den Enden aus.
+   */
+  const walk = (x: number, y: number, ang: number, len: number, depth: number) => {
+    let turn = 0, gapLeft = 0;
     for (let s = 0; s < len; s += 0.7) {
-      const w = Math.sin(s * fq + ph) * wob;
-      const px = Math.round(x + dx * s - dy * w), py = Math.round(y + dy * s + dx * w);
-      if (px < 0 || py < 0 || px >= W || py >= H) continue;
-      const key = py * W + px;
-      if (key === lastKey) continue;
-      lastKey = key;
-      const cx = (px / BLK) | 0, cy = (py / BLK) | 0, ci = cy * cols + cx;
-      let a = out.get(ci);
-      if (!a) out.set(ci, (a = []));
-      a.push((py - cy * BLK) * BLK + (px - cx * BLK));
-      // Abzweig: ein kürzerer Seitengang
-      if (fork > 0 && Math.abs(s - fork) < 0.4) {
-        x = x + dx * s - dy * w; y = y + dy * s + dx * w;
-        const a2 = ang + (r() < 0.5 ? 0.7 : -0.7);
-        const l2 = len * 0.35;
-        for (let t = 0; t < l2; t += 0.7) {
-          const qx = Math.round(x + Math.cos(a2) * t), qy = Math.round(y + Math.sin(a2) * t);
-          if (qx < 0 || qy < 0 || qx >= W || qy >= H) continue;
-          const qcx = (qx / BLK) | 0, qcy = (qy / BLK) | 0, qi = qcy * cols + qcx;
-          let b = out.get(qi);
-          if (!b) out.set(qi, (b = []));
-          b.push((qy - qcy * BLK) * BLK + (qx - qcx * BLK));
-        }
-        x -= dx * s - dy * w; y -= dy * s + dx * w;
-      }
+      turn += (r() - 0.5) * 0.09;
+      turn *= 0.94;
+      ang += turn;
+      x += Math.cos(ang) * 0.7; y += Math.sin(ang) * 0.7;
+      if (gapLeft > 0) { gapLeft -= 0.7; continue; }
+      if (r() < 0.012) { gapLeft = 2 + r() * 5; continue; }
+      // an den Enden ausdünnen
+      const edge = Math.min(s, len - s) / Math.min(14, len / 3);
+      if (edge < 1 && r() > edge) continue;
+      put(Math.round(x), Math.round(y));
+      if (depth === 0 && r() < 0.004) walk(x, y, ang + (r() < 0.5 ? 0.8 : -0.8), len * 0.3, 1);
     }
-  }
+  };
+  const n = 2 + Math.floor(r() * 3) + Math.floor((cols * rows) / 500);
+  for (let v = 0; v < n; v++) walk(r() * W, r() * H, dir * 0.5 + (r() - 0.5) * 1.4, 40 + r() * 110, 0);
   return out;
 }
 
@@ -253,14 +247,19 @@ export class RockVariety {
 
   /**
    * Alles für einen Block. nb(dx, dy) = gezeigtes Gestein der Nachbarzelle (oder null außerhalb).
-   * ore = Erz-Block (Provinz nur halb so stark, keine Ader/Einschluss), X/Y = Spalte relativ zur Mitte / globale Reihe,
+   * ore = Erz-Block (keine Ader/Einschluss). 'ore' = das Erz-Bild liegt schon darunter: keine Provinz-Tönung
+   * (0.10.92, Wunsch der Person: sonst liegt ein farbiger Film auf dem Erz), 'host' = nur das Gestein unter einem
+   * Erz-Brocken, der danach darüber gemalt wird (volle Tönung wie der Fels daneben). X/Y = Spalte relativ zur Mitte / globale Reihe,
    * cx/cy = Zelle im Feld.
    */
-  paint(ctx: Ctx, L: number, T: number, rock: string, X: number, Y: number, ore: boolean,
-    nb: (dx: number, dy: number) => string | null, cx: number, cy: number, cols: number, seedH: number) {
+  paint(ctx: Ctx, L: number, T: number, rock: string, X: number, Y: number, ore: boolean | 'ore' | 'host',
+    nb: (dx: number, dy: number) => string | null, cx: number, cy: number, cols: number, seedH: number,
+    mix?: WavyMix) {
     if (!this.on) return;
+    // Runde 22: gewellte Grenze, das Nachbar-Gestein (mit seinem echten Bild) greift herein, Ecken gerundet
+    if (mix) this.wavyMix(ctx, L, T, X, Y, mix);
     // 1) Mischkante: Pixel der Nachbar-Art greifen herein (beide Seiten tun das, so verzahnen sie sich)
-    for (let d = 0; d < 4; d++) {
+    else for (let d = 0; d < 4; d++) {
       const dx = d === 0 ? -1 : d === 1 ? 1 : 0, dy = d === 2 ? -1 : d === 3 ? 1 : 0;
       const o = nb(dx, dy);
       if (!o || o === rock) continue;
@@ -279,18 +278,21 @@ export class RockVariety {
       ctx.globalAlpha = 1;
     }
     // 2) Provinz: weiche Farbe aus der Provinz-Karte, Textur der stärksten Art
-    const pc = this.prov;
+    const pc = ore === 'ore' ? null : this.prov;
+    const half = ore === true;
     if (pc) {
+      // samt Nachbar-Reihen: beim weichen Vergrößern zählt der Rand der Nachbar-Reihe ein wenig mit
+      for (let y = cy - 1; y <= cy + 1; y++) if (this.provRow[y] === 0) this.fillProv(y);
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = true;
-      if (ore) ctx.globalAlpha = 0.5;
+      if (half) ctx.globalAlpha = 0.5;
       ctx.drawImage(pc, cx * PROV_RES, cy * PROV_RES, PROV_RES, PROV_RES, L, T, BLK, BLK);
       ctx.imageSmoothingEnabled = sm;
       const i = cy * cols + cx, u = this.domU[i];
       if (u > 0.3) {
         const fc = faciesList(rock)[this.domK[i]];
         const tl = fc && this.tile(fc, fc.pat === 'lines' ? ((Y % 4) + 4) % 4 : seedH & 3);
-        if (tl) { ctx.globalAlpha = Math.min(1, u * 1.1) * (ore ? 0.5 : 1); ctx.drawImage(tl, L, T); }
+        if (tl) { ctx.globalAlpha = Math.min(1, u * 1.1) * (half ? 0.5 : 1); ctx.drawImage(tl, L, T); }
       }
       ctx.globalAlpha = 1;
     }
@@ -308,9 +310,39 @@ export class RockVariety {
     if (inc) drawInclusion(ctx, inc, L + 4 + (seedH % 7), T + 4 + ((seedH >>> 3) % 7), (seedH >>> 6) & 1);
   }
 
+  /** Runde 22: Pixel dieses Blocks, die jenseits der gewellten Grenze liegen, zeigen das Bild der Nachbar-Zelle. */
+  private wavyMix(ctx: Ctx, L: number, T: number, X: number, Y: number, mix: WavyMix) {
+    const nb = mix.nb, rock = mix.self, drawNb = mix.draw;
+    const l = nb(-1, 0), r = nb(1, 0), u = nb(0, -1), d = nb(0, 1);
+    const ol = !!l && l !== rock, or = !!r && r !== rock, ou = !!u && u !== rock, od = !!d && d !== rock;
+    if (!ol && !or && !ou && !od) return;
+    const own = mixOwners(X, Y, ol, or, ou, od); // 0 = eigenes Gestein, sonst Nachbar (1 links, 2 rechts, 3 oben, 4 unten)
+    const dirs: [number, number][] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+    const side = [false, ol, or, ou, od];
+    for (let k = 1; k <= 4; k++) {
+      if (!side[k]) continue;
+      let any = false;
+      ctx.save();
+      ctx.beginPath();
+      for (let py = 0; py < BLK; py++) {
+        let x0 = -1;
+        for (let px = 0; px <= BLK; px++) {
+          const on = px < BLK && own[py * BLK + px] === k;
+          if (on && x0 < 0) x0 = px;
+          if (!on && x0 >= 0) { ctx.rect(L + x0, T + py, px - x0, 1); x0 = -1; any = true; }
+        }
+      }
+      if (any) { ctx.clip(); drawNb(ctx, dirs[k][0], dirs[k][1]); }
+      ctx.restore();
+    }
+  }
+
+  /** Provinz-Farbe an einem Punkt (r, g, b, Deckkraft) oder null; für die Felskulisse (Farbe passend zu den Blöcken). */
+  tintAt(rock: string, X: number, Y: number): [number, number, number, number] | null { return this.on ? this.mixAt(rock, X, Y) : null; }
+
   /** Provinz-Farbe (Mischung aller Arten) an einem Punkt, oder null. */
-  private mixAt(rock: string, X: number, Y: number): [number, number, number, number] | null {
-    const list = faciesList(rock);
+  private mixAt(rock: string, X: number, Y: number): [number, number, number, number] | null { return this.mixOf(faciesList(rock), X, Y); }
+  private mixOf(list: Facies[], X: number, Y: number): [number, number, number, number] | null {
     let r = 0, g = 0, b = 0, a = 0;
     for (let k = 0; k < list.length; k++) {
       const u = faciesStrength(X, Y, k);
@@ -344,33 +376,104 @@ export class RockVariety {
     this.veins = this.on ? veinPixels(seed, cols, rows, dir) : new Map();
     this.prov = null;
     if (!this.on || typeof document === 'undefined') return;
-    const R = PROV_RES, W = cols * R, H = rows * R;
     const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const x = c.getContext('2d')!;
-    const img = x.createImageData(W, H), d = img.data;
+    c.width = cols * PROV_RES; c.height = rows * PROV_RES;
     this.domK = new Uint8Array(cols * rows);
     this.domU = new Float32Array(cols * rows);
-    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
-      const cx = (px / R) | 0, cy = (py / R) | 0;
-      const rock = rockAt(cx, cy);
-      const X = X0 + (px + 0.5) / R - 0.5, Y = Y0 + (py + 0.5) / R - 0.5;
-      const m = this.mixAt(rock, X, Y);
-      if (!m) continue;
-      const o = (py * W + px) * 4;
-      d[o] = m[0]; d[o + 1] = m[1]; d[o + 2] = m[2]; d[o + 3] = Math.round(m[3] * 255);
-    }
-    x.putImageData(img, 0, 0);
-    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      const list = faciesList(rockAt(cx, cy));
+    this.provRow = new Uint8Array(rows);
+    this.provSrc = { cols, X0, Y0, rockAt };
+    this.prov = c;
+  }
+  private provRow = new Uint8Array(0);
+  private provSrc: { cols: number; X0: number; Y0: number; rockAt: (x: number, y: number) => string } | null = null;
+  /** Runde 47 (Leistung): eine Reihe der Provinz-Karte erst rechnen, wenn dort der erste Block gemalt wird. */
+  private fillProv(cy: number) {
+    const src = this.provSrc, x = this.prov?.getContext('2d');
+    if (!src || !x || cy < 0 || cy >= this.provRow.length) return;
+    this.provRow[cy] = 1;
+    const { cols, X0, Y0, rockAt } = src, R = PROV_RES, W = cols * R;
+    const img = x.createImageData(W, R), d = img.data;
+    for (let cx = 0; cx < cols; cx++) {
+      const list = faciesList(rockAt(cx, cy)), n = list.length;
+      for (let qy = 0; qy < R; qy++) for (let qx = 0; qx < R; qx++) {
+        const px = cx * R + qx, py = cy * R + qy;
+        const m = this.mixOf(list, X0 + (px + 0.5) / R - 0.5, Y0 + (py + 0.5) / R - 0.5);
+        if (!m) continue;
+        const o = (qy * W + px) * 4;
+        d[o] = m[0]; d[o + 1] = m[1]; d[o + 2] = m[2]; d[o + 3] = Math.round(m[3] * 255);
+      }
       let bu = 0, bk = 0;
-      for (let k = 0; k < list.length; k++) { const u = faciesStrength(X0 + cx, Y0 + cy, k); if (u > bu) { bu = u; bk = k; } }
+      for (let k = 0; k < n; k++) { const u = faciesStrength(X0 + cx, Y0 + cy, k); if (u > bu) { bu = u; bk = k; } }
       this.domK[cy * cols + cx] = bk; this.domU[cy * cols + cx] = bu;
     }
-    this.prov = c;
+    x.putImageData(img, 0, cy * R);
   }
   /** Zum Umschalten: alles beim nächsten Bild neu. */
   reset() { this.veinKey = ''; }
+}
+
+/** Runde 22: gewellte Mischgrenze. self/nb = sichtbares Material der Zelle bzw. Nachbarn (null = kein Block),
+ *  draw = Bild der Nachbar-Zelle an ihrer eigenen Stelle malen. */
+export interface WavyMix { self: string; nb: (dx: number, dy: number) => string | null; draw: (ctx: Ctx, dx: number, dy: number) => void }
+
+/** Runde 22: wie weit die Grenze zwischen zwei Gesteinsarten höchstens von der Zellkante abweicht (px). */
+export const MIX_AMP = 5;
+/** Runde 22: Radius, mit dem vorstehende Ecken einer Gesteinsart abgerundet werden (px). */
+export const MIX_ROUND = 5;
+/**
+ * Verschiebung der Grenze auf der Kante `line` (senkrecht: Spalte links davon, waagerecht: Reihe darüber) an der
+ * Stelle `pos` (Welt-Pixel entlang der Kante). Positiv = in die Zelle rechts/unten hinein. Weich, -MIX_AMP…MIX_AMP.
+ */
+export function edgeShift(line: number, pos: number, vert: boolean): number {
+  const P = 6, a = Math.floor(pos / P), u = (pos - a * P) / P, s = u * u * (3 - 2 * u);
+  const n = (k: number) => (hash3(line, k, vert ? 17 : 29) % 1001) / 500 - 1;
+  return Math.round((n(a) * (1 - s) + n(a + 1) * s) * MIX_AMP);
+}
+/**
+ * Wem gehört Pixel (px, py) der Zelle (X, Y): 0 = ihr selbst, 1–4 = Nachbar links/rechts/oben/unten
+ * (nur wo der Nachbar ein anderes Gestein ist: ol/or/ou/od). Beide Zellen einer Kante rechnen dieselbe Grenze.
+ */
+export function mixOwner(px: number, py: number, X: number, Y: number, ol: boolean, or: boolean, ou: boolean, od: boolean): number {
+  const wl = ol ? edgeShift(X - 1, Y * BLK + py, true) : -99;
+  const wr = or ? edgeShift(X, Y * BLK + py, true) : 99;
+  const wu = ou ? edgeShift(Y - 1, X * BLK + px, false) : -99;
+  const wd = od ? edgeShift(Y, X * BLK + px, false) : 99;
+  return ownerAt(px, py, wl, wr, wu, wd, ol, or, ou, od);
+}
+const ownCache = new Map<string, Int8Array>();
+/** Alle 16×16 Besitzer einer Zelle auf einmal (zwischengespeichert, Grenzen je Zeile/Spalte nur einmal gerechnet). */
+export function mixOwners(X: number, Y: number, ol: boolean, or: boolean, ou: boolean, od: boolean): Int8Array {
+  const key = `${X},${Y},${+ol}${+or}${+ou}${+od}`;
+  let own = ownCache.get(key);
+  if (own) return own;
+  if (ownCache.size > 20000) ownCache.clear();
+  own = new Int8Array(BLK * BLK);
+  const wl: number[] = [], wr: number[] = [], wu: number[] = [], wd: number[] = [];
+  for (let k = 0; k < BLK; k++) {
+    wl.push(ol ? edgeShift(X - 1, Y * BLK + k, true) : -99);
+    wr.push(or ? edgeShift(X, Y * BLK + k, true) : 99);
+    wu.push(ou ? edgeShift(Y - 1, X * BLK + k, false) : -99);
+    wd.push(od ? edgeShift(Y, X * BLK + k, false) : 99);
+  }
+  for (let py = 0; py < BLK; py++) for (let px = 0; px < BLK; px++)
+    own[py * BLK + px] = ownerAt(px, py, wl[py], wr[py], wu[px], wd[px], ol, or, ou, od);
+  ownCache.set(key, own);
+  return own;
+}
+function ownerAt(px: number, py: number, wl: number, wr: number, wu: number, wd: number, ol: boolean, or: boolean, ou: boolean, od: boolean): number {
+  const a = px - wl, b = BLK - 1 + wr - px, c = py - wu, e = BLK - 1 + wd - py; // Abstand bis zur Grenze (≥ 0 = eigen)
+  if (a < 0) return 1;
+  if (b < 0) return 2;
+  if (c < 0) return 3;
+  if (e < 0) return 4;
+  // vorstehende Ecken abrunden
+  const R = MIX_ROUND;
+  const corner = (p: number, q: number) => p < R && q < R && (R - p) * (R - p) + (R - q) * (R - q) > R * R;
+  if (ol && ou && corner(a, c)) return a < c ? 1 : 3;
+  if (or && ou && corner(b, c)) return b < c ? 2 : 3;
+  if (ol && od && corner(a, e)) return a < e ? 1 : 4;
+  if (or && od && corner(b, e)) return b < e ? 2 : 4;
+  return 0;
 }
 
 /** Dither-Schwellen der Mischkante je Abstand zur Kante (0…3 px). */

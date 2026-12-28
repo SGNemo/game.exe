@@ -1,7 +1,9 @@
 // Fenster „Spielstand übertragen“: zwischen Test-Website und Desktop-Version (oder zwei Geräten) umziehen.
 // Mitnehmen als Datei oder Code, Holen per Datei, Code oder Zwischenablage. Vor dem Überschreiben
 // fragt das Spiel nach und hebt den alten Stand als Sicherung auf (Hauptmenü → „Alten Spielstand zurückholen“).
-import { BACKUP_KEY, SAVE_KEY, serialize, type GameState } from '../state';
+import { DEMO } from '../data/demo';
+import { BACKUP_KEY, SAVE_KEY, serialize, STAND_KEYS, type Fassung, type GameState } from '../state';
+import { setFassung } from '../data/schlank';
 import { fileName, makeCode, makeFile, readTransfer, whyText, FILE_EXT, type TransferInfo } from '../savefile';
 import { fmtTime } from '../format';
 import { closeModal, openModal } from './modal';
@@ -52,11 +54,20 @@ export function applyImport(s: GameState, lock?: () => void, store: Pick<Storage
   reload();
 }
 
+/** Der Stand gehört zur anderen Fassung: dort ablegen (mit Sicherung) und dorthin wechseln. Der Stand der laufenden bleibt liegen. */
+export function applyFremd(roh: Record<string, unknown>, f: Fassung, lock?: () => void, store: Pick<Storage, 'getItem' | 'setItem'> = localStorage, wechsel = () => { setFassung(f === 'schlank'); location.replace(location.pathname); }) {
+  lock?.();
+  const k = STAND_KEYS[f], old = store.getItem(k.save);
+  if (old) store.setItem(k.backup, old);
+  store.setItem(k.save, JSON.stringify({ ...roh, lastSave: Date.now() }));
+  wechsel();
+}
+
 export function openSaveTransfer(o: TransferOpts) {
   const cur = o.current();
   const p = openModal(`
     <h2>Spielstand übertragen</h2>
-    <p>So ziehst du zwischen Test-Website und Desktop-Version um (oder auf einen anderen PC): Auf dem alten Gerät <b>mitnehmen</b>, auf dem neuen <b>holen</b>. Einstellungen wie Lautstärke bleiben je Gerät.</p>
+    ${DEMO ? '<p>Mit dem Code oder der Datei nimmst du dein Dorf auf einen anderen PC oder später ins volle Spiel mit.</p>' : `<p>So ziehst du zwischen Test-Website und Desktop-Version um (oder auf einen anderen PC): Auf dem alten Gerät <b>mitnehmen</b>, auf dem neuen <b>holen</b>. Einstellungen wie Lautstärke bleiben je Gerät.</p>`}
     <h3>Mitnehmen</h3>
     ${cur ? `<p>Dein Dorf: ${esc(describe(cur))}</p>
     <div class="row"><button class="primary" id="sx-file">Als Datei speichern</button><button id="sx-copy">Code kopieren</button><span id="sx-outmsg" style="color:var(--ok)"></span></div>` : '<p>Hier gibt es noch keinen Spielstand zum Mitnehmen.</p>'}
@@ -85,7 +96,7 @@ export function openSaveTransfer(o: TransferOpts) {
     const r = readTransfer(text);
     if (!r.ok) { inMsg(whyText(r)); return; }
     inMsg('');
-    confirmImport(r.state, r.info, o);
+    confirmImport(r.state, r.info, o, r.roh ? { f: r.fassung, roh: r.roh } : null);
   };
   const readFile = (f: File | undefined) => {
     if (!f) return;
@@ -112,11 +123,13 @@ export function openSaveTransfer(o: TransferOpts) {
   });
 }
 
-function confirmImport(s: GameState, info: TransferInfo, o: TransferOpts) {
-  const cur = o.current();
+/** `fremd`: der Stand gehört zur anderen Fassung, dann wird nichts von hier ersetzt. */
+function confirmImport(s: GameState, info: TransferInfo, o: TransferOpts, fremd: { f: Fassung; roh: Record<string, unknown> } | null) {
+  const cur = fremd ? null : o.current();
   const from = [info.app ? `aus v${info.app}` : '', when(info.at)].filter(Boolean).join(', ');
   const p = openModal(`
     <h2>Diesen Spielstand laden?</h2>
+    ${fremd ? `<p>${fremd.f === 'gross' ? 'Dieser Spielstand ist aus dem <b>großen Spiel</b> (alte Fassung).' : 'Dieser Spielstand ist aus dem <b>neuen Krümelbruch</b>.'} Das Spiel wechselt dorthin. Dein Stand hier bleibt liegen. Liegt dort schon einer, wird er als Sicherung aufgehoben.</p>` : ''}
     <div class="mm-save" style="margin:6px 0"><b>Neu</b><span>${esc(describe(s))}</span>${from ? `<small>${esc(from)}</small>` : ''}</div>
     ${cur ? `<div class="mm-save" style="margin:6px 0"><b>Jetzt hier</b><span>${esc(describe(cur))}</span></div>
     <p>Dein jetziger Spielstand wird ersetzt. Keine Sorge: Das Spiel hebt ihn als <b>Sicherung</b> auf. Im Hauptmenü holst du ihn mit „Alten Spielstand zurückholen“ wieder, solange du nicht noch einmal etwas lädst oder neu anfängst.</p>
@@ -129,5 +142,5 @@ function confirmImport(s: GameState, info: TransferInfo, o: TransferOpts) {
     p.querySelector('#sc-msg')!.textContent = 'Gespeichert.';
   });
   p.querySelector('#sc-no')!.addEventListener('click', () => { closeModal(); openSaveTransfer(o); });
-  p.querySelector('#sc-yes')!.addEventListener('click', () => { closeModal(); applyImport(s, o.lock); });
+  p.querySelector('#sc-yes')!.addEventListener('click', () => { closeModal(); if (fremd) applyFremd(fremd.roh, fremd.f, o.lock); else applyImport(s, o.lock); });
 }

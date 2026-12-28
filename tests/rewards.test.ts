@@ -4,6 +4,7 @@ import {
   REWARD_UPGRADES, rewardStats, xpNeed,
 } from '../src/data/rewards';
 import { TRACKS } from '../src/music';
+import { isSong } from '../src/data/music';
 import { UPGRADE_BY_ID } from '../src/data/upgrades';
 
 describe('Spieler-Level', () => {
@@ -63,6 +64,7 @@ describe('Musik', () => {
   it('mehrere Stücke mit gültigen Akkorden', () => {
     expect(TRACKS.length).toBeGreaterThanOrEqual(5);
     for (const t of TRACKS) {
+      if (isSong(t)) continue;
       expect(t.chords.length).toBeGreaterThan(0);
       expect(t.bpm).toBeGreaterThan(50);
       for (const c of t.chords) for (const n of c) expect(n).toBeGreaterThan(30);

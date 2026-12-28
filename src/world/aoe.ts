@@ -1,7 +1,7 @@
 // Flächen-Schaden im Feld: Beben-Biss, Bröckel-Kette und Sternschnuppen.
 // Treffer laufen über eine Warteschlange (kleine Verzögerung), damit Ketten als Welle sichtbar sind
 // und sich nie rekursiv aufschaukeln.
-import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { drawPixelRing } from './pixelfx';
 import { sfx } from '../sfx';
 import { BLOCK } from './field';
 import { glow } from './glow';
@@ -9,6 +9,7 @@ import type { Game } from './game';
 
 const rnd = Math.random;
 const MAX_QUEUE = 600;
+const WAVE_ALPHA = 0.4; // Beben-Ringe (Runde 29, ruhiger)
 
 interface Pending { i: number; dmg: number; t: number; gen: number }
 interface Wave { x: number; y: number; r: number; life: number; max: number; color: string }
@@ -35,7 +36,7 @@ export class Aoe {
       if (j >= 0 && f.isAlive(j)) this.push(j, dmg * 0.6, 0.04 * (Math.abs(dx) + Math.abs(dy)));
     }
     const [cx, cy] = f.center(cell);
-    this.wave(cx, cy, (r + 0.6) * BLOCK, '255,220,160');
+    this.wave(cx, cy, (r + 0.6) * BLOCK, '255,214,170');
     this.g.shake = Math.max(this.g.shake, 1.5);
     if (rnd() < 0.3) this.g.float(cx, cy - 10, 'BEBEN!', '#ffd9a0', 6);
   }
@@ -112,8 +113,8 @@ export class Aoe {
     }
     g.boom(m.tx, m.ty, 20 + r * 10, 1.4);
     g.sparkle(m.tx, m.ty, 18);
-    this.wave(m.tx, m.ty, (r + 1) * BLOCK, '180,220,255');
-    this.wave(m.tx, m.ty, (r + 2) * BLOCK, '255,200,255');
+    this.wave(m.tx, m.ty, (r + 1) * BLOCK, '230,200,190');
+    this.wave(m.tx, m.ty, (r + 2) * BLOCK, '220,180,230');
     g.float(m.tx, m.ty - 14, 'STERNSCHNUPPE!', '#b6f0ff', 9);
     g.shake = Math.max(g.shake, 5);
     if (g.onScreen(m.tx, m.ty)) sfx('boom');
@@ -121,16 +122,12 @@ export class Aoe {
 
   /** Wellen und fliegende Sternschnuppen (Welt-Koordinaten). */
   render(ctx: CanvasRenderingContext2D) {
-    const t = this.g.time;
     for (const w of this.waves) {
       const q = 1 - w.life / w.max;
-      if (hasSheet('fx_shockwave') && hasAnim('fx_shockwave', 'wave')) {
-        drawSprite(ctx, 'fx_shockwave', 'wave', 0, w.x, w.y, { frame: Math.floor(q * 5), scale: (w.r * 2) / 48, alpha: 1 - q * 0.5 });
-        continue;
-      }
-      ctx.strokeStyle = `rgba(${w.color},${0.7 * (1 - q)})`;
-      ctx.lineWidth = 2 - q;
-      ctx.beginPath(); ctx.arc(w.x, w.y, 3 + q * w.r, 0, Math.PI * 2); ctx.stroke();
+      // Runde 29: dünner, warmer Ring statt dickem hochskaliertem Bild (ruhiger)
+      // Runde 31: Pixel-Ring (groß gepunktet) statt glatter Kreis, Ausblenden in Stufen
+      ctx.fillStyle = `rgba(${w.color},${(WAVE_ALPHA * Math.ceil((1 - q) * 3) / 3).toFixed(3)})`;
+      drawPixelRing(ctx, w.x, w.y, 3 + q * w.r);
     }
     if (!this.meteors.length) return;
     ctx.globalCompositeOperation = 'lighter';
@@ -140,11 +137,12 @@ export class Aoe {
       const dx = (m.tx - m.x) / 40, dy = (m.ty - m.y) / 40;
       for (let k = 0; k < 12; k++) {
         const a = (1 - k / 12) * 0.8;
-        ctx.fillStyle = k < 2 ? `rgba(255,255,255,${a})` : `rgba(${k % 2 ? '180,220,255' : '255,170,240'},${a})`;
+        // Runde 27: Kopf warm statt reinweiß, Schweif leiser (keine „Flashbangs“)
+        ctx.fillStyle = k < 2 ? `rgba(255,232,210,${a * 0.75})` : `rgba(${k % 2 ? '160,200,245' : '235,160,225'},${a * 0.7})`;
         const s = Math.max(1, 4 - k * 0.3);
         ctx.fillRect(x - dx * k * 0.5 - s / 2, y - dy * k * 0.5 - s / 2, s, s);
       }
-      glow(ctx, x, y, 14 + Math.sin(t * 20) * 2, '200,230,255', 0.6);
+      glow(ctx, x, y, 13, '190,210,250', 0.4);
     }
     ctx.globalCompositeOperation = 'source-over';
   }

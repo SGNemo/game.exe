@@ -114,8 +114,14 @@ describe('Erz-Formen (Runde 19)', () => {
   });
 
   it('erzeugte Felder: Formen kommen vor, keine hängt fest', () => {
+    // Feste Zufallszahlen (Runde 36): Formen sind seit Runde 21/23 seltener (im Schnitt ~0,6 je Feld),
+    // mit echtem Zufall lag die Summe über 20 Felder manchmal unter der Grenze -> Test war wacklig.
+    const real = Math.random;
+    let seed = 7;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
     let forms = 0;
-    for (let n = 0; n < 20; n++) {
+    try {
+    for (let n = 0; n < 40; n++) {
       const f = new Field(34, 22, 3, 60, chances({ veins: 1.6, oreTiers: 5, structure: { rock: true, caves: 3, trees: 1 }, blocks: 1 }), undefined, 12);
       forms += f.forms.length;
       for (const fm of f.forms) {
@@ -124,6 +130,40 @@ describe('Erz-Formen (Runde 19)', () => {
         expect(fm.cells.every(c => f.vein[c] === ore && f.isAlive(c))).toBe(true);
       }
     }
+    } finally { Math.random = real; }
     expect(forms).toBeGreaterThan(5);
+  });
+
+  it('Verbindungen mal dünn, mal dick: jede Breite bleibt an der Kante nahtlos, dick ist breiter als dünn', () => {
+    const width: number[] = [];
+    for (let w = 0; w < 3; w++) {
+      const a = bodyPixels('gold', 1, M_R, 3, 16, w << 2)!, b = bodyPixels('gold', 1, M_L, 9, 16, w)!;
+      let n = 0;
+      for (let y = 0; y < 16; y++) {
+        expect(a[(y * 16 + 15) * 4 + 3] === 255).toBe(b[(y * 16) * 4 + 3] === 255);
+        if (a[(y * 16 + 15) * 4 + 3] === 255) n++;
+      }
+      width.push(n);
+    }
+    expect(width[0]).toBeLessThan(width[2]);
+  });
+});
+
+describe('Form versperrt den Schacht (Runde 47)', () => {
+  const quer: [number, number][] = [[4, 0], [5, 0], [6, 0], [7, 0], [8, 0]];
+  it('geht auf, wenn man sonst nirgends graben kann', () => {
+    const f = withForm(quer), i = f.at(6, 0);
+    if (f.solid.some((v, j) => v && j < f.cols)) f.solid.fill(0 as never);
+    f.forms[f.formOf(i)].open = false;
+    expect(f.formClosed(i)).toBe(true);
+    expect(f.openBlockingForms()).toBe(true);
+    expect(f.formClosed(i)).toBe(false);
+  });
+  it('bleibt zu, solange daneben ein Block frei ist', () => {
+    const f = withForm(quer.slice(0, 4)), i = f.at(6, 0);
+    f.forms[f.formOf(i)].open = false;
+    expect(f.isAlive(f.at(8, 0)) && !f.solid[f.at(8, 0)]).toBe(true);
+    expect(f.openBlockingForms()).toBe(false);
+    expect(f.formClosed(i)).toBe(true);
   });
 });

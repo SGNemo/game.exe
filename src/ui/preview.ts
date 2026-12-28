@@ -1,6 +1,7 @@
 // Vorfreude-Kasten (Runde 7) unter der Ziel-Leiste: was das nächste Level bringt und was als Nächstes
 // freigeschaltet wird. Zwei kurze Zeilen; der volle Text steht im Tooltip. Zahlen aus data/preview.ts.
 import { oreTxt } from '../coins';
+import { DEMO } from '../data/demo';
 import { nextLevelPreview, unlockSoon, type LevelPreview } from '../data/preview';
 import { xpNeed } from '../data/rewards';
 import { hasAnim, spriteCanvas } from '../assets';
@@ -14,6 +15,17 @@ function levelText(p: LevelPreview): string {
   if (p.packs) parts.push(`${p.packs} ${p.packs > 1 ? 'Packs' : 'Pack'}`);
   parts.push(...p.items);
   return parts.join(' · ');
+}
+/** Kurz für die Leiste: so viele Dinge, wie in zwei Zeilen passen, der Rest als Zahl (alles steht im Tooltip). */
+export function kurzeListe(text: string, platz = 52): string {
+  const teile = text.split(' · ');
+  let out = '', n = 0;
+  for (const t of teile) {
+    const rest = teile.length - n - 1, neu = out ? `${out} · ${t}` : t;
+    if (n && neu.length + (rest ? 10 : 0) > platz) break;
+    out = neu; n++;
+  }
+  return n < teile.length ? `${out} · +${teile.length - n} mehr` : out;
 }
 
 export class PeekBox {
@@ -75,11 +87,11 @@ export class PeekBox {
     const prevUn = this.last.split('|')[2];
     this.last = key;
     if (this.lvL.lastChild?.nodeType === 3) this.lvL.lastChild.textContent = lvLabel; else this.lvL.append(lvLabel);
-    this.lvT.textContent = lvText;
+    this.lvT.textContent = kurzeListe(lvText);
     this.lvL.parentElement!.title = lvTip;
     this.unRow.hidden = !un;
     if (un) {
-      const lb = un.def ? 'Bald' : 'Kern';
+      const lb = un.def ? 'Bald' : DEMO ? 'Demo' : 'Kern';
       if (this.unL.lastChild?.nodeType === 3) this.unL.lastChild.textContent = lb; else this.unL.append(lb);
       this.unT.innerHTML = '';
       const b = document.createElement('b');

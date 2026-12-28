@@ -5,7 +5,9 @@
 import { numHtml } from './coinart';
 import { POWER_BY_ID, xpNeed, type PowerKind } from '../data/rewards';
 import type { Game } from '../world/game';
+import { pct } from '../format';
 import type { Toast } from '../world/rewards';
+import { setZeichen } from './zeichen';
 
 /** So viele Meldungen sind gleichzeitig zu sehen, der Rest wartet (höchstens MAX_QUEUE, die ältesten fallen weg). */
 const MAX_TOASTS = 3, MAX_QUEUE = 8; // Runde 14: 3 statt 4, die Liste verdeckt sonst das Bild
@@ -21,6 +23,8 @@ export class RewardHud {
   private boosts: HTMLElement;
   private toasts: HTMLElement;
   private chips = new Map<PowerKind, { el: HTMLElement; fill: HTMLElement; t: HTMLElement }>();
+  /** Runde 38: Streichel-Glück der Tiere als eigener Balken in der Powerup-Reihe. */
+  private petChip: { el: HTMLElement; fill: HTMLElement; t: HTMLElement; nm: HTMLElement; max: number; last: number } | null = null;
   private last = '';
   private shown: Shown[] = [];
   private queue: Toast[] = [];
@@ -43,7 +47,7 @@ export class RewardHud {
     this.toasts = document.createElement('div');
     this.toasts.id = 'toasts';
     (document.getElementById('lane') ?? document.getElementById('stage')!).appendChild(this.toasts);
-    game.rewards.onToast(t => this.toast(t));
+    game.rewards.onToast(t => { if (!t.quiet) this.toast(t); });
   }
 
   /** Bildschirm-Mitte der XP-Leiste, Ziel für die fliegenden XP-Kugeln */
@@ -98,6 +102,29 @@ export class RewardHud {
       c.el.classList.toggle('mega', a.mega);
       c.el.classList.toggle('ending', a.t < 4);
     }
+    this.petBuffChip(g);
+  }
+
+  /** Runde 38 (Wunsch der Person: sehen, dass Tiere etwas bringen): laufendes Streichel-Glück zeigen. */
+  private petBuffChip(g: Game) {
+    const left = g.zoo?.buff || 0;
+    if (left <= 0) { if (this.petChip) { this.petChip.el.remove(); this.petChip = null; } return; }
+    let c = this.petChip;
+    if (!c) {
+      const el = document.createElement('div');
+      el.className = 'boost petbuff';
+      el.style.setProperty('--c', '#ff9ad0');
+      el.innerHTML = `<span class="nm"></span><span class="tm"></span><span class="fl"><i></i></span>`;
+      el.title = 'Streichel-Glück: gestreichelte oder gepflegte Tiere geben kurz mehr Erz';
+      this.boosts.appendChild(el);
+      c = this.petChip = { el, fill: el.querySelector('i')!, t: el.querySelector('.tm')!, nm: el.querySelector('.nm')!, max: left, last: left };
+    }
+    if (left > c.last + 0.5) c.max = left; // neu gestreichelt: Balken wieder voll
+    c.max = Math.max(c.max, left); c.last = left;
+    setZeichen(c.nm as HTMLElement, 'herz', `Tiere: Erz +${pct(g.st.zoo.petBuff)}`);
+    c.t.textContent = Math.ceil(left) + ' s';
+    c.fill.style.width = ((left / c.max) * 100).toFixed(1) + '%';
+    c.el.classList.toggle('ending', left < 4);
   }
 
   private toast(t: Toast) {
@@ -111,7 +138,9 @@ export class RewardHud {
       this.arm(same, t.life);
       return;
     }
-    if (this.shown.length >= MAX_TOASTS || this.hold) {
+    // Runde 52: Ankündigungen (mit Klick) gelten nur jetzt: nie in die Warteschlange, notfalls eine mehr in der Spur
+    if (t.go && this.hold) return;
+    if (!t.go && (this.shown.length >= MAX_TOASTS || this.hold)) {
       const q = this.queue.find(o => o.text === t.text);
       if (q) { q.sub = t.sub; return; }
       this.queue.push(t);
@@ -119,11 +148,12 @@ export class RewardHud {
       return;
     }
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast' + (t.look ? ' ' + t.look : '');
     el.style.setProperty('--c', t.color);
     el.innerHTML = `<b><span></span><em></em></b><small></small>`;
     el.querySelector('span')!.textContent = t.text;
     el.querySelector('small')!.textContent = t.sub;
+    if (t.go) { const go = t.go; el.classList.add('go'); el.addEventListener('click', () => { go(); el.classList.add('out'); }); }
     this.toasts.appendChild(el);
     const o: Shown = { el, text: t.text, n: 1, out: 0, gone: 0 };
     this.shown.push(o);

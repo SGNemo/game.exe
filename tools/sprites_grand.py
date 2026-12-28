@@ -1007,6 +1007,8 @@ def add_grand(sheets):
         frames += [belltower(f, ring=True) for f in range(4)]
         anims["greenhouse_bloom"] = (list(range(len(frames), len(frames) + 4)), 2)
         frames += [greenhouse(f, bloom=True) for f in range(4)]
+        import sprites_steinbruch  # Runde 34: Steinbruch und Sägewerk (laufen = animiert, sonst still)
+        sprites_steinbruch.add_frames(frames, anims)
         sheets["env_grand"] = sheet(frames, W, H, anims)
     finally:
         R14.G = old

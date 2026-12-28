@@ -137,12 +137,15 @@ describe('Glücksautomat mit Sinn', () => {
     expect(prizeFor(['ore', 'ore', 'ore']).prize.kind).toBe('vein');
   });
   it('Glücksader macht Gestein zu dicker Ader', () => {
+    for (let n = 0; n < 60; n++) {
     const f = new Field(20, 12, 0, 0, chances({ blocks: 0, structure: undefined, veins: 0, gold: 0, bomb: 0, shard: 0, laser: 0, coin: 0, treasure: 0, giga: 0 }), undefined, 12);
-    const start = f.at(5, 5);
+    // eine Zelle aus reinem Gestein nehmen: liegt an (5, 5) zufällig schon Erz, wäre der Vergleich sinnlos (selten rot)
+    const start = Array.from({ length: f.cols * f.rows }, (_, i) => i).find(i => f.isAlive(i) && !f.solid[i] && !f.special[i] && !f.vein[i] && f.link[i] < 0)!;
     const v0 = f.value(start);
     expect(f.paintLucky(start, 6, 'gold')).toBeGreaterThan(0);
     expect(f.vein[start]).toBe('gold');
     expect(f.value(start)).toBeGreaterThan(v0 * 5);
+    }
   });
   it('Werkzeug-Upgrades erst ab ihrer Tiefe sichtbar', () => {
     const s = newState();

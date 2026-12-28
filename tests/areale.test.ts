@@ -61,7 +61,9 @@ describe('Areale hinter den Schluchten', () => {
     const f = new Field(48 + 16, 20, 2, 40, chances(['schatz', 'uhr']));
     f.resize(f.cols, 26, chances(['schatz', 'uhr']));
     for (let x = 0; x < f.cols; x++) {
-      const sd = f.side(x, 19);
+      // Seite in der untersten Reihe prüfen: die Schlucht ist je Reihe versetzt, Reihe 19 kann dort schon Hauptfeld sein
+      // (sonst fiel der Test in ~5 % der Läufe zufällig durch)
+      const sd = f.side(x, 25);
       if (Math.abs(sd) !== 1 || x === 0 || x === f.cols - 1) continue;
       const i = f.at(x, 25);
       expect(f.solid[i]).toBe(true);

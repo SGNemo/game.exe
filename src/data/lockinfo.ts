@@ -16,7 +16,7 @@ import { fmt } from '../format';
 export function upgradeLockReason(s: GameState, u: UpgradeDef): string | null {
   if (isVisible(s, u) || (s.upgrades[u.id] || 0) > 0) return null;
   const gid = GROUP_UNLOCK[u.group];
-  if (s.chal && chalLocksGroup(s, u.group)) return `${u.name} ist in dieser Lauf-Herausforderung gesperrt`;
+  if (s.chal && chalLocksGroup(s, u.group)) return `${u.name} ist mit diesem schweren Thema gesperrt`;
   if (gid && !isUnlocked(s, gid)) {
     const def = UNLOCKS.find(x => x.id === gid);
     const need = UNLOCK_NEED[gid]?.(s).text;

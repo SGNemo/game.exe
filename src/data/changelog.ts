@@ -1,5 +1,5 @@
 // Changelog („Was ist neu“): jede Datei changelog/<version>/<thema>.md ist ein Abschnitt.
-// Format (für alle Threads gleich, siehe CLAUDE.md):
+// Format (für alle Threads gleich, siehe docs/technik/code-ueberblick.md):
 //   # Kurzer Titel
 //   - Satz in einfachem Deutsch, was der Spieler merkt
 //   - noch ein Satz

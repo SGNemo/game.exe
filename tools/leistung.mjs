@@ -30,17 +30,20 @@ const server = createServer((req, res) => {
   res.end(readFileSync(f));
 });
 await new Promise(r => server.listen(0, r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/${arg("frage") ? "?" + arg("frage") : ""}`; // --frage=winterfest=0
 
 const save = JSON.parse(readFileSync(STAND, 'utf8'));
-save.lastSave = Date.now(); // kein Offline-Fortschritt beim Laden
+save.lastSave = Date.now() - Number(arg('pause', 0)) * 3600e3; // sonst kein Offline-Fortschritt; --pause=3: drei Stunden weg gewesen
 const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).version;
 
 // --gpu: Canvas über SwiftShader im GPU-Prozess (näher an einem echten PC: Zeichnen läuft nicht im Haupt-Thread)
+// --rechnen: Zeichnen auf den Bildschirm überspringen (kleine Zwischenspeicher-Bilder werden echt gemalt). Ohne
+// Grafikkarte frisst reine Füllfläche fast die ganze Zeit; so bleibt nur, was auch ein echter PC im Haupt-Thread
+// rechnen muss, das Spiel läuft fast mit 60 Bildern/s und Ruckler (--ruckler=N --grenze=16) sind echt.
 const ARGS = flag('gpu') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-accelerated-2d-canvas'] : [];
 const browser = await chromium.launch({ args: [...ARGS, '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-await page.addInitScript(() => {
+await page.addInitScript(ohne => {
   // Zeichen-Aufrufe zählen (je Bild): unabhängig von Rechner und Grafikkarte
   const P = CanvasRenderingContext2D.prototype; const c = window.__calls = { n: 0 };
   for (const k of ['drawImage', 'fillRect', 'fillText', 'strokeText', 'fill', 'stroke', 'strokeRect', 'clearRect', 'putImageData']) {
@@ -51,21 +54,26 @@ await page.addInitScript(() => {
         const key = st.slice(0, 3).join(' < ');
         c.who[key] = (c.who[key] || 0) + 7;
       }
+      // --rechnen: große Leinwände (Bildschirm) nicht wirklich malen, siehe unten
+      if (ohne && (this.canvas.isConnected || this.canvas.width * this.canvas.height > 2e6)) return;
       return o.apply(this, a);
     };
   }
-});
-await page.addInitScript(([sv, ver]) => {
+}, flag('rechnen'));
+await page.addInitScript(([sv, ver, schlank]) => {
   if (sessionStorage.getItem('kb-perf')) return;
   sessionStorage.setItem('kb-perf', '1');
   localStorage.clear();
-  localStorage.setItem('kruemelbruch-save', sv);
+  localStorage.setItem(schlank ? 'kruemelbruch-schlank-save' : 'kruemelbruch-save', sv);
+  for (const k of ['kb-spiel', 'kb-fassung']) localStorage.setItem(k, schlank ? 'schlank' : 'gross'); // zweiter Name: Builds vor 0.10.426
   localStorage.setItem('kb-seen-version', ver);
   localStorage.setItem('kb-tips', '0');
-  localStorage.setItem('kb-gfx', 'sharp');
+  localStorage.setItem('kb-gfx', '"sharp"');
   localStorage.setItem('kb-cinema', '0');
-}, [JSON.stringify(save), version]);
+  localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false'); // ohne Bildraten-Bremse messen
+}, [JSON.stringify(save), version, flag('schlank')]); // --schlank: Spielstand der schlanken Fassung
 page.on('pageerror', e => console.error('Seitenfehler:', e.message));
+page.on('console', m => { const t = m.text(); if (t.startsWith('[perf]')) console.log(t); }); // eigene Ausgaben aus --js
 await page.goto(url);
 await page.click('[data-a="continue"]', { timeout: 30000 });
 await page.waitForFunction(() => !!window.game, null, { timeout: 30000 });
@@ -91,6 +99,10 @@ await page.evaluate(() => {
   requestAnimationFrame(tick);
 });
 
+// --zeit=0..1: Tageszeit setzen (0.2 = tiefe Nacht, 0.7 = Tag, 0.9 = Abend), z. B. um den Nachthimmel zu messen
+if (arg('zeit')) await page.evaluate(z => { const g = window.game; const ph = ((g.time / 600 + 0.36) % 1 + 1) % 1; g.time += ((z - ph) % 1 + 1) % 1 * 600; }, Number(arg('zeit')));
+// --js=<code>: eigener Code nach dem Laden (z. B. --js="g => g.scenery.calmOn = false" zum Vergleich ohne einen Effekt)
+if (arg('js')) await page.evaluate(fn => { new Function('return ' + fn)()(window.game); }, arg('js'));
 if (flag('keys')) await page.evaluate(() => { const pc = window.game.village.pathCache; const o = pc.draw.bind(pc); window.__keys = new Set(); pc.draw = (c, a, b, key, f) => { window.__keys.add(key); return o(c, a, b, key, f); }; });
 // --dauer=N: N Minuten im Zeitraffer (--tempo, Standard ×10, mit Grafik) spielen und Speicher/Mengen beobachten (lange Sitzungen)
 if (arg('dauer')) {
@@ -108,8 +120,87 @@ if (arg('dauer')) {
   }
   await browser.close(); server.close(); process.exit(0);
 }
+// --ruckler=N: N Minuten normal spielen (--tempo, Standard ×1, „spielt selbst“) und lange Bilder (Ruckler) finden.
+// Alle Methoden der Spiel-Teile (game.*, game.*.*) werden gemessen; bei einem Bild über --grenze ms (Standard 40)
+// steht in der Ausgabe, welche Funktionen darin so lange brauchten. Am Ende: Verteilung der Bild-Zeiten.
+// --muell=N: N Sekunden spielen und zeigen, wer am meisten kurzlebigen Speicher anlegt (Müll = Pausen fürs Aufräumen).
+if (arg('muell')) {
+  const sec = Number(arg('muell'));
+  await page.evaluate(() => { const d = window.dev.debug; d.speed = 1; d.auto = true; window.__n = 0; const f = () => { window.__n++; requestAnimationFrame(f); }; f(); });
+  await page.waitForTimeout(5000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  const n0 = await page.evaluate(() => window.__n);
+  await page.waitForTimeout(sec * 1000);
+  const n = await page.evaluate(() => window.__n) - n0;
+  const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  const self = new Map(); let all = 0;
+  const walk = (nd, up) => {
+    const key = `${nd.callFrame.functionName || '(ohne Namen)'}:${nd.callFrame.lineNumber + 1} < ${up}`;
+    self.set(key, (self.get(key) || 0) + nd.selfSize); all += nd.selfSize;
+    for (const c of nd.children) walk(c, `${nd.callFrame.functionName || '(ohne)'}:${nd.callFrame.lineNumber + 1}`);
+  };
+  walk(profile.head, '');
+  console.log(`Müll: ${(all / 1048576).toFixed(1)} MB in ${sec} s, ${n} Bilder = ${(all / 1024 / n).toFixed(0)} KB je Bild`);
+  for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 45)) console.log(`${(v / 1024 / n).toFixed(1).padStart(8)} KB/Bild  ${k}`);
+  await browser.close(); server.close(); process.exit(0);
+}
+if (arg('ruckler')) {
+  const min = Number(arg('ruckler')), tempo = Number(arg('tempo', 1)), lim = Number(arg('grenze', 40));
+  await page.evaluate(([t, lim]) => {
+    const d = window.dev.debug; d.speed = t; d.auto = true;
+    const g = window.game, acc = new Map(); let depth = 0;
+    const big = new Map(); const R = window.__rk = { spikes: [], frames: [], acc, big };
+    const seen = new Set(), hot = [];
+    setInterval(() => { for (const r of hot) r(); }, 1000);
+    const wrapObj = (o, name) => {
+      if (!o || typeof o !== 'object' || seen.has(o) || o === window || o instanceof Node || ArrayBuffer.isView(o) || Array.isArray(o)) return;
+      seen.add(o);
+      let proto = Object.getPrototypeOf(o);
+      const keys = new Set(Object.keys(o));
+      while (proto && proto !== Object.prototype) { for (const k of Object.getOwnPropertyNames(proto)) keys.add(k); proto = Object.getPrototypeOf(proto); }
+      for (const k of keys) {
+        if (k === 'constructor' || (o === g && (k === 'update' || k === 'render'))) continue;
+        const dsc = Object.getOwnPropertyDescriptor(o, k) || (() => { let p = Object.getPrototypeOf(o); while (p) { const x = Object.getOwnPropertyDescriptor(p, k); if (x) return x; p = Object.getPrototypeOf(p); } })();
+        if (!dsc || dsc.get || dsc.set || typeof dsc.value !== 'function') continue;
+        const f = dsc.value, label = `${name}.${k}`;
+        const own = Object.prototype.hasOwnProperty.call(o, k);
+        let n = 0;
+        const w = function (...a) { if (++n > 400) { if (own) o[k] = f; else delete o[k]; } const t0 = performance.now(); try { return f.apply(this, a); } finally { const dt = performance.now() - t0; if (dt > 0.5) acc.set(label, (acc.get(label) || 0) + dt); if (dt > 4) { const b = big.get(label) || [0, 0, 0]; b[0]++; b[1] += dt; b[2] = Math.max(b[2], dt); big.set(label, b); } } };
+        hot.push(() => { n = 0; });
+        try { o[k] = w; } catch { }
+      }
+    };
+    wrapObj(g, 'g');
+    for (const k of Object.keys(g)) { const v = g[k]; if (v && typeof v === 'object') { wrapObj(v, k); for (const k2 of Object.keys(v)) { const w = v[k2]; if (w && typeof w === 'object' && !Array.isArray(w)) wrapObj(w, `${k}.${k2}`); } } }
+    const ou = g.update.bind(g), or = g.render.bind(g);
+    let up = 0;
+    g.update = dt => { const t0 = performance.now(); ou(dt); up += performance.now() - t0; };
+    g.render = ctx => {
+      const t0 = performance.now(); or(ctx); const re = performance.now() - t0, tot = re + up;
+      R.frames.push(tot);
+      if (tot > lim) R.spikes.push({ t: Math.round(g.time), up: +up.toFixed(1), re: +re.toFixed(1), top: [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => `${k} ${v.toFixed(1)}`) });
+      acc.clear(); up = 0;
+    };
+  }, [tempo, lim]);
+  if (arg('blick')) await page.evaluate(fn => new Function('return ' + fn)()(window.game), arg('blick'));
+  console.log(`Ruckler-Suche ${min} min × ${tempo}, Grenze ${lim} ms`);
+  for (let k = 0; k < min * 4; k++) {
+    await page.waitForTimeout(15000);
+    const r = await page.evaluate(() => { const R = window.__rk, s = R.spikes; R.spikes = []; const g = window.game; return { s, n: R.frames.length, tiefe: g.s.run.maxDepth, feld: g.field.depth0 }; });
+    if (!flag('still')) for (const x of r.s) console.log(`  ${x.up + x.re} ms (update ${x.up}, render ${x.re}) @${x.t}s: ${x.top.join(' | ')}`);
+    console.log(`[${(k + 1) * 15}s] Bilder ${r.n}, Tiefe ${r.tiefe}, Feld ab ${r.feld}`);
+  }
+  if (flag('einzeln')) console.log((await page.evaluate(() => [...window.__rk.big.entries()].sort((a, b) => b[1][1] - a[1][1]).slice(0, 40).map(([k, [n, t, m]]) => `${k}: ${n}× über 4 ms, zusammen ${t.toFixed(0)} ms, max ${m.toFixed(0)} ms`))).join('\n'));
+  const fr = await page.evaluate(() => window.__rk.frames);
+  const s = [...fr].sort((a, b) => a - b), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1);
+  console.log(`Bild-Zeit (update+render) p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} max ${q(1)} ms | über 16 ms: ${s.filter(x => x > 16.7).length}, über 33 ms: ${s.filter(x => x > 33).length}, über 50: ${s.filter(x => x > 50).length}, über 100: ${s.filter(x => x > 100).length} von ${s.length}`);
+  await browser.close(); server.close(); process.exit(0);
+}
 const cdp = await page.context().newCDPSession(page);
-const views = [
+const VIEWS_ONLY = arg('nur');
+const views0 = [
   ['Start-Ansicht', 'g => {}'],
   ['Feld nah', "g => g.focus('field')"],
   ['Dorf', "g => g.focus('village')"],
@@ -117,6 +208,7 @@ const views = [
   ['Alles (rausgezoomt)', 'g => g.showAll()'],
   ['Kino', 'g => g.setCinema(true)'],
 ];
+const views = VIEWS_ONLY ? views0.filter(v => VIEWS_ONLY.split(',').some(n => v[0].startsWith(n))) : views0;
 const stat = a => { const s = [...a].sort((x, y) => x - y); const q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))] || 0; const avg = s.reduce((x, y) => x + y, 0) / (s.length || 1); return { avg: +avg.toFixed(2), p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2), max: +q(1).toFixed(2) }; };
 const out = { version, stand: STAND, size: `${W}x${H}`, views: [] };
 if (flag('profil')) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); }
@@ -137,6 +229,7 @@ for (const [name, fn] of views) {
   });
   const row = { name, fps: +(1000 / stat(r.fr).avg).toFixed(1), frame: stat(r.fr), update: stat(r.up), render: stat(r.re), calls: stat(r.dc).avg, heapMB: +(r.heap / 1048576).toFixed(1), n: r.n };
   if (prof) row.top = flag('inkl') ? topTotal(prof, 60) : topSelf(prof, 25);
+  if (prof && arg('cpuprofile')) writeFileSync(arg('cpuprofile').replace('.json', `-${out.views.length}.json`), JSON.stringify(prof));
   out.views.push(row);
   console.log(`${name.padEnd(20)} fps ${String(row.fps).padStart(5)} | update ${row.update.avg} ms (p95 ${row.update.p95}) | render ${row.render.avg} ms (p95 ${row.render.p95}) | ${Math.round(row.calls)} Zeichen-Aufrufe | Heap ${row.heapMB} MB | ${JSON.stringify(r.n)}`);
   if (r.who) { const tot = r.fr.length || 1; for (const [k, v] of Object.entries(r.who).sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`    ${String(Math.round(v / tot)).padStart(6)} je Bild  ${k}`); }

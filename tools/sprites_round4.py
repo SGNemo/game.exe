@@ -291,22 +291,70 @@ def mid_mine(seed):
 
 
 def mid_knochen(seed):
+    """Runde 31: Brustkörbe mit Wirbelsäule, Rippen und dunklem Umriss (vorher nur dünne Striche ohne Umriss),
+    dazu ein liegender Röhrenknochen. Klare Pixel-Art, als Silhouette halb durchsichtig."""
     img, rng = mid_blank(), random.Random(seed)
-    b, e = shade("bone_lo", 170), shade("bone", 130)
-    for cx in (30, 160):
-        cx += rng.randrange(-12, 13)
-        top = rng.randrange(8, 130)
-        for r in range(6):  # Rippen, wie ein Brustkorb
-            x0 = cx + r * 7
-            ln = 40 + round(10 * math.sin(r / 5 * 3.14))
+    W, H = MW, MH
+    grid = {}  # (x, y) -> 'h' hell, 'm' mittel, 'd' dunkel
+
+    def dot(x, y, v):
+        if 1 <= x < W - 1 and 1 <= y < H - 1:
+            old = grid.get((x, y))
+            if old is None or "dmh".index(v) > "dmh".index(old):
+                grid[(x, y)] = v
+
+    def cage(cx, top, n, flip):
+        sgn = -1 if flip else 1
+        L = n * 8 + 6
+        spine = []
+        for k in range(L):  # Wirbelsäule: flacher Bogen
+            x = cx + sgn * k
+            y = top + round(4 * math.sin(k / L * math.pi)) * -1 + 2
+            spine.append((x, y))
+            for d in range(3):
+                dot(x, y + d, "h" if d == 0 else "m" if d == 1 else "d")
+            if k % 4 == 0:  # Wirbel-Dorn nach oben
+                dot(x, y - 1, "m"); dot(x, y - 2, "h")
+        for r in range(n):  # Rippen: hängen nach unten, schwingen nach hinten
+            k0 = 4 + r * 8
+            sx, sy = spine[min(k0, L - 1)]
+            ln = round(30 + 12 * math.sin((r + 0.5) / n * math.pi))
             for k in range(ln):
-                x = x0 + round(7 * math.sin(k / ln * 3.14)) - 3
-                wput(img, x, top + k, b)
-                wput(img, x + 1, top + k, e if k % 4 else b)
-        for x in range(cx - 6, cx + 44):
-            wput(img, x, top - 1, e); wput(img, x, top, b)
-            if x % 6 == 0:
-                wput(img, x, top - 2, b)
+                t = k / ln
+                x = sx + sgn * round(-10 * math.sin(t * math.pi) * 0.9 + 6 * t * t)
+                y = sy + 3 + k
+                dot(x, y, "h"); dot(x + sgn, y, "m"); dot(x + 2 * sgn, y, "d")
+        # Schädel-Stummel vorn: runder Wirbel als Abschluss
+        hx, hy = spine[0]
+        for yy in range(-3, 5):
+            for xx in range(-5, 2):
+                if (xx + 2) ** 2 / 12 + (yy - 1) ** 2 / 14 <= 1:
+                    dot(hx - sgn * 2 + sgn * xx, hy + yy, "h" if yy < 0 else "m" if yy < 3 else "d")
+        dot(hx - sgn * 4, hy + 1, "d"); dot(hx - sgn * 3, hy + 1, "d")  # Augenhöhle
+
+    def long_bone(x0, y0, ln):
+        for k in range(ln):
+            for d in range(2):
+                dot(x0 + k, y0 + d, "h" if d == 0 else "m")
+            dot(x0 + k, y0 + 2, "d")
+        for ex in (x0 - 1, x0 + ln):  # Gelenk-Knubbel an den Enden
+            for dy in range(-1, 4):
+                dot(ex, y0 + dy, "h" if dy < 1 else "m")
+                dot(ex + (1 if ex > x0 else -1), y0 + dy, "m" if dy < 2 else "d")
+
+    cage(46 + rng.randrange(-8, 9), 20 + rng.randrange(0, 60), 6, False)
+    cage(214 + rng.randrange(-8, 9), 40 + rng.randrange(0, 60), 5, True)
+    long_bone(96 + rng.randrange(0, 30), 170 + rng.randrange(0, 8), 22)
+
+    col = {"h": shade("bone", 200), "m": shade(mix("bone", "bone_lo", .5), 200), "d": shade("bone_lo", 205)}
+    outline = shade("deep", 225)
+    for (x, y), v in grid.items():
+        wput(img, x, y, col[v])
+    for (x, y) in list(grid):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (x + dx, y + dy)
+            if q not in grid and 0 <= q[0] < W and 0 <= q[1] < H:
+                wput(img, q[0], q[1], outline)
     return img
 
 

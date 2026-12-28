@@ -147,3 +147,48 @@ export function upgradeIcon(def: Pick<UpgradeDef, 'id' | 'group' | 'needCard'>):
   }
   return kindIcon(kind);
 }
+
+/**
+ * Runde 52 (Wunsch der Person: Steinbruch, Glücksrad und Sägewerk hatten kein Bild in der Gebäude-Reihe):
+ * Gebäude-Bild 48×40 für die Chips oben im Reiter „Gebäude“, wo es kein `env_detail`/`env`-Bild gibt.
+ * Steinbruch und Sägewerk: Ausschnitt aus dem großen Bild (`env_grand`, 64×56, ganze Pixel, nichts verkleinert),
+ * Glücksrad: das echte Rad in klein (`paintWheel`) auf seinem Holzständer.
+ */
+const CHIP_CROP: Record<string, [number, number]> = { steinbruch: [6, 16], saegewerk: [12, 16] };
+export const CHIP_W = 48, CHIP_H = 40;
+export function bldChipCanvas(k: string, wheel?: (ctx: CanvasRenderingContext2D, R: number) => void): HTMLCanvasElement | null {
+  const crop = CHIP_CROP[k];
+  if (crop) {
+    const sh = sheets.env_grand, a = sh?.animations[k];
+    if (!sh || !a) return null;
+    const c = document.createElement('canvas');
+    c.width = CHIP_W; c.height = CHIP_H;
+    const x = c.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    const f = a.frames[0], res = sh.res ?? 1;
+    const fx = (f % sh.cols) * sh.frameW, fy = Math.floor(f / sh.cols) * sh.frameH;
+    x.drawImage(sh.img as CanvasImageSource, (fx + crop[0]) * res, (fy + crop[1]) * res, CHIP_W * res, CHIP_H * res, 0, 0, CHIP_W, CHIP_H);
+    return c;
+  }
+  if (k === 'gluecksrad' && wheel) {
+    const c = document.createElement('canvas');
+    c.width = CHIP_W; c.height = CHIP_H;
+    const x = c.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    const R = 15, cx = CHIP_W / 2, cy = 18;
+    // Holzständer mit Fuß, darüber das Rad und der rote Zeiger
+    x.fillStyle = '#2a1a30'; x.fillRect(cx - 3, cy, 6, CHIP_H - cy - 3); x.fillRect(cx - 14, CHIP_H - 5, 28, 5);
+    x.fillStyle = '#8a5a3a'; x.fillRect(cx - 2, cy, 4, CHIP_H - cy - 4); x.fillRect(cx - 13, CHIP_H - 4, 26, 3);
+    x.fillStyle = '#b07a4a'; x.fillRect(cx - 2, cy, 1, CHIP_H - cy - 4); x.fillRect(cx - 13, CHIP_H - 4, 26, 1);
+    const w = document.createElement('canvas');
+    w.width = w.height = R * 2;
+    wheel(w.getContext('2d')!, R);
+    x.drawImage(w, cx - R, cy - R);
+    const py = cy - R - 3;
+    x.fillStyle = '#2a1a30'; x.fillRect(cx - 3, py - 1, 6, 3); x.fillRect(cx - 2, py + 2, 4, 2); x.fillRect(cx - 1, py + 4, 2, 1);
+    x.fillStyle = '#ff5f6d'; x.fillRect(cx - 2, py, 4, 2); x.fillRect(cx - 1, py + 2, 2, 2);
+    x.fillStyle = '#ffc0c8'; x.fillRect(cx - 2, py, 1, 1);
+    return c;
+  }
+  return null;
+}

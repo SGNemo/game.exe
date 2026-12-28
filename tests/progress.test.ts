@@ -98,6 +98,15 @@ describe('Ziel-Leiste', () => {
     expect(s.goal).toBeGreaterThan(house + 1);
     expect(s.goalAhead).not.toContain(house + 1);
   });
+  it('Runde 47: „Habe 15 Krümel“ wartet, bis es genug Betten gibt', () => {
+    const s = newState();
+    const g = GOALS.findIndex(x => x.text === 'Habe 15 Krümel');
+    s.goal = g; s.upgrades.more = 8; s.run.maxDepth = 30; s.totals.maxDepth = 30;
+    expect(goalLock(s, GOALS[g])).toMatch(/Betten/);
+    expect(currentGoal(s)).toBeGreaterThan(g);
+    s.upgrades.house = 4; // 8 Betten dazu
+    expect(goalLock(s, GOALS[g])).toBeNull();
+  });
   it('jedes Ziel mit Sperre ist nach dem Kernbruch machbar', () => {
     const s = newState();
     s.kern.count = 1;

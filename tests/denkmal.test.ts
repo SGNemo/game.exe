@@ -1,5 +1,6 @@
 // Runde 14: Denkmäler (Endgame-Ziele nach dem Tiefen Kern).
 import { describe, expect, it } from 'vitest';
+import { SPAETER } from '../src/data/spaeter';
 import { newState, serialize, deserialize } from '../src/state';
 import {
   claimMonuments, denkmal, DENKMAL_KERN, glanzFor, GLANZ_STEP, MON_STAGES, MON_TIERS, MONUMENT_BY_ID, MONUMENTS,
@@ -42,6 +43,8 @@ describe('Denkmäler', () => {
     s.totals.maxDepth = 320;
     expect(claimMonuments(s)).toEqual([]);
     s.kern.count = DENKMAL_KERN;
+    expect(claimMonuments(s)).toEqual([]); // Runde 51: erst tief im 5. Lauf
+    s.run.maxDepth = SPAETER.denkmal.tief;
     const shards0 = s.kern.shards, gems0 = s.gems;
     const g = claimMonuments(s);
     expect(g.filter(x => x.def.id === 'tiefe').map(x => x.tier)).toEqual([1, 2]);

@@ -13,6 +13,8 @@ import { noteMoment } from '../data/recap';
 
 export { WONDERS, type WonderDef } from '../data/wonders';
 export const WONDER_W = 160, WONDER_H = 96;
+/** Mitte der Felsnische (Sheet wonder_nest, 224x148, Wunder liegt darin bei 32/36) relativ zur Mitte des Wunders */
+const NEST_DX = 0, NEST_DY = 148 / 2 - 36 - WONDER_H / 2;
 
 /** Alle so viele Meter ein Platz für ein Wunder; bis jede Art einmal da war, ist jeder Platz belegt, danach gut jeder zweite. */
 export const WONDER_STEP = 24;
@@ -455,8 +457,27 @@ export class Wonders {
     g.curios.onWonder(x, y);
     if (g.onScreen(x, y)) void import('../sfx').then(m => m.sfx('relic', p.gold ? 0.6 : 0.8), () => {});
     const kinds = wonderKinds(s).size;
-    const bits = [newKind ? p.def.sub : '', `+${oreTxt(v)}`, p.gold ? `+${WONDER_GOLD_SHARDS} Pack-Splitter, +1 Rubbellos` : '', newKind ? `Wunder-Galerie ${kinds}/${WONDERS.length}` : ''].filter(Boolean);
+    const bits = [newKind ? p.def.sub : '', `+${oreTxt(v)}`, p.gold ? `+${WONDER_GOLD_SHARDS} Pack-Splitter${g.luck.ticketsOn() ? ', +1 Rubbellos' : ''}` : '', newKind ? `Wunder-Galerie ${kinds}/${WONDERS.length}` : ''].filter(Boolean);
     g.rewards.toast({ text: p.gold ? `GOLDENES WUNDER: ${p.def.name}!` : `Wunder entdeckt: ${p.def.name}`, sub: bits.join(' · '), color: p.gold ? '#ffd04d' : p.def.color, life: p.gold ? 6 : undefined });
+  }
+
+  /**
+   * Ist ein Stück des Wunders schon aufgedeckt? Nur dann wird es gezeichnet (auch nicht, solange ein neues Feld
+   * noch nachwächst, und nicht außerhalb des aktuellen Feldes). Ohne Nebel (?nebel=0) immer.
+   */
+  private revealed(x: number, y: number): boolean {
+    const g = this.g, f = g.field;
+    if (!g.fog.on) return true;
+    if (f.appear < 1) return false;
+    const step = BLOCK;
+    for (let yy = y - WONDER_H / 2 + step / 2; yy < y + WONDER_H / 2; yy += step) {
+      if (yy < 0 || yy >= f.height) continue;
+      for (let xx = x - WONDER_W / 2 + step / 2; xx < x + WONDER_W / 2; xx += step) {
+        if (xx < f.left || xx >= f.left + f.width) continue;
+        if (!g.fogAt(xx, yy)) return true;
+      }
+    }
+    return false;
   }
 
   /** Hinter den Blöcken zeichnen (Blöcke verdecken es, bis man es freigräbt). */
@@ -465,10 +486,17 @@ export class Wonders {
     const [vx0, vy0] = g.toWorld(0, 0), [vx1, vy1] = g.toWorld(g.viewW, g.viewH);
     for (const { p, x, y } of this.placed()) {
       if (x + WONDER_W / 2 < vx0 || x - WONDER_W / 2 > vx1 || y + WONDER_H / 2 < vy0 || y - WONDER_H / 2 > vy1) continue;
+      if (!this.revealed(x, y)) continue; // Wunsch der Person: nichts durch den Nebel verraten
       const anim = wonderAnim(p.def.id, p.gold);
       const frame = wonderFrame(p.def.id, t);
+      // Runde 30 (Wunsch der Person): Felsnische mit Boden, Licht und Deko, damit das Wunder nicht in der Luft hängt
+      const nest = `nest_${p.def.id}`;
+      if (hasAnim('wonder_nest', nest)) {
+        drawSprite(ctx, 'wonder_nest', nest, t, x + NEST_DX, y + NEST_DY);
+        glow(ctx, x, y + WONDER_H / 2 - 6, 60, '255,190,120', 0.08, 'lin');
+      }
       ctx.save();
-      ctx.globalAlpha = anim ? (p.gold ? 0.85 : 0.75) : p.gold ? 0.8 : 0.62;
+      ctx.globalAlpha = anim ? (p.gold ? 0.92 : 0.88) : p.gold ? 0.8 : 0.62; // Runde 25: klarer (Sprites sind dunkel genug gemalt)
       if (anim) drawSprite(ctx, 'wonder', anim, t, x, y, { frame });
       else { const img = wonderImage(p.def.id, frame, p.gold); if (img) ctx.drawImage(img, Math.round(x - WONDER_W / 2), Math.round(y - WONDER_H / 2)); }
       ctx.restore();

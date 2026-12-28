@@ -125,6 +125,9 @@ describe('Freischalten Runde 7', () => {
     checkUnlocks(s);
     expect(isUnlocked(s, 'erfolge')).toBe(true);
     checkUnlocks(s);
+    expect(isUnlocked(s, 'vitrine')).toBe(false); // Runde 51: erst tief im 4. Lauf
+    s.kern.count = 3; s.run.maxDepth = 200;
+    checkUnlocks(s);
     expect(isUnlocked(s, 'vitrine')).toBe(true);
   });
 });

@@ -103,6 +103,9 @@ export const DON_CHANCE = 0.5;
 export const DON_MAX_STEPS = 3;
 /** Nach so vielen Sekunden ohne Antwort wird der Gewinn einfach genommen (Idle-Spieler verlieren nie etwas). */
 export const DON_TIMEOUT = 12;
+/** Wunsch der Person (viel zu oft): nur noch bei Rubbellosen, mit dieser Chance und höchstens einmal je DON_GAP Sekunden. */
+export const DON_OFFER_CHANCE = 0.25;
+export const DON_GAP = 300;
 
 /** Zählbarer Gewinn, den man verdoppeln kann. */
 export interface Payout { ore?: number; balls?: { n: number; v: number }; shards?: number; packs?: number; keys?: number }

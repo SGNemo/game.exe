@@ -14,6 +14,7 @@ import { h3 } from './ambience';
 import { glow } from './glow';
 import { FX } from './fx';
 import { RectBatch } from './batch';
+import { inCluster } from './bgclusters';
 
 /** Die Höhlen-Arten mit eigenem Tiefen-Detail (Ids aus CAVES in scenery.ts). */
 export const DEEP_STYLES = ['eis', 'obsidian', 'riss', 'magma', 'asche', 'kern', 'stern', 'leere', 'urfeuer', 'herz', 'jenseits'] as const;
@@ -44,6 +45,9 @@ export function bigMotifAt(rx: number, ry: number, base: number): boolean {
   return h3(rx, ry + base, 131) < 0.34;
 }
 
+/** Runde 35: Rückwand-Motive nur in Gruppen (Größe in Zellen bzw. 3×3-Feldern, Anteil der Fläche). */
+export const BACK_GROUP = 7, BACK_SHARE = 0.32, BIG_GROUP = 3, BIG_SHARE = 0.32;
+
 /** Kanten-Detail an Decke/Boden/Wand: welche Variante (0..n-1) oder -1 = keins. Rein, fest je Ort. */
 export function edgePick(h: number, share: number, n: number): number {
   if (h >= share) return -1;
@@ -68,6 +72,26 @@ const PAL: Record<DeepStyle, { hi: string; mid: string; lo: string; lit: string 
 };
 
 /** weiches Ein- und Ausblenden (0..1) über eine Periode P, Phase ph; kein hartes Umschalten */
+/**
+ * Runde 42 (Detail-Runde): Boden-Naht als unregelmäßige Pixel-Stücke statt einer geraden Linie über die
+ * ganze Zelle. Rauschen über Welt-Pixel, damit Stücke über Zellgrenzen weiterlaufen; Lücken, 1 px Versatz,
+ * Farbe je Stück (0 = Grund, 1 = dunkle Kruste, 2 = heller Kern). Rein, gibt Läufe [x, y-Versatz, Länge, Ton].
+ */
+export function seamRuns(L: number, dk: number, salt: number, gap = 0.28): [number, number, number, number][] {
+  const out: [number, number, number, number][] = [];
+  let cur: [number, number, number, number] | null = null;
+  for (let i = 0; i < BLOCK; i++) {
+    const wx = L + i;
+    if (h3(Math.floor(wx / 3), dk, salt) < gap) { cur = null; continue; }
+    const dy = h3(Math.floor((wx + 2) / 5), dk, salt + 1) < 0.3 ? -1 : 0;
+    const v = h3(Math.floor(wx / 4), dk, salt + 2);
+    const tone = v < 0.22 ? 1 : v > 0.78 ? 2 : 0;
+    if (cur && cur[1] === dy && cur[3] === tone) cur[2]++;
+    else { cur = [wx, dy, 1, tone]; out.push(cur); }
+  }
+  return out;
+}
+
 function breathe(t: number, P: number, ph: number) { return 0.5 + 0.5 * Math.sin(((t + ph * P) / P) * Math.PI * 2); }
 
 /** Verstärkung der Deckkraft: die Rückwand ist unruhig, Motive dort brauchen mehr davon als Kanten. */
@@ -79,6 +103,10 @@ const BATCH = new RectBatch();
 function fill(style: string, x: number, y: number, w: number, h: number) { if (!style.endsWith(',0)')) BATCH.add(style, x, y, w, h); }
 
 export class DeepDetail {
+  /** Runde 35: Rückwand-Motive in Gruppen (`?gruppen=0` bzw. `game.deepDetail.grouped = false` = alter Takt). */
+  grouped = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
+  /** Runde 42: Boden-Nähte als lose Pixel-Stücke (`?naht=0` bzw. `game.deepDetail.organic = false` = gerade Linie). */
+  organic = typeof location === 'undefined' || !/[?&]naht=0/.test(location.search);
   constructor(private g: Game) {}
 
   private visible() {
@@ -100,10 +128,13 @@ export class DeepDetail {
     if (!v) return;
     BOOST = BACK_BOOST;
     const open = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
+    const gsalt = f.layer * 131 + f.depth0 + 77;
     for (let y = v.r0; y <= v.r1; y++) {
       const dk = f.rowDepth(y) * 1000 + f.layer * 37 + y;
       for (let x = v.c0; x <= v.c1; x++) {
         if (!backMotifAt(x, dk) || !open(x, y)) continue;
+        // Runde 35: nur in Gruppen mit großen Lücken dazwischen (sonst Tapete im festen Takt)
+        if (this.grouped && !inCluster(x, y, BACK_GROUP, BACK_SHARE, gsalt)) continue;
         const st = deepStyleOf(g.scenery.caveCell(x, y).id);
         if (!st) continue;
         const cx = f.left + x * BLOCK + 3 + Math.floor(h3(x, dk, 92) * 10), cy = y * BLOCK + 3 + Math.floor(h3(x, dk, 93) * 10);
@@ -115,6 +146,7 @@ export class DeepDetail {
     for (let ry = Math.floor(v.r0 / BIG_REG) - 1; ry <= Math.floor(v.r1 / BIG_REG) + 1; ry++)
       for (let rx = Math.floor(v.c0 / BIG_REG) - 1; rx <= Math.floor(v.c1 / BIG_REG) + 1; rx++) {
         if (!bigMotifAt(rx, ry, base)) continue;
+        if (this.grouped && !inCluster(rx, ry, BIG_GROUP, BIG_SHARE, base + 5)) continue;
         const x = rx * BIG_REG + 1, y = ry * BIG_REG + 1;
         if (!open(x, y)) continue;
         const st = deepStyleOf(g.scenery.caveCell(x, y).id);
@@ -132,6 +164,7 @@ export class DeepDetail {
   private big(ctx: Ctx, st: DeepStyle, x: number, y: number, t: number, a: number, b: number) {
     const p = PAL[st];
     const px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
+    if (this.g.scenery.caveOnly && this.caveBig(ctx, st, x, y, t, a, b)) return;
     switch (st) {
       case 'eis': { // Eissäule: oben und unten spitz, linke Kante hell, Glanz steigt langsam auf
         const H = 22 + Math.floor(a * 14), W = 3 + Math.floor(b * 3);
@@ -281,7 +314,92 @@ export class DeepDetail {
   }
 
   // ---------------- Rückwand ----------------
+  /**
+   * Runde 51 (Wunsch der Person: keine Bäume und kein Himmel in der Mine): Höhlen-Fassungen statt totem Baum,
+   * Sternbild und Schwebe-Insel. Gibt true zurück, wenn gezeichnet.
+   */
+  private caveBig(ctx: Ctx, st: DeepStyle, x: number, y: number, t: number, a: number, b: number): boolean {
+    const p = PAL[st], px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
+    if (st === 'asche') { // Aschekegel: Tropfstein vom Boden, linke Kante hell, Glut im Fuß
+      const H = 14 + Math.floor(a * 10), W = 6 + Math.floor(b * 4);
+      for (let j = 0; j < H; j++) {
+        const w = Math.max(1, Math.round(W * (1 - j / H) ** 0.8));
+        px(-Math.floor(w / 2), H / 2 - j, w, 1, rgba(p.mid, 0.4));
+        px(-Math.floor(w / 2), H / 2 - j, 1, 1, rgba(p.hi, 0.3));
+        if (w > 2) px(Math.ceil(w / 2) - 1, H / 2 - j, 1, 1, rgba(p.lo, 0.5));
+      }
+      const s = breathe(t, 7, b);
+      px(-1, H / 2 - 2, 2, 1, rgba(p.lit, 0.2 + 0.4 * s));
+      if (FX.glow > 0.3) glow(ctx, x, y + H / 2 - 2, 5, p.lit, 0.14 * s);
+      return true;
+    }
+    if (st === 'obsidian') { // Glas-Druse in der Wand: dunkle Mulde, darin drei Splitter mit Licht- und Schattenseite
+      if ((a * 97) % 1 < 0.6) return true; // selten, sonst wirkt sie wie ein Stempel
+      const n = 8 + Math.floor(b * 6);
+      for (let j = -n; j <= n; j++) {
+        const w = Math.round(n * 1.25 * Math.sqrt(Math.max(0, 1 - (j / n) ** 2)) + (h3(j, a * 71, 5) - 0.5) * 2.4);
+        if (w > 0) { px(-w, j, w * 2, 1, rgba(p.lo, 0.26)); px(-w, j, 1, 1, rgba('8,4,14', 0.3)); if (j > 0) px(w - 1, j, 1, 1, rgba(p.mid, 0.2)); }
+      }
+      for (let k = 0; k < 3; k++) {
+        const H = k === 1 ? 12 + Math.floor(a * 5) : 6 + Math.floor(h3(k, b * 31, 6) * 5), B = k === 1 ? 5 : 3, X = (k - 1) * 6 + Math.floor(b * 2), L = (k - 1) * 0.22 + (b - 0.5) * 0.12;
+        for (let j = 0; j < H; j++) {
+          const w = Math.min(B, Math.max(1, Math.round((H - j) * 0.7))), xx = Math.round(X + L * j - w / 2), yy = n - 3 - j - (k === 1 ? 0 : 1);
+          px(xx, yy, w, 1, rgba(p.mid, 0.42)); px(xx, yy, 1, 1, rgba(p.hi, 0.42));
+          if (w > 2) { px(xx + w - 1, yy, 1, 1, rgba('10,5,18', 0.6)); px(xx + w - 2, yy, 1, 1, rgba(p.lo, 0.6)); }
+        }
+      }
+      for (let k = -2; k < 3; k++) px(k * 4 - 1 + Math.floor(a * 2), n - 3, 3, 2, rgba('14,8,24', 0.45)); // Geröll am Fuß
+      px(Math.floor(b * 2), n - 12, 1, 2, rgba(p.hi, 0.15 + 0.4 * breathe(t, 8, a)));
+      return true;
+    }
+    if (st === 'stern') { // Goldader im Fels: schräger Gang mit Körnern, die nacheinander glimmen
+      const n = 12 + Math.floor(a * 10);
+      let yy = 0;
+      for (let k = 0; k < n; k++) {
+        yy += h3(k, a * 71, 3) < 0.35 ? 1 : h3(k, a * 71, 3) > 0.8 ? -1 : 0;
+        px(k - n / 2, yy, 1, 2, rgba(p.lo, 0.6));
+        if (k % 3 === 1) { const s = breathe(t, 8, a + k * 0.07); px(k - n / 2, yy, 1, 1, rgba(p.mid, 0.3 + 0.45 * s)); }
+      }
+      return true;
+    }
+    if (st === 'leere') { // hängender Kristall-Zapfen von einem Felsvorsprung, Glanz wandert hinab
+      const H = 12 + Math.floor(a * 10), W = 4 + Math.floor(b * 3);
+      px(-W, -H / 2 - 2, W * 2 + 1, 2, rgba(p.lo, 0.7));
+      for (let j = 0; j < H; j++) {
+        const w = Math.max(1, Math.round(W * (1 - j / H)));
+        px(-Math.floor(w / 2), j - H / 2, w, 1, rgba(p.mid, 0.34));
+        px(-Math.floor(w / 2), j - H / 2, 1, 1, rgba(p.hi, 0.3));
+      }
+      const u = (t * 0.1 + a) % 1, j = Math.floor(u * H);
+      px(0, j - H / 2, 1, 1, rgba(p.hi, 0.5 * Math.sin(u * Math.PI)));
+      return true;
+    }
+    return false;
+  }
+
+  /** Kleine Höhlen-Fassungen für Aschefeld, Sternenader und Leere (Runde 51). */
+  private caveBack(st: DeepStyle, x: number, y: number, t: number, a: number, b: number): boolean {
+    const p = PAL[st], px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
+    if (st === 'asche') { // kleiner Aschekegel
+      const h = 4 + Math.floor(a * 4);
+      for (let j = 0; j < h; j++) { const w = Math.max(1, Math.round(4 * (1 - j / h))); px(-Math.floor(w / 2), 3 - j, w, 1, rgba(p.mid, 0.38)); }
+      const s = breathe(t, 6 + b * 5, a);
+      px(0, 3, 1, 1, rgba(p.lit, 0.12 + 0.4 * s));
+      return true;
+    }
+    if (st === 'stern') { // Goldkörner im Fels
+      for (let k = 0; k < 3; k++) { const s = breathe(t, 7, a + k * 0.3); px(k * 2 - 2, (k * 5 + Math.floor(a * 7)) % 3 - 1, 1, 1, rgba(p.mid, 0.2 + 0.45 * s)); }
+      return true;
+    }
+    if (st === 'leere' && a < 0.45) { // Kristallsplitter in der Wand
+      px(0, -3, 1, 4, rgba(p.mid, 0.4)); px(1, -2, 1, 3, rgba(p.mid, 0.3)); px(0, -3, 1, 1, rgba(p.hi, 0.2 + 0.4 * breathe(t, 6, b)));
+      return true;
+    }
+    return false;
+  }
+
   private back(ctx: Ctx, st: DeepStyle, x: number, y: number, t: number, a: number, b: number) {
+    if (this.g.scenery.caveOnly && this.caveBack(st, x, y, t, a, b)) return;
     const p = PAL[st];
     const px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
     switch (st) {
@@ -377,7 +495,8 @@ export class DeepDetail {
           const s = breathe(t, 8, h);
           px(sx + 1, T + len - 1, 1, 1, rgba(p.hi, 0.3 + 0.5 * s));
           if (k === 0) this.drop(ctx, sx + 1, T + len, x, y, dk, t, p.hi, false);
-        } else px(L, T, BLOCK, 1, rgba(p.hi, 0.45)); // Frostkante
+        } else if (this.organic) { for (const [rx, dy, w, tone] of seamRuns(L, y, 145, 0.25)) px(rx, T - dy, w, 1, rgba(tone === 1 ? p.mid : p.hi, 0.45)); }
+        else px(L, T, BLOCK, 1, rgba(p.hi, 0.45)); // Frostkante
         break;
       case 'obsidian': case 'riss':
         if (k < 2) { // Glasspitze, Schimmer wandert hinab
@@ -474,7 +593,9 @@ export class DeepDetail {
     const px = (xx: number, yy: number, w: number, hh: number, c: string) => fill(c, xx, yy, w, hh);
     switch (st) {
       case 'eis':
-        px(L, B - 1, BLOCK, 1, rgba(p.hi, 0.55)); // Frostkruste
+        if (this.organic) { // Frostkruste in Stücken, hier und da ein Glitzer-Pixel
+          for (const [rx, dy, w, tone] of seamRuns(L, dk, 140, 0.22)) px(rx, B - 1 + dy, w, 1, rgba(tone === 1 ? p.mid : p.hi, tone === 2 ? 0.75 : 0.5));
+        } else px(L, B - 1, BLOCK, 1, rgba(p.hi, 0.55)); // Frostkruste
         if (k === 0) { px(sx, B - 2, 3, 1, rgba(p.hi, 0.7)); px(sx + 1, B - 3, 1, 1, rgba(p.hi, 0.5)); } // Schneehäufchen
         else if (k === 1) { px(sx, B - 4, 1, 3, rgba(p.mid, 0.9)); px(sx + 1, B - 3, 1, 2, rgba(p.hi, 0.7)); } // Eiskristall
         return false;
@@ -491,8 +612,15 @@ export class DeepDetail {
       case 'magma': case 'kern': case 'urfeuer': {
         // glühende Naht mit dunklen Krusten-Schollen, die Glut atmet
         const s = breathe(t, 4 + h * 3, h);
-        px(L, B - 1, BLOCK, 1, rgba(p.mid, 0.5 + 0.35 * s));
-        px(L + 1 + Math.floor(h * 4), B - 1, 3, 1, rgba(p.lo, 0.9)); px(L + 9 + Math.floor(h * 3), B - 1, 2, 1, rgba(p.lo, 0.9));
+        if (this.organic) { // Glut nur in Rissen zwischen Krusten, heller Kern selten, kein Strich über alles
+          for (const [rx, dy, w, tone] of seamRuns(L, dk, 150, 0.34)) {
+            if (tone === 1) px(rx, B - 1 + dy, w, 1, rgba(p.lo, 0.9));
+            else px(rx, B - 1 + dy, w, 1, rgba(tone === 2 ? p.hi : p.mid, tone === 2 ? 0.35 + 0.3 * s : 0.4 + 0.3 * s));
+          }
+        } else {
+          px(L, B - 1, BLOCK, 1, rgba(p.mid, 0.5 + 0.35 * s));
+          px(L + 1 + Math.floor(h * 4), B - 1, 3, 1, rgba(p.lo, 0.9)); px(L + 9 + Math.floor(h * 3), B - 1, 2, 1, rgba(p.lo, 0.9));
+        }
         if (k === 0) { // Hitzeflimmern steigt auf
           const P = 2.6, ph = ((t + h * P) % P) / P;
           px(sx + Math.round(Math.sin(ph * 8) * 1), B - 3 - Math.floor(ph * 10), 1, 1, rgba(p.hi, Math.sin(ph * Math.PI) * 0.35));
@@ -500,7 +628,7 @@ export class DeepDetail {
           const fl = Math.round(2 + Math.sin(t * 3.1 + h * 9) * 1);
           px(sx, B - 1 - fl, 2, fl, rgba(p.mid, 0.85)); px(sx, B - 1 - Math.max(1, fl - 1), 1, Math.max(1, fl - 1), rgba(p.hi, 0.8));
         }
-        if (FX.glow > 0.3 && k === 0) glow(ctx, L + 8, B - 1, 10, p.lit, 0.14 + 0.1 * s);
+        if (FX.glow > 0.3 && k === 0 && (!this.organic || h > 0.55)) glow(ctx, L + 8, B - 1, this.organic ? 7 : 10, p.lit, 0.14 + 0.1 * s);
         return k < 2;
       }
       case 'asche': {
@@ -516,7 +644,8 @@ export class DeepDetail {
         return false;
       }
       case 'stern': { // Goldsand mit Funkeln, das langsam wandert
-        px(L + 2, B - 1, BLOCK - 4, 1, rgba(p.mid, 0.35));
+        if (this.organic) { for (const [rx, dy, w, tone] of seamRuns(L, dk, 160, 0.3)) px(rx, B - 1 + dy, w, 1, rgba(tone === 2 ? p.hi : p.mid, tone === 1 ? 0.2 : 0.4)); }
+        else px(L + 2, B - 1, BLOCK - 4, 1, rgba(p.mid, 0.35));
         const u = ((t * 0.25 + h) % 1) * (BLOCK - 4);
         px(L + 2 + Math.floor(u), B - 1, 1, 1, rgba(p.hi, 0.7 * Math.sin((u / (BLOCK - 4)) * Math.PI)));
         return false;
@@ -526,7 +655,8 @@ export class DeepDetail {
           const bob = Math.sin(t * (0.8 + j * 0.3) + h * 9 + j * 2) * 1.5;
           px(L + 2 + j * 5 + Math.floor(h * 3), Math.round(B - 4 - j % 2 * 2 + bob), 2, 1, rgba(j % 2 ? p.mid : p.lo, 0.85));
         }
-        px(L, B - 1, BLOCK, 1, rgba(p.mid, 0.25));
+        if (this.organic) { for (const [rx, dy, w] of seamRuns(L, dk, 170, 0.4)) px(rx, B - 1 + dy, w, 1, rgba(p.mid, 0.25)); }
+        else px(L, B - 1, BLOCK, 1, rgba(p.mid, 0.25));
         return false;
       }
       case 'herz': { // Knollen, die ruhig atmen

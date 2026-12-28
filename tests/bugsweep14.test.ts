@@ -24,6 +24,7 @@ describe('Willkommens-Regen', () => {
     g.s.oreRate = 10;
     const before = g.s.ore;
     g.rainBalls(40, 1e9);
+    g.dropAll(); // seit 0.10.x warten die Kugeln im Trichter, bis der Spieler einwirft
     for (let i = 0; i < 30 * 60; i++) g.update(1 / 30);
     expect(g.s.ore - before).toBeGreaterThan(1e8);
     // ohne Krümel kommt kein echtes Erz: die Rate darf nur abklingen, nie Richtung Regen-Wert springen

@@ -1,4 +1,5 @@
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
+import { weltFx } from './data/weltfx';
 import { isUnlocked, tailwind } from './data/unlocks';
 import { activeChallenge } from './data/challenges';
 import { kernStats } from './data/progress';
@@ -7,18 +8,23 @@ import { setBonuses } from './data/sets';
 import { shinyDmg } from './data/fusion';
 import { fameDmg } from './data/fame';
 import { curioDmg } from './data/curios';
+import { ausstellungBonus } from './data/ausstellung';
 import { wonderSpeed } from './data/wonders';
 import { cosmosBonus } from './data/cosmos';
+import { boonStats, type BoonStats } from './data/boons';
+import { bankStats, SLIM } from './data/schlank';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
 import { OFFLINE_BASE, OFFLINE_MAX, OFFLINE_PER_NIGHT } from './data/afk';
 import { FIELD_UP_COLS, FIELD_UP_ROWS, STORE_BASE, fieldColsFor, fieldRowsFor, layerSpanFor } from './data/upgrades';
 import { aoeStats, type AoeStats } from './data/aoe';
+import { meisterStats, reachStep, type MeisterStats } from './data/meister';
 import { buildStats, type BuildStats } from './data/build';
 import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
+import { badgeCount, badgeHunt, badgeLoot } from './data/monsterfight';
 import { rewardStats, type RewardStats } from './data/rewards';
 import { storyChance } from './data/stories';
 import { eventDur, eventEvery, eventPower, zoneOreShare, zoneStats, type ZoneStats } from './data/zones';
@@ -79,6 +85,33 @@ export interface Stats {
   beeMult: number;       // Imker: Schaden je Stich (× Schaden des Imkers)
   mirrorEvery: number;   // Spiegel: Sekunden zwischen gespiegelten Fähigkeiten
   mirrorMult: number;    // Spiegel: Stärke der gespiegelten Fähigkeit
+  flausch: number;       // Flausch-Krümel (flauschiger Schnee-Krümel)
+  snowEvery: number;     // Flausch: Sekunden zwischen zwei Schneeball-Salven
+  snowN: number;         // Flausch: Schneebälle je Salve
+  snowMult: number;      // Flausch: Schaden je Schneeball (× eigener Schaden), Nachbarn ein Teil davon
+  igel: number;          // Runde 37: Igel-Krümel (rollt durch eine Reihe)
+  igelEvery: number;     // Igel: Sekunden zwischen zwei Kugel-Rollen
+  igelLen: number;       // Igel: so viele Blöcke rollt er durch
+  igelMult: number;      // Igel: Schaden je Block (× eigener Schaden)
+  wolke: number;         // Runde 37: Wolken-Krümel (Regen auf eine Reihe)
+  rainEvery: number;     // Wolke: Sekunden zwischen zwei Regenschauern
+  rainW: number;         // Wolke: Breite des Schauers (Blöcke)
+  rainMult: number;      // Wolke: Schaden je Block (× eigener Schaden)
+  laterne: number;       // Runde 37: Laternen-Krümel (Lichtwelle im Umkreis)
+  glowEvery: number;     // Laterne: Sekunden zwischen zwei Lichtwellen
+  glowMult: number;      // Laterne: Schaden je Block im Umkreis 2 (× eigener Schaden)
+  golem: number;         // Runde 37: Golem-Krümel (Stampfer auf zwei Reihen)
+  stompEvery: number;    // Golem: Sekunden zwischen zwei Stampfern
+  stompMult: number;     // Golem: Schaden in der Ziel-Reihe (× eigener Schaden), darunter die Hälfte
+  mond: number;          // Mythisch: Mond-Krümel
+  moonEvery: number;     // Mond: Sekunden zwischen zwei Mondregen
+  moonN: number;         // Mond: Mondstrahlen je Mondregen
+  moonMult: number;      // Mond: Schaden je Strahl (× eigener Schaden)
+  phoenix: number;       // Mythisch: Phönix-Krümel (macht nie Pause)
+  phoenixEvery: number;  // Phönix: Sekunden zwischen zwei Feuerschwingen
+  uhrwerk: number;       // Mythisch: Uhrwerk-Krümel
+  clockEvery: number;    // Uhrwerk: Sekunden zwischen zwei Aufzieh-Wellen
+  clockR: number;        // Uhrwerk: Umkreis der Welle (Zellen)
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -145,6 +178,8 @@ export interface Stats {
   eventDur: number;      // Dauer-Faktor
   eventPower: number;    // Wirkungs-Faktor
   chainChance: number;
+  /** Runde 46: Lauf-Boni zusammengerechnet (Wendepunkte: Ketten, Kugelflut, Monster, Adern, Blitze) */
+  boon: BoonStats;
   storyChance: number;   // Ereignis-Ketten (Runde 8)
   binMult: number;
   edgeMult: number;
@@ -159,6 +194,8 @@ export interface Stats {
   packDiscount: number;
   cardsPerPack: number;
   luck: number;
+  /** Runde 48: Set „Weltensplitter“: Weltenkraft lädt so viel schneller (data/weltregel.ts deckelt) */
+  kraftRate: number;
   offlineEff: number;
   offlineCapH: number;
   oreMult: number;
@@ -166,6 +203,7 @@ export interface Stats {
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
   build: BuildStats;     // Holz, Leitern, Brücken, Trampoline, Markierungen, Feld-Struktur
   aoe: AoeStats;         // Flächen-Schaden: Beben, Bröckeln, Sternschnuppen, Bomben-Radius
+  meister: MeisterStats; // Runde 39: Zündschnur, Wünschelrute, Kugel-Glocke
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
   monster: MonsterStats; // Monster und Friedhof
@@ -178,7 +216,7 @@ export function computeStats(s: GameState): Stats {
   const L = (id: string) => s.upgrades[id] || 0;
   const C = (id: string) => s.cards[id] || 0;
   const R = (id: string) => relicLevel(s.relics, id);
-  const SB = setBonuses(s.cards, s.fused);
+  const SB = setBonuses(s.cards, s.fused, !s.kern.count);
   // Helden (legendäre Dorf-Arbeiter) und Herz des Berges: lineare Boni
   const heroOre = 1 + 0.25 * C('h_koenig') + 0.15 * R('herz') + SB.ore;
   const heroDmg = 1 + 0.25 * C('h_ritter') + 0.15 * R('herz') + SB.dmg;
@@ -212,6 +250,7 @@ export function computeStats(s: GameState): Stats {
   const dicker = SC(C('dicker'));
   const glieder = SC(C('glieder'));
   const ms = monsterStats(L, C);
+  { const nb = badgeCount(s.monster?.badges); ms.swordMult *= badgeHunt(nb); ms.lootMult *= badgeLoot(nb); } // Runde 40: Boss-Abzeichen
   const jaeger = SC(ms.jaeger);
   const kristall = SC(C('kristall'));
   const glut = SC(C('glut'));
@@ -221,18 +260,29 @@ export function computeStats(s: GameState): Stats {
   const pilz = SC(C('pilz'));
   const imker = SC(C('imker'));
   const spiegel = SC(C('spiegel'));
+  const flausch = SC(C('flausch'));
+  const igel = SC(C('igel'));
+  const wolke = SC(C('wolke'));
+  const laterne = SC(C('laterne'));
+  const golem = SC(C('golem'));
+  const mond = SC(C('mond'));
+  const phoenix = SC(C('phoenix'));
+  const uhrwerk = SC(C('uhrwerk'));
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel;
+    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel + flausch + mond + phoenix + uhrwerk + igel + wolke + laterne + golem;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
+  const AUS = ausstellungBonus(s.curio); // Runde 49: ausgestellte Kuriositäten
+  const BO = SLIM ? bankStats(s.run?.bank) : boonStats(s.run?.boon?.have, s.run?.boon?.theme); // Runde 34: Boni-Wahl für diesen Lauf
+  ms.lootMult *= BO.loot; // Runde 46: Monster-Lauf
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s), cosmos: 1 + cosmosBonus(s).dmg };
+  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) * (1 + AUS.kraft), cosmos: 1 + cosmosBonus(s).dmg, boon: BO.dmg };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
-  const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
-  const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
+  const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')) * BO.bite);
+  const critChance = Math.min(0.6, BO.crit + 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
   const critAvg = 1 + critChance * (critMult - 1);
   // Trommler feuern grob die Hälfte des Schwarms an
@@ -243,7 +293,7 @@ export function computeStats(s: GameState): Stats {
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
     + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger
-    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel) * drumBoost * frostBoost;
+    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel + 4 * flausch + 8 * mond + 8 * phoenix + 4 * uhrwerk + 2 * igel + 3 * wolke + 5 * laterne + 8 * golem) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -258,7 +308,7 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
-    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel,
+    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel, flausch, mond, phoenix, uhrwerk, igel, wolke, laterne, golem,
     resoEvery: 6 * Math.pow(0.9, L('klangkristall')),
     resoN: 4 + L('klangkristall'),
     resoMult: 2 + 0.25 * L('klangkristall'),
@@ -280,6 +330,25 @@ export function computeStats(s: GameState): Stats {
     beeMult: 0.5 + 0.06 * L('bienenstock'),
     mirrorEvery: 10 * Math.pow(0.9, L('spiegelglanz')),
     mirrorMult: 1 + 0.1 * L('spiegelglanz'),
+    snowEvery: 7 * Math.pow(0.9, L('schneeball')),
+    snowN: 2 + Math.floor(L('schneeball') / 3),
+    snowMult: 3 + 0.5 * L('schneeball'),
+    igelEvery: 6 * Math.pow(0.9, L('stachelrolle')),
+    igelLen: 3 + Math.floor(L('stachelrolle') / 2),
+    igelMult: 2 + 0.3 * L('stachelrolle'),
+    rainEvery: 7 * Math.pow(0.9, L('regenguss')),
+    rainW: 3 + Math.floor(L('regenguss') / 3) * 2,
+    rainMult: 2 + 0.4 * L('regenguss'),
+    glowEvery: 9 * Math.pow(0.9, L('lichtdocht')),
+    glowMult: 1.2 + 0.2 * L('lichtdocht'),
+    stompEvery: 10 * Math.pow(0.9, L('felsfaust')),
+    stompMult: 5 + L('felsfaust'),
+    moonEvery: 9 * Math.pow(0.9, L('mondlicht')),
+    moonN: 4 + L('mondlicht'),
+    moonMult: 3 + 0.5 * L('mondlicht'),
+    phoenixEvery: 10 * Math.pow(0.9, L('phoenixfeder')),
+    clockEvery: 12 * Math.pow(0.9, L('uhrfeder')),
+    clockR: 4 + L('uhrfeder'),
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),
@@ -303,20 +372,20 @@ export function computeStats(s: GameState): Stats {
     eiferDur: 5 + L('eifer'),
     rageMult: L('wut') ? 1.5 + 0.5 * L('wut') : 1,
     beds,
-    sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
+    sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult * BO.rest, // Runde 5: am Anfang länger schlafen
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
-    hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
+    hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult * reachStep(L('gesteinskunde')),
     comboMult,
     torchBonus: 0.15 + 0.05 * fackler + 0.1 * L('fackelhell') + vs.torchBonus + 0.05 * R('laterne'),
     dmg,
     dmgParts,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed),
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed) * (1 + AUS.tempo) * BO.speed * weltFx(s).speed,
     critChance,
     critMult,
     valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
-    goldChance: 0.0015 + 0.01 * (L('goldblk') + C('goldblock')),
+    goldChance: (0.0015 + 0.01 * (L('goldblk') + C('goldblock'))) * BO.gold,
     bombChance: 0.0015 + 0.01 * (L('bombblk') + C('bombenblock')),
     coinChance: 0.002 + 0.008 * L('coinblk'),
     veins: 1.6 * (1 + 0.3 * L('oreveins')),
@@ -332,7 +401,7 @@ export function computeStats(s: GameState): Stats {
     layerSpan: layerSpanFor(s.run?.layers || 0),
     storeCap: Math.round(STORE_BASE * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
-    treasureChance: !on('schaetze') ? 0 : 0.0005 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
+    treasureChance: !on('schaetze') ? 0 : 0.0005 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')) * BO.gold,
     // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
     boardRows: 5 + Math.min(3, s.run?.layers || 0) + L('boardrows'),
     pegBonus: 0.03 * L('peghit'),
@@ -342,7 +411,7 @@ export function computeStats(s: GameState): Stats {
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
     shinyChance: !on('shiny') ? 0 : 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult * (1 + 0.25 * R('krone')),
-    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * zs.shardMult * zn.shards,
+    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * (1 + AUS.karten) * zs.shardMult * zn.shards,
     zone: zn,
     zoneShare: zoneOreShare(L('zonenerz')),
     eventEvery: eventEvery(L('hoehlenkunde')),
@@ -354,7 +423,7 @@ export function computeStats(s: GameState): Stats {
     edgeMult: 1 + L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),
     splitPegs: L('splitpeg') + C('teiler'),
-    extraBall: Math.min(0.9, 0.05 * L('extraball')),
+    extraBall: Math.min(0.9, 0.05 * L('extraball') + BO.extraBall),
     shardBin: 1 + L('shardbin'),
     magnet: C('magnet'),
     goldBall: Math.min(0.5, 0.03 * C('goldkugel')),
@@ -362,18 +431,21 @@ export function computeStats(s: GameState): Stats {
     bounceBall: Math.min(0.5, 0.05 * C('springkugel')),
     packDiscount: Math.pow(0.93, L('packcost')),
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
-    luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
+    kraftRate: SB.kraft,
+    luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck + BO.luck,
     offlineEff: Math.min(OFFLINE_MAX, OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule')),
-    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH,
+    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH + BO.offH,
     tailwind: tw,
-    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore),
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore) * (1 + AUS.erz) * BO.ore,
     dps,
     build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),
+    meister: meisterStats(L),
     plinko: computePlinkoStats(s),
     village: vs,
     monster: ms,
-    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp); return r; })(),
+    boon: BO,
+    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp) * (SLIM ? 1 + AUS.reise : 1) * BO.xp; return r; })(),
     zoo: zs,
     expedition: expeditionStats(L),
   };

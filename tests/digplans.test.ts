@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planCells, plansFor } from '../src/world/digplans';
+import { CHALK_ALPHA, chalkAlpha, planCells, plansFor } from '../src/world/digplans';
 
 const r = () => 0.5;
 describe('Grab-Vorhaben', () => {
@@ -25,5 +25,15 @@ describe('Grab-Vorhaben', () => {
   it('Arten mit Vorlieben', () => {
     expect(plansFor('bohr')).toContain('schacht');
     expect(plansFor('geist')).toEqual([]);
+  });
+});
+
+describe('Kreide-Kante', () => {
+  it('blendet weich ein und aus, nie über der Grund-Deckkraft', () => {
+    expect(chalkAlpha(0, 90)).toBe(0);
+    expect(chalkAlpha(5, 60)).toBe(CHALK_ALPHA);
+    expect(chalkAlpha(80, 10)).toBeLessThan(CHALK_ALPHA);
+    expect(chalkAlpha(90, 0)).toBe(0);
+    for (let t = 0; t <= 90; t += 0.5) expect(chalkAlpha(t, 90 - t)).toBeLessThanOrEqual(CHALK_ALPHA);
   });
 });

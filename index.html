@@ -5,11 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Krümelbruch</title>
 <meta name="claude:search" content="Krümelbruch ist ein Idle- und Incremental-Spiel im Pixel-Look. Ein Schwarm kleiner Krümel baut automatisch ein riesiges Blockfeld ab, die Blöcke werden als Kugeln gesammelt und per Knopf durch ein Nagelbrett (Plinko) geworfen, das Erz bringt. Mit Erz kauft man Upgrades, Booster-Packs bringen Karten mit neuen Krümel-Arten, im Feld liegen Fundstücke und Ultra-Punkte.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
-<!-- Ziffern aus Tiny5 (nur 0-9): 7 und 8 sind in Pixelify Sans schwer zu erkennen -->
-<link href="https://fonts.googleapis.com/css2?family=Tiny5&text=0123456789&display=swap" rel="stylesheet">
+<!-- Schriften: src/fonts.css (liegen im Spiel, Ziffern aus Tiny5) -->
 </head>
 <body>
 <main id="stage">
@@ -20,15 +16,19 @@
   <div id="hud">
     <div id="hudmain">
     <div class="res ore"><span class="ico" id="ico-ore"></span><b id="ore">0</b><small id="rate">0/s</small></div>
-    <div class="hudsub" id="hudsub"><div class="res shard"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span><span class="bar"><i id="shardbar"></i></span></div></div>
+    <div id="hudgoal" hidden></div>
+    <div class="hudsub" id="hudsub"><div class="res shard" title="Pack-Splitter: ist der Balken voll, gibt es ein neues Pack"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span><span class="bar"><i id="shardbar"></i></span></div></div>
     <div id="fieldinfo"><span id="phase">Frühe Stollen</span><span id="fieldname">Ebene 1</span><span id="fieldleft"></span></div>
     <div class="res mats" id="mats" hidden><span id="mat-stein" hidden><span class="matico stone"></span><b id="stein">0</b> Stein</span><span id="mat-holz" hidden><span class="matico wood"></span><b id="holz">0</b> Holz</span><span id="mat-glibber" hidden><span class="matico glibber"></span><b id="glibber">0</b> Glibber</span><span id="mat-zahnrad" hidden><span class="matico cog"></span><b id="zahnrad">0</b> Zahnräder</span><span id="mat-kristall" hidden><span class="matico crystal"></span><b id="kristall">0</b> Leuchtkristalle</span></div>
     </div>
     <div class="row" id="hudbtns">
       <button id="btn-packs" class="big"><span class="ico" id="ico-pack"></span>Packs<em id="packcount" hidden>0</em></button>
       <button id="btn-rubbel" class="big" hidden title="Rubbellose freirubbeln"><span class="ico" id="ico-rubbel"></span>Lose<em id="rubbelcount" hidden>0</em></button>
+      <button id="btn-stube" class="big" hidden title="Zur Spielstube: Automat, Würfel und Jackpot-Topf"><span class="ico" id="ico-stube"></span>Stube<em id="stubecount" hidden>0</em></button>
       <button id="btn-treasure" class="big"><span class="ico" id="ico-relic"></span>Schätze</button>
       <button id="btn-ultra" class="big"><span class="ico" id="ico-ultra"></span>Ultra<em id="ultracount" hidden>0</em></button>
+      <button id="btn-boon" class="big" hidden title="Boni für diesen Lauf: wähle nach neuen Ebenen einen Bonus"><span class="ico" id="ico-boon"></span>Bonus<em id="booncount" hidden>0</em></button>
+      <button id="btn-karte" class="big" hidden title="Stollenkarte: wähle den Weg nach unten"><span class="ico" id="ico-karte"></span>Karte</button>
       <button id="btn-kern" class="big" hidden title="Kernbruch und Kern-Baum"><span class="kernico"></span>Kern<em id="kerncount">0</em></button>
     </div>
     <div id="goal" title="Nächstes Ziel">
@@ -39,10 +39,7 @@
   </div>
   <div id="topright">
     <div class="row" id="views" role="group" aria-label="Ansicht">
-      <button data-view="village" title="Zum Dorf (1)">Dorf</button>
-      <button data-view="field" title="Zum Feld (2)">Feld</button>
-      <button data-view="board" title="Zum Plinko (3)">Plinko</button>
-      <span class="gap"></span>
+      <button id="btn-home" class="sq" title="Zum Hauptmenü (Spiel wird gespeichert)" aria-label="Hauptmenü"><svg viewBox="0 0 9 8" width="18" height="16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><rect x="4" y="0" width="1" height="1"/><rect x="3" y="1" width="3" height="1"/><rect x="2" y="2" width="5" height="1"/><rect x="1" y="3" width="7" height="1"/><rect x="0" y="4" width="9" height="1"/><rect x="1" y="5" width="2" height="3"/><rect x="6" y="5" width="2" height="3"/><rect x="3" y="5" width="3" height="1"/></svg></button>
       <button id="full" class="sq" title="Vollbild" aria-label="Vollbild">⛶</button>
       <button id="btn-settings" class="sq" title="Einstellungen" aria-label="Einstellungen">⚙</button>
       <button id="sidebtn" class="sq" title="Upgrades ein- und ausklappen (U)" aria-label="Upgrades ein- und ausklappen">⇥</button>
@@ -56,9 +53,19 @@
     <button id="zin" title="Reinzoomen (Mausrad)" aria-label="Reinzoomen">+</button>
     <button id="zout" title="Rauszoomen (Mausrad)" aria-label="Rauszoomen">−</button>
     <button id="zall" title="Ganze Szene" aria-label="Ganze Szene">▣</button>
-    <button id="expmap" hidden title="Expeditions-Karte: Seitenstollen, Ziele, Taschen, Bauten" aria-label="Expeditions-Karte">⌖</button>
+    <button id="expmap" hidden title="Forscherhaus: Reisen, Ausstellung und Karte" aria-label="Forscherhaus">⌖<em hidden></em></button>
   </div>
-  <button id="drop"><span class="fill" id="dropfill"></span><span class="lbl"><b id="dropn">0</b> Kugeln einwerfen</span><small id="dropval"></small></button>
+  <div id="layerbar" hidden title="So viel fehlt noch, bis die Ebene geschafft ist"><span id="lbname">Ebene 1</span><span class="lbtrack"><i id="lbfill"></i></span><b id="lbleft"></b></div>
+  <button id="drop"><span class="fill" id="dropfill"></span><span class="lbl"><b id="dropn">0</b> <span id="dropw">Kugeln</span> einwerfen</span><small id="dropval"></small></button>
+  <!-- Runde 50: Feld-Aktionen gestapelt über dem Kugel-Knopf (Lage in layerbar.ts) -->
+  <div id="actdock">
+    <button id="bossbox" class="feldbox" hidden><span class="fill"></span><span class="kl-ico"></span><b></b><small></small></button>
+    <button id="rundebox" class="feldbox" hidden><span class="fill"></span><span class="kl-ico"></span><b>Dorfrunde</b><small></small></button>
+    <button id="geodebox" class="feldbox" hidden><span class="fill"></span><span class="kl-ico"></span><b>Geode offen</b><small></small></button>
+    <button id="klangbox" class="feldbox" hidden><span class="fill"></span><span class="kl-ico"></span><b>Herzschlag</b><small></small></button>
+    <button id="weltkraft" hidden><span class="fill"></span><span class="wk-ico"></span><b></b><small></small></button>
+    <div id="wurmbox" hidden><button class="wb-go"><span class="fill"></span><span class="wb-ico"></span><b></b><small></small></button><button class="wb-feed">Futter</button></div>
+  </div>
   <aside id="side">
     <button id="sidetoggle" aria-label="Upgrades ein- oder ausklappen">Upgrades</button>
     <div id="sidebody">

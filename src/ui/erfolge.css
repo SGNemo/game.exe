@@ -1,0 +1,19 @@
+/* Erfolge der schlanken Fassung (ui/erfolge.ts) */
+#panel .erfstand { margin: 0 0 12px; color: var(--dim); font-size: 16px; }
+#panel .erfstand b { color: var(--ore); }
+.erfliste { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.erfliste li { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 8px 10px; background: var(--track); border: 2px solid var(--line); border-left: 4px solid var(--line2); }
+.erfliste li.da { background: #1e1233; border-left-color: var(--c); }
+.erfliste li > i { flex: none; width: 64px; height: 64px; display: grid; place-items: center; overflow: hidden; background: #120c1c; border: 2px solid var(--line); }
+.erfliste li.da > i { border-color: var(--c); }
+.erfliste li > i canvas { display: block; image-rendering: pixelated; }
+/* noch offen: Bild nur gedämpft, man erkennt trotzdem, worum es geht */
+.erfliste li:not(.da) > i canvas { filter: grayscale(1) brightness(.5); }
+.erfliste li > div { flex: 1; min-width: 0; }
+#panel .erfliste b { display: block; font: 16px 'Pixelify Sans', sans-serif; color: var(--dim); }
+#panel .erfliste .da b { color: var(--ink); }
+#panel .erfliste p { margin: 2px 0 4px; font-size: 14px; line-height: 1.25; color: var(--dim); }
+#panel .erfliste small { font-size: 13px; color: var(--dim); }
+#panel .erfliste .da small { color: var(--c); }
+.erfbar { display: inline-block; vertical-align: middle; width: 110px; height: 8px; margin-right: 8px; background: #120c1c; border: 1px solid var(--line2); }
+.erfbar i { display: block; height: 100%; background: var(--c); }

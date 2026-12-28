@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Krümelbruch</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; background: #140c22; color: #efe6d2; font: 20px/1.5 monospace; text-align: center; padding: 20px; box-sizing: border-box; }
+  main { max-width: 34em; }
+  button { font: inherit; padding: 12px 20px; background: #3a2756; color: #ffd98a; border: 3px solid #0b0614; cursor: pointer; }
+</style>
+<main>
+  <h1>Krümelbruch</h1>
+  <p>Das Spiel gibt es hier nicht mehr im Browser.</p>
+  <div id="da" hidden>
+    <p>Dein Spielstand ist noch da. Speichere ihn als Datei und lade ihn in der Desktop-Version: Hauptmenü, „Spielstand übertragen“.</p>
+    <button>Spielstand speichern</button>
+  </div>
+</main>
+<script>
+  // der rohe Spielstand; readTransfer() in src/savefile.ts liest ihn auch ohne Kopf
+  const roh = localStorage.getItem('kruemelbruch-save');
+  let stand = null;
+  try { stand = JSON.parse(roh); } catch { /* kein lesbarer Stand */ }
+  if (stand) {
+    document.getElementById('da').hidden = false;
+    document.querySelector('button').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([roh], { type: 'application/json' }));
+      a.download = 'kruemelbruch-spielstand.kruemel';
+      a.click();
+    };
+  }
+</script>
+</html>

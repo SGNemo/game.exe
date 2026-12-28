@@ -1,0 +1,18 @@
+/* Ende der Demo (ui/demoende.ts): gemalte Szene, drei Namen, Kasten unten. Nur weiches Ein- und Ausblenden. */
+#demoende { position: fixed; inset: 0; z-index: 60; background: #07040d; opacity: 0; transition: opacity .7s ease; overflow: hidden; }
+#demoende.on { opacity: 1; }
+#demoende:not(.on) { pointer-events: none; }
+#demoende canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+#demoende .de-lab { position: absolute; left: 0; top: 0; width: calc(190px * var(--ui)); text-align: center; opacity: 0; text-shadow: 0 2px 0 #07040d, 2px 0 0 #07040d, -2px 0 0 #07040d, 0 -2px 0 #07040d; }
+#demoende .de-lab b { display: block; font: calc(16px * var(--ui)) Silkscreen, monospace; color: #fff2c8; }
+#demoende .de-lab small { font: calc(14px * var(--ui)) 'Pixelify Sans', sans-serif; color: var(--dim); }
+#demoende .de-skip { position: absolute; top: calc(16px * var(--ui)); right: calc(16px * var(--ui)); font: calc(12px * var(--ui)) Silkscreen, monospace; padding: calc(8px * var(--ui)) calc(12px * var(--ui)); }
+#demoende.end .de-skip { visibility: hidden; }
+#demoende .de-box { position: absolute; left: 50%; bottom: calc(20px * var(--ui)); width: min(calc(520px * var(--ui)), 94vw); transform: translateX(-50%); padding: calc(12px * var(--ui)) calc(16px * var(--ui)); text-align: center; opacity: 0; visibility: hidden; transition: opacity .8s ease .2s; }
+#demoende.end .de-box { opacity: 1; visibility: visible; }
+#demoende h2 { margin: 0 0 calc(8px * var(--ui)); font: calc(24px * var(--ui)) Silkscreen, monospace; color: var(--ore); }
+#demoende p, #demoende .de-lab small { text-wrap: balance; }
+#demoende .de-lab small { display: block; }
+#demoende p { margin: 0 0 calc(4px * var(--ui)); font: calc(16px * var(--ui))/1.3 'Pixelify Sans', sans-serif; }
+#demoende .de-go { display: block; margin: calc(12px * var(--ui)) auto calc(8px * var(--ui)); font: calc(16px * var(--ui)) Silkscreen, monospace; padding: calc(8px * var(--ui)) calc(20px * var(--ui)); }
+#demoende .de-box small { font: calc(14px * var(--ui)) 'Pixelify Sans', sans-serif; color: var(--dim); }

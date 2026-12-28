@@ -785,7 +785,8 @@ STYLE = {
     "e": ("round", ("pale", "pale_lo", "pale_hi"), ("roof", "roof_lo", "roof_hi"), "wood", "gold"),
     "f": ("stone", ("stone", "stone_lo", "stone_hi"), ("stone_lo", "stone_dk", "stone_hi"), "roof_lo", "violet_hi"),
     "g": ("logs", ("toast_lo", "wood", "toast"), ("gold", "gold_lo", "gold_hi"), "wood_lo", "clay"),
-    "h": ("tower", ("pearl", "pearl_lo", "white"), ("teal", "teal_lo", "teal_hi"), "teal_lo", "pink"),
+    # Runde 32: Zwiebelkuppel in gedecktem Dachgrün statt grellem Türkis (Wunsch der Person: Häuser stimmig)
+    "h": ("tower", ("pearl", "pearl_lo", "white"), ("roof2", "roof2_lo", "roof2_hi"), "roof2_lo", "pink"),
 }
 
 
@@ -939,6 +940,9 @@ def house_roof(st, dark):
             r = 6.5 * math.sin(min(math.pi, (y - 1) / 13 * math.pi)) + 0.5
             R(img, round(15.5 - r), y, round(15.5 + r), y, b)
             px(img, round(15.5 - r), y, hi); px(img, round(15.5 + r), y, lo)
+            if y % 3 == 0:  # Schindel-Reihen
+                for x in range(round(15.5 - r) + 1, round(15.5 + r), 2):
+                    px(img, x, y, lo)
         R(img, 9, 15, 22, 15, "pearl_lo")
         vline(img, 15, 0, 2, "gold"); px(img, 16, 1, "gold_hi")
         return _finish(img)

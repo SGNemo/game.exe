@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newState } from '../src/state';
-import { SCENARIOS, parseScenario, scenarioReached, SCENARIO_BY_ID } from '../src/data/scenarios';
+import { SCENARIOS, parseScenario, scenarioPassed, scenarioReached, SCENARIO_BY_ID } from '../src/data/scenarios';
 import { kernDepth } from '../src/data/progress';
 
 describe('Test-Szenarien (Balancing)', () => {
@@ -30,6 +30,21 @@ describe('Test-Szenarien (Balancing)', () => {
   });
 
   it('Szenarien kommen in Spiel-Reihenfolge (ein Bot-Lauf speichert sie nacheinander)', () => {
-    for (let i = 1; i < SCENARIOS.length - 1; i++) expect(SCENARIOS[i].kern).toBeGreaterThanOrEqual(SCENARIOS[i - 1].kern);
+    const lauf = SCENARIOS.filter(x => x.id !== 'end' && !x.welt); // das Endgame und die Zeit nach dem Weltenbruch zählen anders
+    for (let i = 1; i < lauf.length; i++) expect(lauf[i].kern).toBeGreaterThanOrEqual(lauf[i - 1].kern);
+  });
+
+  it('nach dem Weltenbruch: eigenes Szenario, die anderen gelten als vorbei', () => {
+    const s = newState();
+    s.kern.count = 5; s.run.maxDepth = 65;
+    expect(scenarioReached(s, SCENARIO_BY_ID.welt1)).toBe(false);
+    expect(scenarioPassed(s, SCENARIO_BY_ID.welt1)).toBe(false);
+    expect(scenarioPassed(s, SCENARIO_BY_ID.late2)).toBe(true);
+    s.welt = { ...(s.welt ?? {}), n: 1 } as typeof s.welt;
+    expect(scenarioReached(s, SCENARIO_BY_ID.welt1)).toBe(true);
+    s.kern.count = 2;
+    expect(scenarioReached(s, SCENARIO_BY_ID.late2)).toBe(false);
+    s.welt!.n = 2;
+    expect(scenarioPassed(s, SCENARIO_BY_ID.welt1)).toBe(true);
   });
 });

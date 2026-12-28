@@ -1,0 +1,90 @@
+/* Runde 34: Boni-Wahl. Pixel-Karten, ruhige Farben, Seltenheit nur als Rahmen/Streifen, kein Blinken. Fenster skaliert mit --ui. */
+#panel.boonpanel { max-width: 1060px; }
+#panel .bsub { color: var(--dim); margin: 2px 0 12px; font-size: 16px; }
+#panel .bsub b { color: #ffe08a; font-weight: normal; }
+.bcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 6px 0 10px; }
+#panel .bcard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 12px 12px; min-height: 300px;
+  background: linear-gradient(#24163a, #170e26); border: 2px solid var(--rc, #8a7a9a); box-shadow: inset 0 0 0 2px #0e0818, 4px 4px 0 #0b0614;
+  color: var(--ink); font: inherit; text-align: center; cursor: pointer; position: relative;
+  transition: transform .15s ease-out, box-shadow .15s ease-out, opacity .3s; animation: bdeal .35s ease-out backwards; animation-delay: calc(var(--i) * 90ms); }
+#panel .bcard:hover, #panel .bcard:focus-visible { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #0e0818, 4px 10px 0 #0b0614, 0 0 22px var(--rg, rgba(200, 180, 255, .18)); }
+#panel .bcard b { font: 20px Silkscreen, monospace; color: #fff3c8; text-shadow: 2px 2px 0 #000; line-height: 1.15; }
+#panel .bcard .btxt { font-size: 16px; line-height: 1.35; color: var(--ink); flex: 1; }
+#panel .bcard .bkind { font-size: 13px; color: var(--dim); }
+#panel .bcard .brar { align-self: stretch; font: 12px Silkscreen, monospace; color: var(--rc); border-bottom: 1px solid #3a2a55; padding-bottom: 4px; letter-spacing: 1px; }
+.bpic { display: inline-block; width: 84px; height: 84px; background: radial-gradient(circle, rgba(255, 220, 150, .10), transparent 68%); }
+.bpic canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.bpic.sm { width: 28px; height: 28px; background: none; vertical-align: middle; margin-right: 6px; }
+.r-normal { --rc: #a898b8; --rg: rgba(200, 190, 220, .16); }
+.r-selten { --rc: #7ab0ff; --rg: rgba(122, 176, 255, .22); }
+.r-besonders { --rc: #ffcf6a; --rg: rgba(255, 207, 106, .25); }
+#panel .bcard.r-besonders { background: linear-gradient(#2e1d32, #1a1020); }
+/* Runde 46: Wendepunkte (verändern den Lauf sichtbar), warmes Rosa wie Mythisch, ruhig */
+.r-wende { --rc: #ff9ad5; --rg: rgba(255, 154, 213, .26); }
+#panel .bcard.r-wende { background: linear-gradient(#34183a, #1c0e24); }
+.btag.wende { color: #ffb8e2; }
+.bcn { display: inline-flex; flex-direction: column; }
+#panel .bgain { display: block; font-size: 12px; color: #c4ee9a; }
+.btheme .bgain { margin-top: 2px; }
+#panel .bcard.picked { transform: translateY(-10px) scale(1.04); box-shadow: inset 0 0 0 2px #0e0818, 0 0 30px var(--rg); }
+#panel .bcard.gone { opacity: .25; transform: scale(.96); pointer-events: none; }
+.bres { min-height: 34px; text-align: center; font-size: 18px; color: var(--ink); opacity: 0; transition: opacity .25s; }
+.bres.show { opacity: 1; }
+#panel .bres b { color: #ffe08a; font: 20px Silkscreen, monospace; }
+#panel.boonpanel h3 { margin: 6px 0 6px; font-size: 16px; color: var(--dim); }
+.bhave { display: flex; flex-wrap: wrap; gap: 6px; }
+.bchip { display: inline-flex; align-items: center; padding: 3px 8px 3px 4px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid var(--rc); font-size: 14px; }
+.bchip em { font-style: normal; color: var(--dim); margin-left: 4px; font-size: 12px; }
+#panel .bnone, #panel .bfoot { color: var(--dim); font-size: 14px; }
+#btn-boon .ico canvas { width: 28px; height: 28px; image-rendering: pixelated; display: block; }
+#btn-boon em { background: #ffe08a; }
+#btn-boon.waiting { border-color: #ffcf6a; animation: bbreath 2.6s ease-in-out infinite; }
+@keyframes bdeal { from { transform: translateY(18px) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bbreath { 0%, 100% { box-shadow: 0 0 0 rgba(255, 207, 106, 0); } 50% { box-shadow: 0 0 14px rgba(255, 207, 106, .45); } }
+@media (prefers-reduced-motion: reduce) { #panel .bcard { animation: none; } #btn-boon.waiting { animation: none; } }
+/* Runde 37: Haken- und Zonen-Boni */
+.btag { display: block; margin-top: 4px; font-size: 12px; }
+.btag.haken { color: #ff9a7a; }
+.btag.zone { color: #8fd3ff; }
+.bcard.haken { border-style: dashed; }
+/* Runde 36: Sets und Auto-Schalter */
+.bcards.four { grid-template-columns: repeat(4, 1fr); }
+.bset { display: block; margin-top: 4px; font-size: 12px; color: #d9a8ff; border-top: 1px dashed #3a2a55; padding-top: 3px; }
+.bset.full { color: #ff9ad5; }
+.bset.done { color: #8fd16a; }
+.bsets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; margin-bottom: 8px; }
+.bsetrow { background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid #6a4a8a; padding: 4px 8px; font-size: 14px; }
+.bsetrow.done { border-left-color: #8fd16a; }
+.bsetrow em { font-style: normal; color: var(--dim); font-size: 12px; }
+.bsetids { display: block; font-size: 12px; color: var(--dim); }
+.bsetids .on { color: #fff3c8; }
+.bsettxt { display: block; font-size: 13px; color: #d9c8ef; }
+.bsetrow.done .bsettxt { color: #b8f09a; }
+.bauto { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; cursor: pointer; }
+.bauto small { color: var(--dim); font-size: 13px; }
+.bauto input { width: 18px; height: 18px; accent-color: #c58aff; }
+@media (max-width: 900px) { .bcards, .bcards.four, .bsets { grid-template-columns: 1fr; } #panel .bcard { min-height: 0; } }
+
+/* Runde 43: Lauf-Themen */
+.tcard { --rc: var(--tc); border-color: var(--tc) !important; }
+.tcard .brar { color: var(--tc); }
+.btheme { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; padding: 4px 8px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid var(--tc); font-size: 14px; }
+.btheme b { color: var(--tc); }
+.btheme span:last-child { color: #d9c8ef; }
+
+/* Runde 47: schwere Themen (früher Lauf-Herausforderungen) als vierte Karte, Sammlung im Boni-Fenster */
+.hslot { display: flex; flex-direction: column; gap: 8px; }
+#panel .hslot .bcard { flex: 1; width: 100%; background: linear-gradient(#331a26, #1c0e1c); }
+.hslot .hswap { align-self: center; }
+.hslot .hswap.gone { visibility: hidden; }
+#panel .bcard .hrw { color: #9fe3a0; }
+.hstars { font-size: 16px; letter-spacing: 2px; color: #4a3a5e; }
+.hstars i { font-style: normal; color: #ffd04d; }
+.hsum { color: var(--dim); font-size: 14px; }
+.hlist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 6px 0; }
+.hrow { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 6px; align-items: center; padding: 6px 8px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid #6a5a7a; }
+.hrow.on { border-left-color: #ff8a4a; }
+.hrow b { font-weight: normal; color: #fff3c8; }
+.hrow small { grid-column: 2 / -1; font-size: 13px; color: var(--dim); }
+.btheme .hgive { margin-left: auto; }
+@media (max-width: 900px) { .hlist { grid-template-columns: 1fr; } }

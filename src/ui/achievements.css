@@ -34,8 +34,8 @@
 @keyframes achic { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
 .achpop .tx { display: grid; gap: 2px; }
 .achpop .tx small { font: 12px Silkscreen, monospace; color: var(--c); letter-spacing: 1px; }
-.achpop .tx b { font: 22px Silkscreen, monospace; color: #fff; text-shadow: 2px 2px 0 #000, 0 0 10px var(--c); }
-.achpop .tx span { font: 14px Tiny5, 'Pixelify Sans', sans-serif; color: #e8e2f2; }
+.achpop .tx b { font: 24px Silkscreen, monospace; color: #fff; text-shadow: 2px 2px 0 #000, 0 0 10px var(--c); }
+.achpop .tx span { font: 12px Tiny5, 'Pixelify Sans', sans-serif; color: #e8e2f2; }
 .achpop .gm { display: flex; align-items: center; gap: 4px; font: 24px Silkscreen, monospace; color: #bff4ff; text-shadow: 2px 2px 0 #000; }
 .achpop .gm b { min-width: 2.2em; }
 /* Glanz, der über die Karte streicht */
@@ -60,36 +60,36 @@
 #panel:has(.achhead) { width: min(980px, calc((100vw - 32px) / var(--ui))); }
 .achhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 36px; }
 .achhead .achcount { color: var(--dim); font-size: 16px; }
-.gembank { display: flex; align-items: center; gap: 6px; font: 22px Silkscreen, monospace; color: #bff4ff; background: #0c2234; border: 2px solid #3aa8e0; padding: 4px 10px; clip-path: var(--notch); }
+.gembank { display: flex; align-items: center; gap: 6px; font: 24px Silkscreen, monospace; color: #bff4ff; background: #0c2234; border: 2px solid #3aa8e0; padding: 4px 10px; clip-path: var(--notch); }
 .gembank small { font-size: 12px; color: #7ac0e0; }
 .achbar { height: 8px; background: #000; border: 2px solid var(--line); margin: 8px 0; }
-.achbar i { display: block; height: 100%; background: linear-gradient(90deg, #d08a50, #ffd04d, #7af0e0, #b8a0ff); }
+.achbar i { display: block; height: 100%; background: var(--stripe) var(--c-full); }
 .achtabs { display: flex; gap: 6px; margin: 6px 0 4px; }
-.achtabs button { font: 14px Silkscreen, monospace; padding: 6px 14px; }
-.achtabs button.on { background: var(--line2); color: #fff; }
+.achtabs button { font: 12px Silkscreen, monospace; padding: 6px 14px; }
+.achtabs button.on { border-color: var(--neon); background: var(--sel); color: #fff; box-shadow: var(--sel-shadow); }
 .achnote { font-size: 13px; }
 #panel h3.cat { display: flex; align-items: center; gap: 6px; }
 #panel h3.cat small, #panel h3 small { color: var(--dim); font-size: 12px; }
 .achs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
 .ach { position: relative; display: grid; gap: 3px; padding: 8px 10px; background: #120a20; border: 2px solid var(--line); border-left: 6px solid var(--c); opacity: .78; }
-.ach.got { opacity: 1; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, #120a20), #120a20); box-shadow: 0 0 10px -4px var(--c); }
+.ach.got { opacity: 1; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, #120a20), #120a20); }
 .ach.secret { opacity: .5; border-left-color: #555; }
 .ach .tier { font: 12px Silkscreen, monospace; color: var(--c); }
-.ach b { font: 14px Silkscreen, monospace; color: #fff; }
+.ach b { font: 12px Silkscreen, monospace; color: #fff; }
 .ach small { font-size: 13px; color: var(--dim); }
 .ach .ok { font: 12px Silkscreen, monospace; color: var(--ok); }
 .ach .rw { position: absolute; right: 8px; top: 6px; font: 12px Silkscreen, monospace; color: #bff4ff; display: flex; align-items: center; }
 .ach .pbar { position: relative; display: block; height: 14px; background: #000; border: 1px solid var(--line); }
-.ach .pbar i { display: block; height: 100%; background: var(--c); opacity: .75; }
+.ach .pbar i { display: block; height: 100%; background: var(--stripe) var(--c); opacity: .75; }
 .ach .pbar em { position: absolute; inset: 0; font: 10px/14px Silkscreen, monospace; font-style: normal; text-align: center; color: #fff; text-shadow: 1px 1px 0 #000; }
 
 .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .shop.titles { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .shop .item { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 8px; background: #120a20; border: 2px solid var(--line); }
-.shop .item.active { border-color: #7af0ff; box-shadow: 0 0 12px -3px #7af0ff; }
-.shop .item b { font: 13px Silkscreen, monospace; }
+.shop .item.active { border-color: var(--neon); background: var(--sel); }
+.shop .item b { font: 12px Silkscreen, monospace; }
 .shop .item small { font-size: 12px; color: var(--dim); }
-.shop .item button { display: inline-flex; align-items: center; gap: 2px; font: 13px Silkscreen, monospace; padding: 4px 12px; }
+.shop .item button { display: inline-flex; align-items: center; gap: 2px; font: 12px Silkscreen, monospace; padding: 4px 12px; }
 .shop .item button.on { background: #12304a; color: #bff4ff; }
 .shop .pv { height: 64px; display: grid; place-items: center; }
 .shop .pv canvas { image-rendering: pixelated; }
@@ -99,15 +99,15 @@
 
 /* 0.10.x: Gem-Truhe, Truhen-Dinge, Glanz-Titel */
 .gemchest { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; margin: 6px 0 12px;
-  background: linear-gradient(90deg, #2a1440, #120a20); border: 2px solid #c77dff; box-shadow: 0 0 14px -4px #c77dff; }
+  background: linear-gradient(90deg, #2a1440, #120a20); border: 2px solid #c77dff; }
 .gemchest .cimg { width: 72px; height: 72px; display: grid; place-items: center; }
 .gemchest .cimg canvas { image-rendering: pixelated; }
-.gemchest b { font: 15px Silkscreen, monospace; color: #ffd04d; display: block; }
+.gemchest b { font: 16px Silkscreen, monospace; color: #ffd04d; display: block; }
 .gemchest small { font-size: 12px; color: var(--dim); display: block; }
-.gemchest em { display: block; font: 13px Silkscreen, monospace; font-style: normal; margin-top: 4px; }
+.gemchest em { display: block; font: 12px Silkscreen, monospace; font-style: normal; margin-top: 4px; }
 .gemchest em.new { color: #8af07a; animation: chestpop .5s ease-out; }
 .gemchest em.dupe { color: #ffb36a; }
-.gemchest button { display: inline-flex; align-items: center; gap: 2px; font: 15px Silkscreen, monospace; padding: 8px 16px; }
+.gemchest button { display: inline-flex; align-items: center; gap: 2px; font: 16px Silkscreen, monospace; padding: 8px 16px; }
 @keyframes chestpop { from { transform: scale(1.4); } to { transform: scale(1); } }
 .shop .item.chest { border-style: dashed; border-color: #c77dff; }
 .shop .sw.dots { background: #0b0714; justify-content: space-around; align-items: center; }

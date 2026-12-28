@@ -19,6 +19,7 @@ import { FX } from './fx';
 import { RectBatch } from './batch';
 import { canKernbruch, kernDepth } from '../data/progress';
 import { outlined } from './label';
+import { dripSpots, dripWidth, rootFade } from './hoehlewand';
 
 /** Höhlen mit ferner Kulisse (Ids aus CAVES in scenery.ts). */
 export const VISTA_STYLES = ['asche', 'urfeuer', 'leere'] as const;
@@ -38,6 +39,11 @@ export function tileVariant(style: VistaStyle, tx: number, ty: number): number {
   return Math.floor(h3(tx, ty, 300 + VISTA_STYLES.indexOf(style) * 7) * VARIANTS) % VARIANTS;
 }
 
+/** Seitlicher Versatz einer Kachel-Reihe (Pixel, 0..TILE_W). Rein, fest je Reihe. */
+export function rowShift(style: VistaStyle, ty: number): number {
+  return Math.floor(h3(ty, 17, 310 + VISTA_STYLES.indexOf(style) * 7) * TILE_W);
+}
+
 /** Zeile der Kern-Naht im Feld (erste Zeile, deren Tiefe die Kern-Tiefe erreicht) oder -1. Rein. */
 export function kernRow(depth0: number, span: number, rows: number, kd: number): number {
   if (kd < depth0 || kd >= depth0 + span) return -1;
@@ -48,7 +54,9 @@ export function kernRow(depth0: number, span: number, rows: number, kd: number):
 /** Ablauf des Kernbruch-Moments (Sekunden). Rein, damit testbar. */
 export const BREAK_CHARGE = 1.8, BREAK_WHITE = 0.7, BREAK_FADE = 1.8;
 export const BREAK_PEAK = BREAK_CHARGE + BREAK_WHITE, BREAK_END = BREAK_PEAK + BREAK_FADE;
-/** Helligkeit der Überblendung (0..1) zur Zeit T: steigt weich an, bleibt kurz, klingt weich ab. */
+/** Höchste Deckkraft des warmen Dunkels bzw. des goldenen Kern-Scheins in der Überblendung. */
+export const BREAK_DARK = 0.94, BREAK_CORE = 0.32;
+/** Stärke der Überblendung (0..1) zur Zeit T: steigt weich an, bleibt kurz, klingt weich ab. */
 export function breakWhite(T: number): number {
   if (T < BREAK_CHARGE) return 0;
   if (T < BREAK_PEAK) { const p = (T - BREAK_CHARGE) / BREAK_WHITE; return p * p * (3 - 2 * p); }
@@ -73,6 +81,15 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
 }
 function px(x: Ctx, c: string, a: number, X: number, Y: number, w = 1, h = 1) { x.fillStyle = `rgba(${c},${a})`; x.fillRect(Math.round(X), Math.round(Y), w, h); }
 
+/**
+ * Deckkraft des Dünenkörpers in Kachel-Zeile y, wenn der Kamm bei `top` liegt: am Kamm voll, nach unten
+ * immer dünner bis 0 an der Unterkante (Dunst in den Tälern). Rein.
+ */
+export function duneFade(y: number, top: number): number {
+  const p = Math.max(0, Math.min(1, (y - top) / Math.max(1, TILE_H - top)));
+  return 1 - p ** 1.4;
+}
+
 /** Aschefeld: Dünen-Kamm (trifft an den Kachelrändern immer dieselbe Höhe), tote Bäume, Ruinen, Glutrisse. */
 function paintAsche(x: Ctx, v: number) {
   const W = TILE_W, H = TILE_H, r = (k: number) => h3(v, k, 811);
@@ -84,14 +101,17 @@ function paintAsche(x: Ctx, v: number) {
   };
   for (let X = 0; X < W; X++) {
     const top = ridge(X);
-    px(x, '24,17,21', 0.92, X, top, 1, H - top);
+    // Runde 22: der Dünenkörper verblasst nach unten im Dunst. Unten und oben ist die Kachel dann fast leer,
+    // so stoßen zwei Kacheln übereinander ohne gerade Kante aneinander (vorher waagerechte Streifen).
+    for (let Y = top; Y < H; Y++) px(x, '24,17,21', 0.92 * duneFade(Y, top), X, Y, 1, 1);
     px(x, '120,108,116', 0.75, X, top, 1, 1);
     if ((X * 7 + v * 3) % 11 === 0) px(x, '160,150,156', 0.5, X, top + 1, 1, 1);
     // Asche-Flecken im Dünenkörper
-    if (h3(X, v, 812) < 0.08) px(x, '70,60,66', 0.7, X, top + 4 + Math.floor(h3(X, v, 813) * (H - top - 6)), 2, 1);
+    if (h3(X, v, 812) < 0.08) { const Y = top + 4 + Math.floor(h3(X, v, 813) * (H - top - 6)); px(x, '70,60,66', 0.7 * duneFade(Y, top), X, Y, 2, 1); }
   }
   // Glutrisse im Dünenkörper
-  for (let k = 0; k < 3 + v % 2; k++) {
+  // Runde 35: nur jede zweite Variante mit Glutrissen, weniger je Kachel (vorher Riss-Wellen im festen Takt)
+  for (let k = 0; k < (v % 2 ? 2 : 0); k++) {
     let X = 16 + Math.floor(r(20 + k) * (W - 32)), Y = ridge(X) + 8 + Math.floor(r(30 + k) * 20);
     const len = 10 + Math.floor(r(40 + k) * 16);
     for (let s = 0; s < len; s++) {
@@ -125,10 +145,16 @@ function paintAsche(x: Ctx, v: number) {
   }
 }
 
+/** Über so viele Pixel blendet der Fuß der Basalt-Spitzen ein. */
+const SPIKE_FOOT = 22;
+
 /** Urfeuer: Basalt-Spitzen mit glühendem Rand, Lavafall mit Becken, Glut im Boden. */
-function paintUrfeuer(x: Ctx, v: number) {
+function paintUrfeuer(x: Ctx, v: number, cave = false) {
   const W = TILE_W, H = TILE_H, r = (k: number) => h3(v, k, 821);
-  for (let k = 0; k < 4; k++) px(x, '255,80,40', 0.05 + k * 0.02, 0, H - 40 + k * 10, W, 10);
+  // Runde 51: Basalt-Tropfsteine an der Decke, damit es Höhle ist und keine Bergkette vor rotem Himmel
+  if (cave) hangDrips(x, v, 4, 14, 38, 1890, '34,8,10', '150,50,30', '20,4,6', '255,110,50');
+  // Glutschein über dem Boden: in der Mitte am stärksten, an der Unterkante 0 (keine Kante zur nächsten Kachel)
+  for (let k = 0; k < 8; k++) px(x, '255,80,40', 0.1 * Math.sin(((k + 0.5) / 8) * Math.PI), 0, H - 40 + k * 5, W, 5);
   // Basalt-Spitzen
   const n = 3 + (v % 2);
   for (let k = 0; k < n; k++) {
@@ -136,9 +162,11 @@ function paintUrfeuer(x: Ctx, v: number) {
     for (let j = 0; j < Hs; j++) {
       const ww = Math.max(1, Math.round(w * (1 - j / Hs) ** 0.8));
       const xx = X + Math.round((w - ww) / 2 + Math.sin(j * 0.09 + k) * 1.5);
-      px(x, '38,8,10', 0.95, xx, H - 1 - j, ww, 1);
-      px(x, '255,110,50', 0.55 - 0.3 * (j / Hs), xx + ww, H - 1 - j, 1, 1);
-      if (j % 9 === 4) px(x, '90,22,20', 0.9, xx + 1, H - 1 - j, Math.max(1, ww - 2), 1);
+      // Runde 22: Fuß der Spitzen verblasst im Glutdunst, sonst endet jede Kachel-Reihe an einer geraden Linie
+      const foot = Math.min(1, (j + 1) / SPIKE_FOOT);
+      px(x, '38,8,10', 0.95 * foot, xx, H - 1 - j, ww, 1);
+      px(x, '255,110,50', (0.55 - 0.3 * (j / Hs)) * foot, xx + ww, H - 1 - j, 1, 1);
+      if (j % 9 === 4) px(x, '90,22,20', 0.9 * foot, xx + 1, H - 1 - j, Math.max(1, ww - 2), 1);
     }
   }
   // Lavafall (drei von vier Varianten): Spalte oben, Strahl, Becken unten
@@ -184,6 +212,77 @@ function paintLeere(x: Ctx, v: number) {
   }
 }
 
+// ---------- Runde 51: Höhle statt Landschaft (Wunsch der Person: keine Berge und Bäume in der Mine) ----------
+
+/** Hängende Tropfsteine von der Kachel-Oberkante: Ansatz blendet ein, linke Kante hell, Spitze evtl. mit Glut/Kristall. */
+function hangDrips(x: Ctx, v: number, n: number, minL: number, maxL: number, salt: number, body: string, edge: string, shade: string, tip?: string) {
+  for (const [X, w, len] of dripSpots(v, n, TILE_W, minL, maxL, salt, h3)) {
+    for (let j = 0; j < len; j++) {
+      const ww = dripWidth(w, len, j), xx = X - (ww >> 1) + Math.round(Math.sin(j * 0.15 + X) * 0.6), f = rootFade(j);
+      px(x, body, 0.95 * f, xx, j, ww, 1);
+      px(x, edge, 0.6 * f, xx, j, 1, 1);
+      if (ww > 2) px(x, shade, 0.7 * f, xx + ww - 1, j, 1, 1);
+      if (ww > 3 && j % 7 === 3) px(x, shade, 0.5 * f, xx + 1, j, ww - 2, 1);
+    }
+    if (tip) { px(x, tip, 0.55, X, len, 1, 2); }
+  }
+}
+
+/** Kegel vom Kachel-Boden (Tropfstein, Aschekegel): Fuß blendet im Dunst aus. */
+function standDrips(x: Ctx, v: number, n: number, minL: number, maxL: number, salt: number, body: string, edge: string, shade: string) {
+  for (const [X, w0, len] of dripSpots(v, n, TILE_W, minL, maxL, salt, h3)) {
+    const w = w0 + 3;
+    for (let j = 0; j < len; j++) {
+      const ww = dripWidth(w, len, j), xx = X - (ww >> 1), f = rootFade(j);
+      px(x, body, 0.9 * f, xx, TILE_H - 1 - j, ww, 1);
+      px(x, edge, 0.4 * f, xx, TILE_H - 1 - j, 1, 1);
+      if (ww > 2) px(x, shade, 0.6 * f, xx + ww - 1, TILE_H - 1 - j, 1, 1);
+    }
+  }
+}
+
+/** Gesteins-Schichten: wellige Bänder quer durch die Kachel (gleiche Höhe am linken und rechten Rand), weit weg vom oberen/unteren Rand. */
+function strata(x: Ctx, v: number, salt: number, light: string, dark: string, n: number) {
+  for (let k = 0; k < n; k++) {
+    const y0 = 34 + k * Math.floor(76 / n) + Math.floor(h3(v, k, salt) * 10), amp = 2 + h3(v, k, salt + 1) * 4, ph = h3(v, k, salt + 2) * 6.28;
+    const th = 2 + Math.floor(h3(v, k, salt + 3) * 3);
+    for (let X = 0; X < TILE_W; X++) {
+      const Y = Math.round(y0 + Math.sin((X / TILE_W) * Math.PI * 2 + ph) * amp + Math.sin((X / TILE_W) * Math.PI * 6 + ph * 2) * 1.2);
+      if (h3(X >> 3, k + v * 7, salt + 4) < 0.18) continue; // Band reißt stückweise ab
+      px(x, light, 0.22, X, Y, 1, 1);
+      px(x, dark, 0.3, X, Y + 1, 1, th);
+    }
+  }
+}
+
+/** Aschefeld als Höhle: dunkle Decke mit Tropfsteinen, Aschekegel am Boden, Ascheschichten, wenige Glutrisse. */
+function paintAscheHoehle(x: Ctx, v: number) {
+  const W = TILE_W, r = (k: number) => h3(v, k, 811);
+  strata(x, v, 1811, '120,104,112', '26,19,23', 3);
+  hangDrips(x, v, 5, 24, 62, 1820, '24,17,21', '110,96,104', '14,9,12', '255,120,50');
+  standDrips(x, v, 3, 18, 44, 1830, '28,20,24', '120,104,112', '16,11,14');
+  // Asche-Flecken
+  for (let k = 0; k < 18; k++) px(x, '70,60,66', 0.5, Math.floor(h3(k, v, 1840) * W), 24 + Math.floor(h3(k, v, 1841) * 96), 2, 1);
+  // Glutriss in jeder zweiten Variante
+  if (v % 2) {
+    let X = 16 + Math.floor(r(20) * (W - 48)), Y = 70 + Math.floor(r(30) * 24);
+    for (let s = 0; s < 18; s++) {
+      px(x, '255,110,40', 0.6, X, Y);
+      if (s % 4 === 1) px(x, '255,200,120', 0.7, X, Y);
+      X += 1; Y += h3(s, v, 814) < 0.5 ? 0 : h3(s, v, 815) < 0.5 ? -1 : 1;
+    }
+  }
+}
+
+/** Leere als Höhle: violetter Kristallfels, hängende Kristall-Tropfsteine, Kristallkegel am Boden, Schichten mit Glimmer (keine schwebenden Inseln mehr). */
+function paintLeereHoehle(x: Ctx, v: number) {
+  const W = TILE_W;
+  strata(x, v, 1851, '120,96,200', '22,14,44', 3);
+  hangDrips(x, v, 5, 22, 58, 1860, '30,20,62', '150,120,230', '16,10,36', '200,180,255');
+  standDrips(x, v, 3, 16, 40, 1870, '34,24,70', '160,130,240', '18,12,40');
+  for (let k = 0; k < 16; k++) px(x, '150,130,220', 0.35, Math.floor(h3(k, v, 1880) * W), 20 + Math.floor(h3(k, v, 1881) * 100), 1, 1);
+}
+
 /** Schwebende Inseln je Leere-Variante: [x, y, Breite]. Rein. */
 export function islandSpots(v: number): [number, number, number][] {
   const n = v === 3 ? 2 : 1, out: [number, number, number][] = [];
@@ -225,45 +324,83 @@ function paintPlanet(v: number): HTMLCanvasElement {
 /** Leuchtpunkte, die die Kulisse in die Licht-Ebene gibt (Welt-Koordinaten). */
 interface Lit { x: number; y: number; r: number; c: string; a: number }
 
+/** Weiche Mischung der vier Zellen um einen Punkt; ganz im Fels bleibt es sicher 0. Rein. */
+export function viewShare(ax: number, ay: number, a: number, b: number, c: number, d: number): number {
+  const v = (a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay;
+  return Math.max(0, (v - 0.5) * 2);
+}
+
+/** Sicherheits-Grenze: so hoch, dass auch weit rausgezoomt alle Lichter Platz haben (sonst wechseln sie beim Scrollen). */
+const LITS_MAX = 400;
+
 export class DeepVista {
-  private tiles = new Map<VistaStyle, HTMLCanvasElement[]>();
+  private tiles = new Map<string, HTMLCanvasElement[]>();
   private planets: HTMLCanvasElement[] = [];
   private lits: Lit[] = [];
-  /** Spielzeit, zu der `lits` gesammelt wurde (alte Lichter nicht weiterzeichnen). */
-  private litT = -1;
   /** Kernbruch-Moment: Startzeit (performance.now) oder 0. */
   private breakAt = 0;
 
   constructor(private g: Game) {}
 
+  /**
+   * Zu Beginn jedes Bildes (game.render): Lichter neu sammeln. Runde 49: nicht an der Spielzeit festmachen, denn steht
+   * das Spiel still (Kernbruch-Fenster, Intro), kamen sonst mit jedem Bild dieselben Lichter dazu und wurden immer greller.
+   */
+  begin() { this.lits.length = 0; }
+
+  /** Runde 51: Höhle statt Landschaft (`?hoehle=0` zum Vergleich). */
+  private get cave() { return this.g.scenery.caveOnly; }
+
   private tileSet(st: VistaStyle) {
-    let set = this.tiles.get(st);
+    const cave = this.cave, key = st + (cave ? '|h' : '');
+    let set = this.tiles.get(key);
     if (!set) {
       set = [];
       for (let v = 0; v < VARIANTS; v++) {
         const [c, x] = canvas(TILE_W, TILE_H);
-        if (st === 'asche') paintAsche(x, v); else if (st === 'urfeuer') paintUrfeuer(x, v); else paintLeere(x, v);
+        if (st === 'asche') (cave ? paintAscheHoehle : paintAsche)(x, v);
+        else if (st === 'urfeuer') paintUrfeuer(x, v, cave);
+        else (cave ? paintLeereHoehle : paintLeere)(x, v);
         set.push(c);
       }
-      this.tiles.set(st, set);
+      this.tiles.set(key, set);
     }
     return set;
   }
 
   /** Wird aus scenery.renderBack innerhalb des Clips einer Höhlen-Art aufgerufen (Rechteck = deren Umriss). */
-  paint(ctx: Ctx, caveId: string, bx: number, by: number, bw: number, bh: number) {
-    const g = this.g;
+  paint(out: Ctx, caveId: string, bx: number, by: number, bw: number, bh: number, soft?: HTMLCanvasElement) {
+    const g = this.g, f = g.field;
     if (g.headless || g.zoom < 0.5) return;
     const st = vistaStyleOf(caveId);
     if (!st) return;
-    if (this.litT !== g.time) { this.lits.length = 0; this.litT = g.time; }
-    const v = g.view, x0 = Math.max(bx, v.x0), y0 = Math.max(by, v.y0), x1 = Math.min(bx + bw, v.x1), y1 = Math.min(by + bh, v.y1);
+    const v = g.view;
+    let x0 = Math.max(bx, v.x0), y0 = Math.max(by, v.y0), x1 = Math.min(bx + bw, v.x1), y1 = Math.min(by + bh, v.y1);
+    if (soft) { x0 = Math.floor(Math.max(x0, f.left)); y0 = Math.floor(Math.max(y0, 0)); x1 = Math.ceil(Math.min(x1, f.left + f.width)); y1 = Math.ceil(Math.min(y1, f.height)); }
     if (x1 <= x0 || y1 <= y0) return;
-    const t = g.time;
-    // Grund-Stimmung: Farbverlauf über den sichtbaren Teil (kräftigere Farben als die alte Rückwand)
-    const gr = ctx.createLinearGradient(0, y0, 0, y1);
+    const t = g.time, lit0 = this.lits.length;
+    // Runde 48: mit weicher Fläche entsteht die Kulisse erst auf einer Zwischen-Leinwand (1 Pixel = 1 Welt-Pixel, wiederverwendet)
+    let ctx = out;
+    if (soft) {
+      const W = x1 - x0, H = y1 - y0;
+      if (!this.tmp) this.tmp = canvas(W, H);
+      const [c, x] = this.tmp;
+      if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      x.clearRect(0, 0, W, H);
+      x.setTransform(1, 0, 0, 1, -x0, -y0);
+      ctx = x;
+    }
+    // Grund-Stimmung: Farbverlauf über das Feld (Runde 48: vorher über den sichtbaren Teil, die Farben wanderten beim Scrollen mit)
+    const gr = ctx.createLinearGradient(0, 0, 0, f.height);
     // helle, dunstige Ferne hinter dunklen Umrissen: so wirkt die Kulisse groß und weit weg
-    if (st === 'asche') { gr.addColorStop(0, 'rgba(190,170,180,0.3)'); gr.addColorStop(0.5, 'rgba(210,140,120,0.3)'); gr.addColorStop(1, 'rgba(255,120,40,0.42)'); }
+    // Runde 51: in der Höhle dunkler und ohne helle Ferne (die las sich wie Himmel über einer Landschaft)
+    if (this.cave) {
+      if (st === 'asche') { gr.addColorStop(0, 'rgba(96,72,78,0.36)'); gr.addColorStop(0.6, 'rgba(130,74,56,0.32)'); gr.addColorStop(1, 'rgba(180,86,36,0.34)'); }
+      else if (st === 'urfeuer') { gr.addColorStop(0, 'rgba(120,28,22,0.32)'); gr.addColorStop(0.55, 'rgba(190,56,26,0.3)'); gr.addColorStop(1, 'rgba(230,110,40,0.36)'); }
+      else { gr.addColorStop(0, 'rgba(60,36,120,0.36)'); gr.addColorStop(0.5, 'rgba(76,40,140,0.3)'); gr.addColorStop(1, 'rgba(40,64,130,0.3)'); }
+    } else if (st === 'asche') { gr.addColorStop(0, 'rgba(190,170,180,0.3)'); gr.addColorStop(0.5, 'rgba(210,140,120,0.3)'); gr.addColorStop(1, 'rgba(255,120,40,0.42)'); }
     else if (st === 'urfeuer') { gr.addColorStop(0, 'rgba(200,40,30,0.3)'); gr.addColorStop(0.55, 'rgba(255,80,30,0.32)'); gr.addColorStop(1, 'rgba(255,170,60,0.42)'); }
     else { gr.addColorStop(0, 'rgba(60,30,140,0.4)'); gr.addColorStop(0.5, 'rgba(90,40,170,0.3)'); gr.addColorStop(1, 'rgba(40,90,170,0.35)'); }
     ctx.fillStyle = gr;
@@ -276,21 +413,56 @@ export class DeepVista {
     const set = this.tileSet(st), ox = g.camX * PAR, oy = g.camY * PAR;
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    const tx0 = Math.floor((x0 - ox) / TILE_W), tx1 = Math.floor((x1 - ox) / TILE_W), ty0 = Math.floor((y0 - oy) / TILE_H), ty1 = Math.floor((y1 - oy) / TILE_H);
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const vr = tileVariant(st, tx, ty), X = Math.round(ox + tx * TILE_W), Y = Math.round(oy + ty * TILE_H);
+    const ty0 = Math.floor((y0 - oy) / TILE_H), ty1 = Math.floor((y1 - oy) / TILE_H);
+    // Runde 22: jede Kachel-Reihe seitlich versetzt, sonst stehen alle Kacheln in einem sichtbaren Raster
+    for (let ty = ty0; ty <= ty1; ty++) {
+      const sx = ox + rowShift(st, ty), tx0 = Math.floor((x0 - sx) / TILE_W), tx1 = Math.floor((x1 - sx) / TILE_W);
+      for (let tx = tx0; tx <= tx1; tx++) {
+      const vr = tileVariant(st, tx, ty), X = Math.round(sx + tx * TILE_W), Y = Math.round(oy + ty * TILE_H);
       ctx.drawImage(set[vr], X, Y);
       this.animTile(st, vr, X, Y, tx, ty, t);
+      }
     }
     ctx.imageSmoothingEnabled = sm;
     // Schwebeteilchen über den sichtbaren Teil (fest je Index, wandern mit der Zeit)
     if (!g.fxLean) this.drift(st, x0, y0, x1, y1, t);
     BATCH.flush(ctx);
+    if (soft) {
+      const W = x1 - x0, H = y1 - y0, k = soft.width / f.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(soft, (x0 - f.left) * k, y0 * k, W * k, H * k, 0, 0, W, H);
+      out.imageSmoothingEnabled = false;
+      out.drawImage(this.tmp![0], 0, 0, W, H, x0, y0, W, H);
+      out.imageSmoothingEnabled = sm;
+    }
+    // Runde 48: die Kulisse liegt HINTER dem Fels, ihr Licht also auch: nur wo man wirklich in die offene, aufgedeckte
+    // Höhle dieser Art schaut (vorher wanderten orange Flecken beim Scrollen über dunklen Fels)
+    let n = lit0;
+    for (let i = lit0; i < this.lits.length; i++) {
+      const l = this.lits[i];
+      l.a *= this.seen(l.x, l.y, caveId);
+      if (l.a > 0.01) this.lits[n++] = l;
+    }
+    this.lits.length = n;
+  }
+  private tmp: [HTMLCanvasElement, Ctx] | null = null;
+
+  /** Wie frei man am Welt-Punkt auf die Kulisse schaut (0..1), weich über die Zellen gemischt, damit nichts aufspringt. */
+  private seen(x: number, y: number, caveId: string): number {
+    const g = this.g, f = g.field, fx = (x - f.left) / BLOCK - 0.5, fy = y / BLOCK - 0.5, c = Math.floor(fx), r = Math.floor(fy);
+    const at = (cc: number, rr: number) => {
+      if (cc < 0 || rr < 0 || cc >= f.cols || rr >= f.rows || !f.isOpen(f.at(cc, rr))) return 0;
+      const px = f.left + (cc + 0.5) * BLOCK, py = (rr + 0.5) * BLOCK;
+      return g.fogAt(px, py) || g.scenery.caveCell(cc, rr).id !== caveId ? 0 : 1;
+    };
+    return viewShare(fx - c, fy - r, at(c, r), at(c + 1, r), at(c, r + 1), at(c + 1, r + 1));
   }
 
   /** Bewegte Teile je Kachel: Flammensäulen im Urfeuer, Glut atmet im Aschefeld, helle Sterne in der Leere. */
   private animTile(st: VistaStyle, vr: number, X: number, Y: number, tx: number, ty: number, t: number) {
-    const lit = this.lits.length < 80;
+    const lit = this.lits.length < LITS_MAX;
     if (st === 'urfeuer') {
       // große Flammensäule (zwei von vier Varianten): Zeilen, deren Breite wie Feuer nach oben wandert
       if (vr === 1 || vr === 3) {
@@ -321,8 +493,8 @@ export class DeepVista {
       fill('255,220,140', 0.25 + 0.5 * b, ex + 1, ey, 1, 1);
       if (lit) this.lits.push({ x: ex, y: ey, r: 48, c: '255,110,40', a: 0.16 + 0.12 * b });
     } else {
-      if (lit) for (const [ix, iy, w] of islandSpots(vr)) this.lits.push({ x: X + ix + w / 2, y: Y + iy, r: w * 0.7, c: '180,150,255', a: 0.14 });
-      for (let k = 0; k < 5; k++) {
+      if (lit && !this.cave) for (const [ix, iy, w] of islandSpots(vr)) this.lits.push({ x: X + ix + w / 2, y: Y + iy, r: w * 0.7, c: '180,150,255', a: 0.14 });
+      for (let k = 0; k < (this.cave ? 2 : 5); k++) {
         const sx = X + Math.floor(h3(tx * 7 + k, ty, 861) * TILE_W), sy = Y + Math.floor(h3(tx, ty * 7 + k, 862) * TILE_H);
         const b = 0.35 + 0.65 * breathe(t, 4 + k, h3(tx, ty + k, 863));
         const c = k % 2 ? '220,200,255' : '200,240,255';
@@ -341,8 +513,10 @@ export class DeepVista {
       for (let rx = Math.floor((x0 - ox) / N) - 1; rx <= Math.floor((x1 - ox) / N) + 1; rx++) {
         const cx = ox + (rx + h3(rx, ry, 871)) * N, cy = oy + (ry + h3(rx, ry, 872)) * N, R = 90 + h3(rx, ry, 873) * 80;
         const drift = Math.sin(t * 0.05 + rx) * 6;
-        glow(ctx, cx + drift, cy, R, cols[Math.floor(h3(rx, ry, 874) * 4)], 0.16 + 0.04 * breathe(t, 9, h3(rx, ry, 875)));
+        glow(ctx, cx + drift, cy, R, cols[Math.floor(h3(rx, ry, 874) * 4)], (0.16 + 0.04 * breathe(t, 9, h3(rx, ry, 875))) * (this.cave ? 0.45 : 1));
       }
+    // Runde 51: kein Ringplanet in der Höhle (Himmel)
+    if (this.cave) return;
     if (!this.planets.length) for (let v = 0; v < 3; v++) this.planets.push(paintPlanet(v));
     const M = 520, P3 = 0.12, px0 = g.camX * P3, py0 = g.camY * P3;
     const sm = ctx.imageSmoothingEnabled;
@@ -355,7 +529,7 @@ export class DeepVista {
         ctx.globalAlpha = 0.9;
         ctx.drawImage(pl, X, Y);
         ctx.globalAlpha = 1;
-        if (this.lits.length < 80) this.lits.push({ x: X + pl.width / 2, y: Y + pl.height / 2, r: pl.width * 0.6, c: '170,140,255', a: 0.12 });
+        if (this.lits.length < LITS_MAX) this.lits.push({ x: X + pl.width / 2, y: Y + pl.height / 2, r: pl.width * 0.6, c: '170,140,255', a: 0.12 });
       }
     ctx.imageSmoothingEnabled = sm;
   }
@@ -467,16 +641,16 @@ export class DeepVista {
   /** Licht-Ebene (aus ambience.renderLight, Welt-Koordinaten): Kulissen-Lichter und warmes Licht vom Kern. */
   light(d: Ctx) {
     const g = this.g, t = g.time;
-    if (this.litT === g.time) for (const l of this.lits) glow(d, l.x, l.y, l.r, l.c, l.a);
+    for (const l of this.lits) glow(d, l.x, l.y, l.r, l.c, l.a);
     const r = this.kernRow(), f = g.field;
     if (r < 0) return;
     const y = r * BLOCK, v = g.view;
     if (y < v.y0 - 160 || y > v.y1 + 160) return;
     const reached = canKernbruch(g.s), b = breathe(t, 3.4, 0);
-    const step = 72;
+    const step = 36; // Runde 52: eng genug, sonst sieht man eine Reihe Lichtflecken statt eines Bandes
     for (let X = f.left + step / 2; X < f.left + f.width; X += step) {
       if (X < v.x0 - step || X > v.x1 + step) continue;
-      glow(d, X, y + 10, 90, '255,120,50', (reached ? 0.2 : 0.12) + 0.06 * b);
+      glow(d, X, y + 10, 90, '255,120,50', ((reached ? 0.2 : 0.12) + 0.06 * b) * 0.5);
     }
     if (reached) {
       glow(d, f.left + f.width / 2, y, 80, '255,170,90', 0.25 + 0.1 * b);
@@ -487,7 +661,7 @@ export class DeepVista {
   darkLights(out: (x: number, y: number, r: number, a: number) => void) {
     const g = this.g;
     if (g.headless) return;
-    if (this.litT === g.time) for (const l of this.lits) out(l.x, l.y, l.r * 1.6, Math.min(0.6, l.a * 2.5));
+    for (const l of this.lits) out(l.x, l.y, l.r * 1.6, Math.min(0.6, l.a * 2.5));
     const r = this.kernRow();
     if (r < 0) return;
     const f = g.field, y = r * BLOCK, reached = canKernbruch(g.s);
@@ -549,8 +723,8 @@ export class DeepVista {
       }
       // großer Schein
       const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * (0.15 + 0.5 * p * p));
-      gr.addColorStop(0, `rgba(255,240,200,${(0.5 + 0.4 * p).toFixed(3)})`);
-      gr.addColorStop(0.4, `rgba(255,150,70,${(0.25 * p).toFixed(3)})`);
+      gr.addColorStop(0, `rgba(255,214,150,${(0.3 + 0.22 * p).toFixed(3)})`);
+      gr.addColorStop(0.4, `rgba(255,140,60,${(0.16 * p).toFixed(3)})`);
       gr.addColorStop(1, 'rgba(255,120,50,0)');
       ctx.fillStyle = gr;
       ctx.fillRect(0, 0, W, H);
@@ -571,9 +745,19 @@ export class DeepVista {
       }
       ctx.globalCompositeOperation = 'source-over';
     }
-    // Überblendung in warmes Weiß
+    // Runde 26 (Wunsch der Person: keine „Flashbangs“): statt Weiß blendet das Bild in warmes Dunkel,
+    // in der Mitte glimmt ein goldener Kern. Verdeckt den Wechsel in den neuen Lauf genauso.
     const wh = breakWhite(T);
-    if (wh > 0) { ctx.fillStyle = `rgba(255,244,222,${wh.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    if (wh > 0) {
+      ctx.fillStyle = `rgba(26,12,8,${(BREAK_DARK * wh).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+      const core = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.min(W, H) * 0.55);
+      core.addColorStop(0, `rgba(255,170,90,${(BREAK_CORE * wh).toFixed(3)})`);
+      core.addColorStop(0.5, `rgba(200,90,40,${(BREAK_CORE * 0.35 * wh).toFixed(3)})`);
+      core.addColorStop(1, 'rgba(120,40,20,0)');
+      ctx.fillStyle = core;
+      ctx.fillRect(0, 0, W, H);
+    }
     // Schriftzug während des Höhepunkts
     if (T > BREAK_CHARGE + 0.2 && T < BREAK_END - 0.2) {
       const a = Math.min(1, (T - BREAK_CHARGE - 0.2) / 0.3, (BREAK_END - 0.2 - T) / 0.5);

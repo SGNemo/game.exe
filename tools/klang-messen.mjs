@@ -1,5 +1,5 @@
 // Runde 16: Lautstärke von Musik-Stücken und Umgebungs-Klängen messen (offline, ohne Lautsprecher).
-// Start: node tools/klang-messen.mjs [--sek=40] [--nur=musik|umgebung]   (startet selbst einen Vite-Server auf Port 5179)
+// Start: node tools/klang-messen.mjs [--sek=40] [--nur=musik|songs|umgebung]   (startet selbst einen Vite-Server auf Port 5179)
 // Ausgabe: RMS (Durchschnitt) und lautestes 0,4-s-Fenster in dBFS je Stück bzw. je Ort.
 // Regel der Person: Umgebung leiser als Musik, nichts lauter als bisher.
 import { spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright'); // vorinstall
 
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 const SEK = Number(arg('sek') ?? 40);
-const NUR = arg('nur') ?? ''; // musik | umgebung
+const NUR = arg('nur') ?? ''; // musik | songs | umgebung
 const PORT = 5179;
 
 const vite = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
@@ -39,11 +39,18 @@ try {
       }
       return { rms: Math.sqrt(sum / d.length), max, peak };
     }
-    const mus = await import('/src/music.ts'), data = await import('/src/data/music.ts'), amb = await import('/src/ambsound.ts');
+    const mus = await import('/src/music.ts'), data = await import('/src/data/music.ts'), songs = await import('/src/songs/index.ts'), amb = await import('/src/ambsound.ts');
     const tracks = [];
-    for (let i = 0; i < (NUR === 'umgebung' ? 0 : data.TRACKS.length); i++) {
+    for (let i = NUR === 'songs' ? data.TRACKS.findIndex(data.isSong) : 0; i < (NUR === 'umgebung' ? 0 : data.TRACKS.length); i++) {
       seed = 777 + i;
-      const r = await measure((ac, dst) => mus.renderTrack(ac, dst, i, 130), 130);
+      // fertige Songs: Datei entpacken und mit der Spiel-Lautstärke abspielen
+      const song = data.isSong(data.TRACKS[i]);
+      const buf = song && await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await (await fetch(songs.songUrl(data.TRACKS[i].song))).arrayBuffer());
+      const r = await measure((ac, dst) => {
+        if (!song) return mus.renderTrack(ac, dst, i, 130);
+        const src = ac.createBufferSource(), g = ac.createGain();
+        src.buffer = buf; g.gain.value = mus.SONG_GAIN; src.connect(g).connect(dst); src.start();
+      }, 130);
       tracks.push({ name: data.TRACKS[i].name, neu: !!data.TRACKS[i].need, rms: db(r.rms), max: db(r.max), peak: db(r.peak) });
     }
     const S = amb.AMB_SILENT;
@@ -59,6 +66,15 @@ try {
       'Uhrwerkhalle': [{ drip: 0.45, hum: 0.9 }, { tick: 1 }],
       'Die Leere': [{ drip: 0.45, hum: 1 }, { chime: 0.5, hollow: 0.8 }],
       'Magmakammer': [{ hum: 1, lava: 1 }, {}],
+      'Spielstube': [{ fire: 0.9, drip: 0.15, hum: 0.35 }, { murmur: 1 }],
+      'Tiergarten-Gebiet': [{ wind: 0.35, crickets: 1 }, { water: 0.7, owl: 0.8, frogs: 0.8 }],
+      // Runde 48: Welten (Höhle + Welt-Klang, ungefähr wie WELT_MIX × WELT_AMB) und Winterfest im Dorf
+      'Amethystwelt': [{ drip: 0.6, hum: 0.6 }, { glass: 0.55, chime: 0.25, hollow: 0.2 }],
+      'Goldwelt': [{ drip: 0.6, hum: 0.6 }, { glass: 0.25, chime: 0.17, fire: 0.2 }],
+      'Türkiswelt (Flut)': [{ drip: 0.6, hum: 0.6 }, { water: 0.95, drip: 0.65 }],
+      'Rosenwelt': [{ drip: 0.6, hum: 0.6 }, { crickets: 0.25, water: 0.14, owl: 0.11 }],
+      'Glutwelt': [{ drip: 0.6, hum: 0.6 }, { fire: 0.33, lava: 0.25, hollow: 0.17 }],
+      'Winterfest Nacht': [{ wind: 0.5, crickets: 0, fire: 0.3, owl: 1 }, { jingle: 0.7 }],
     };
     const scenes = [];
     for (const [name, [old, add]] of Object.entries(NUR === 'musik' ? {} : SCENES)) {

@@ -158,7 +158,8 @@ export function placeRelics(p: PlaceInput): Relic[] {
   const N = cols * rows;
   if (N < 60) return [];
   const rnd = mulberry((p.seed ^ Math.imul(p.depth0 + 17, 2654435761) ^ 0x5eed7) >>> 0);
-  const target = Math.max(1, Math.round((N / 115) * (0.75 + rnd() * 0.5)));
+  // Runde 21 (Person: „fliegen da und sind unschön“): deutlich weniger Funde je Feld, damit sie besonders bleiben
+  const target = Math.max(1, Math.min(5, Math.round((N / 380) * (0.75 + rnd() * 0.5))));
   const nSpots = 1 + Math.floor(rnd() * Math.min(3, 1 + N / 400));
   const spots: C[] = [];
   for (let k = 0; k < nSpots; k++) spots.push([Math.floor(rnd() * cols), 1 + Math.floor(rnd() * (rows - 1))]);
@@ -187,7 +188,7 @@ export function placeRelics(p: PlaceInput): Relic[] {
     // Abstand: keine Nachbar-Zelle eines anderen Fundes
     for (const i of cells) {
       const x = i % cols, y = (i - x) / cols;
-      for (let dy = -1; dy <= 1 && !bad; dy++) for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -2; dy <= 2 && !bad; dy++) for (let dx = -2; dx <= 2; dx++) {
         const xx = x + dx, yy = y + dy;
         if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
         if (used[yy * cols + xx] === 2) { bad = true; break; }
@@ -539,6 +540,68 @@ function hex(h: string): [number, number, number] {
 }
 function mix(a: [number, number, number], b: [number, number, number], u: number): [number, number, number] {
   return [Math.round(a[0] + (b[0] - a[0]) * u), Math.round(a[1] + (b[1] - a[1]) * u), Math.round(a[2] + (b[2] - a[2]) * u)];
+}
+
+/**
+ * Fund in eine Felsplatte der Rückwand einbetten (Runde 21, Wunsch der Person: nicht frei schweben).
+ * Nimmt die Pixel aus relicPixels (nur der Fund selbst zählt, alpha 255) und legt eine unregelmäßige Steinplatte
+ * mit Rand P drumherum: dunkle Bruchkante außen, Schatten oben in der Nische, Licht unten. Der Fund wird zum
+ * Gestein hin gedämpft und wirkt eingraviert. Rein (gleiche Eingabe = gleiche Pixel).
+ */
+export function embedPixels(src: Uint8ClampedArray, W: number, H: number, v: number, P = 9): { W: number; H: number; px: Uint8ClampedArray } {
+  const W2 = W + P * 2, H2 = H + P * 2;
+  const body = new Uint8Array(W2 * H2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src[(y * W + x) * 4 + 3] === 255) body[(y + P) * W2 + x + P] = 1;
+  const isB = (x: number, y: number) => x >= 0 && y >= 0 && x < W2 && y < H2 && body[y * W2 + x] === 1;
+  // Abstand zum Fund (Chebyshev, bis P), Rand mit Rauschen ausfransen
+  const hash = (x: number, y: number) => ((((x * 374761393) ^ (y * 668265263) ^ (v * 2246822519)) >>> 0) % 1000) / 1000;
+  // Platte = Fund „geschlossen“: erst weit ausdehnen (füllt Lücken zwischen Rippen, Ästen …), dann wieder schrumpfen
+  const R = P, E = 3;
+  const grow = new Uint8Array(W2 * H2);
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+    let hit = 0;
+    for (let dy = -R; dy <= R && !hit; dy++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dy * dy <= R * R && isB(x + dx, y + dy)) { hit = 1; break; }
+    grow[y * W2 + x] = hit;
+  }
+  const isG = (x: number, y: number) => x >= 0 && y >= 0 && x < W2 && y < H2 && grow[y * W2 + x] === 1;
+  const slab = new Uint8Array(W2 * H2);
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+    if (!grow[y * W2 + x]) continue;
+    // weicher Rand: Rauschen in 3er-Blöcken (Bruchstücke statt Pixel-Krümel)
+    const e = E + (hash(x / 3 | 0, y / 3 | 0) > 0.6 ? 1 : 0);
+    let ok = 1;
+    for (let dy = -e; dy <= e && ok; dy++) for (let dx = -e; dx <= e; dx++) if (dx * dx + dy * dy <= e * e && !isG(x + dx, y + dy)) { ok = 0; break; }
+    if (ok || body[y * W2 + x]) slab[y * W2 + x] = 1;
+  }
+  const isS = (x: number, y: number) => x >= 0 && y >= 0 && x < W2 && y < H2 && slab[y * W2 + x] === 1;
+  const out = new Uint8ClampedArray(W2 * H2 * 4);
+  const put = (k: number, c: [number, number, number], a: number) => { out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = a; };
+  const STONE: [number, number, number] = [56, 46, 68], RIM: [number, number, number] = [12, 8, 18], LIT: [number, number, number] = [92, 80, 104], SHADE: [number, number, number] = [30, 22, 40];
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+    const k = y * W2 + x;
+    if (body[k]) {
+      const o = ((y - P) * W + (x - P)) * 4;
+      // Fund zum Gestein hin dämpfen, oben links eingraviert dunkler
+      let c = mix([src[o], src[o + 1], src[o + 2]], STONE, 0.3);
+      if (!isB(x - 1, y - 1)) c = mix(c, SHADE, 0.3);
+      put(k, c, 255);
+      continue;
+    }
+    if (!slab[k]) continue;
+    const edge = !isS(x - 1, y) || !isS(x + 1, y) || !isS(x, y - 1) || !isS(x, y + 1);
+    if (edge) { put(k, RIM, 200); continue; }
+    // Nische: unter/rechts vom Fund Schatten, an der unteren Plattenkante Licht
+    // Gestein der Platte: grobe Körnung (2er-Flecken), oben dunkler, unten heller, ein Saum am Fund
+    const n = hash(x >> 1, y >> 1);
+    let c = mix(SHADE, STONE, Math.min(1, 0.35 + (y / H2) * 0.9));
+    if (n > 0.86) c = mix(c, LIT, 0.45);
+    else if (n < 0.1) c = mix(c, RIM, 0.35);
+    if (isB(x - 1, y - 1) || isB(x, y - 1) || isB(x - 1, y)) c = SHADE;
+    else if (!isS(x, y + 1) || !isS(x + 1, y)) c = mix(c, RIM, 0.5);
+    else if (!isS(x, y - 1) || !isS(x - 1, y)) c = mix(c, LIT, 0.6);
+    put(k, c, 225);
+  }
+  return { W: W2, H: H2, px: out };
 }
 
 /** Farben für Bruchstücke beim Abbau */

@@ -1,11 +1,15 @@
 // Hauptmenü (Runde 9): gemütliche Pixel-Szene vor dem Spielstart.
 // Abend über dem Dorf: Sterne, Mond, Berge in Parallaxe, Lagerfeuer, Krümel, Glühwürmchen und
 // ein aufgeschnittener Würfel, in dem Krümel graben. Die Musik startet mit dem ersten Klick.
+import { openUpdateWindow } from './updatebox';
 import './menu.css';
+import { langRow, wireLang } from './langpick';
 import { drawSprite, hasAnim, sheets } from '../assets';
-import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
+import { BACKUP_KEY, loadLocal, SAVE_KEY, STAND_KEYS, type GameState } from '../state';
 import { MenuWorld } from './menuworld';
 import { openSaveTransfer } from './savexfer';
+import { setFassung, SLIM } from '../data/schlank';
+import { DEMO, DEMO_DEPTH, DEMO_END_KEY } from '../data/demo';
 import { makeCode } from '../savefile';
 import { fmtTime } from '../format';
 import { fameCount } from '../data/fame';
@@ -14,18 +18,21 @@ import { currentTrack, onTrackChange } from '../music';
 import { AMB_DEF, AMB_SILENT, getAmbVolume, setAmbience, setAmbVolume } from '../ambsound';
 import { getVolumes, isMusicOn, isMuted, setMusic, setMuted, setVolumes, sfx, unlockAudio, VOL_DEF } from '../sfx';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from '../world/fx';
-import { getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP } from './display';
-import { closeModal, isModalOpen, openModal } from './modal';
+import { AWAY_FPS, FrameGate, getAwaySave, getFpsCap, getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP } from './display';
+import { closeModal, isModalOpen, openModal, tidySections } from './modal';
 import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
 import { swingFrame, TOOL_TIERS, toolTier } from '../data/tooltiers';
-import { isDesktop, isFullscreen, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
+import { isDesktop, isFullscreen, isSteam, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
+import { setZeichen, zeichen } from './zeichen';
+import { TESTSTAND, teststandName } from '../data/teststand';
+import { meinSpiel, openTeststand, teststandDa } from './teststand';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
 
 export { BACKUP_KEY };
 /** Spielstand-nahe Einstellungen, die ein neues Spiel mit löscht (Ton, Anzeige usw. bleiben). */
-const NEW_GAME_KEYS = [SAVE_KEY, 'kb-shop-seen'];
+const NEW_GAME_KEYS = [SAVE_KEY, 'kb-shop-seen', DEMO_END_KEY];
 
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const store = {
@@ -304,6 +311,14 @@ class MenuScene {
 
 const esc = (t: string) => t.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
 
+/** Der Spielstand der anderen Fassung in einer Zeile, leer = keiner da. */
+function andererStand(): string {
+  try {
+    const d = JSON.parse(store.get(STAND_KEYS[SLIM ? 'gross' : 'schlank'].save) || 'null');
+    return d?.totals ? `Level ${Number(d.xp?.lvl) || 1}, ${Math.floor(Number(d.totals.maxDepth) || 0)} m tief` : '';
+  } catch { return ''; }
+}
+
 function saveCard(s: GameState): string {
   const bits = [
     `Level ${s.xp?.lvl ?? 1}`,
@@ -313,7 +328,7 @@ function saveCard(s: GameState): string {
   if (s.kern?.count) bits.push(`${s.kern.count}× Kernbruch`);
   const ago = Date.now() - (s.lastSave || Date.now());
   const away = ago > 60_000 ? `Zuletzt vor ${fmtTime(ago / 1000)}` : 'Gerade eben gespielt';
-  return `<div class="mm-save"><b>Dein Dorf</b><span>${bits.map(esc).join(' · ')}</span><small>${esc(away)}</small></div>`;
+  return `<div class="mm-save"><b>${TESTSTAND ? `Teststand: ${teststandName()}` : 'Dein Dorf'}</b><span>${bits.map(esc).join(' · ')}</span><small>${esc(away)}</small></div>`;
 }
 
 function applyUi() {
@@ -323,7 +338,7 @@ function applyUi() {
 function menuSettings() {
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <p>Alles Weitere (Grafik, Kino-Modus, Spielstand-Code) findest du im Spiel unter ⚙.</p>
+    <p>Alles Weitere (Grafik, Kino-Modus, Spielstand-Code) findest du im Spiel unter ${zeichen('zahnrad')}.</p>${langRow()}
     <h3>Ton</h3>
     <div class="row"><button id="m-mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="m-music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Lautstärke Musik</p>
@@ -338,6 +353,9 @@ function menuSettings() {
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
     <div class="row seg" id="m-fx">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="primary" id="m-ok">Fertig</button></div>`);
+  tidySections(p);
+  wireLang(p);
+  const okRow = p.querySelector('#m-ok')?.parentElement; if (okRow) p.appendChild(okRow); // Fertig unter die Kästen
   const $ = <T extends HTMLElement>(id: string) => p.querySelector<T>('#' + id)!;
   $('m-mute').addEventListener('click', () => { setMuted(!isMuted()); $('m-mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'; });
   $('m-music').addEventListener('click', () => { setMusic(!isMusicOn()); $('m-music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'; });
@@ -366,7 +384,7 @@ function menuSettings() {
 function confirmNew(save: GameState, go: () => void) {
   const p = openModal(`
     <h2>Neues Spiel beginnen?</h2>
-    <p>Dein jetziges Dorf (Level ${save.xp?.lvl ?? 1}, ${save.totals.maxDepth} m tief, ${esc(fmtTime(save.totals.playSec))} Spielzeit) mit Karten, Erfolgen und Ruhmeshalle wird ersetzt.</p>
+    ${SLIM ? `<p>Dein jetziges Dorf (Level ${save.xp?.lvl ?? 1}, ${save.totals.maxDepth} m tief, ${esc(fmtTime(save.totals.playSec))} Spielzeit) mit allen Karten, Werkzeugen und Geschenken wird ersetzt.</p>` : `<p>Dein jetziges Dorf (Level ${save.xp?.lvl ?? 1}, ${save.totals.maxDepth} m tief, ${esc(fmtTime(save.totals.playSec))} Spielzeit) mit Karten, Erfolgen und Ruhmeshalle wird ersetzt.</p>`}
     <p>Keine Sorge: Das Spiel hebt den alten Stand als <b>Sicherung</b> auf. Im Hauptmenü kannst du ihn zurückholen, solange du kein weiteres neues Spiel startest. Einstellungen bleiben.</p>
     <div class="row" style="margin-top:8px"><button id="nc-code">Spielstand-Code kopieren</button><span id="nc-msg" style="color:var(--ok)"></span></div>
     <div class="row" style="margin-top:14px"><button class="primary" id="nc-no">Lieber weiterspielen</button><button class="danger" id="nc-yes">Ja, neu anfangen</button></div>`, true);
@@ -394,7 +412,7 @@ function titleWord(w: string, delay = 0, extra = ''): string {
  * die es gibt: normaler Krümel mit der Hacke der aktuellen Schmiede-Stufe, dann Pilz, Imker und Spiegel.
  * Mit eigenem Spielstand nur Arten, die man schon hat (kein Verraten), ohne Spielstand alle und alle Hacken reihum.
  */
-const MASCOT_KINDS: [kind: string, sheet: string][] = [['normal', 'krumel'], ['pilz', 'krumel_pilz'], ['imker', 'krumel_imker'], ['spiegel', 'krumel_spiegel']];
+const MASCOT_KINDS: [kind: string, sheet: string][] = [['normal', 'krumel'], ['pilz', 'krumel_pilz'], ['imker', 'krumel_imker'], ['spiegel', 'krumel_spiegel'], ['flausch', 'krumel_flausch']];
 const MASCOT_TURN = 7;
 class Mascot {
   private t = 0;
@@ -459,26 +477,33 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   root.appendChild(cv);
   const hasBackup = !!store.get(BACKUP_KEY);
   const fame = save ? fameCount(save) : 0;
+  const anderer = DEMO ? '' : andererStand();
   const ui = document.createElement('div');
   ui.className = 'mm-ui';
   ui.innerHTML = `
     <h1 class="mm-title" aria-label="Krümelbruch">${titleWord('Krümel')}${titleWord('bruch', 6, '<canvas class="mm-mascot" aria-hidden="true"></canvas>')}</h1>
-    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>
+    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${SLIM || DEMO ? '' : '<p class="mm-demo">Großes Spiel · alte Fassung</p>'}${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
     <nav class="mm-box" aria-label="Hauptmenü">
-      ${save ? saveCard(save) : ''}
+      ${save ? saveCard(save) : SLIM && anderer && !TESTSTAND ? `<div class="mm-save"><b>Krümelbruch ist neu</b><span>Weniger Kram, mehr eigene Entscheidungen, ein klares Ziel. Es beginnt von vorn.</span><small>Dein großes Spiel (${esc(anderer)}) ist noch da: Knopf ganz unten.</small></div>` : ''}
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
-      ${save && fame ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
-      <button data-a="settings">Einstellungen</button>
-      <button data-a="xfer">Spielstand übertragen</button>
-      <button data-a="news">Was ist neu?</button>
-      <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+      ${save && fame && !SLIM ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
+      <div class="mm-more">
+        <button data-a="settings">Einstellungen</button>
+        <button data-a="news">Was ist neu?</button>
+        ${TESTSTAND ? '' : '<button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>'}
+        <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+        ${isSteam() || DEMO ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
+      </div>
+      ${TESTSTAND ? '<button data-a="meins">Zu meinem Spiel</button>' : ''}
+      ${teststandDa() ? '<button data-a="teststand" class="mm-small">Early / Mid / Late testen</button>' : ''}
+      ${DEMO || TESTSTAND ? '' : `<button data-a="fassung" class="mm-small">${SLIM ? 'Großes Spiel (alte Fassung)' : 'Zum neuen Krümelbruch'}${anderer ? ` <em>${esc(anderer)}</em>` : ''}</button>`}
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;
   const foot = document.createElement('div');
   foot.className = 'mm-foot';
-  foot.innerHTML = `<span class="mm-ver">${esc(versionText())}</span><span class="mm-track" id="mm-track">♪ Klick irgendwo, dann spielt die Musik</span>`;
+  foot.innerHTML = `<span class="mm-ver">${esc(versionText())}</span><span class="mm-track" id="mm-track">${zeichen('note')} Klick irgendwo, dann spielt die Musik</span>`;
   root.appendChild(ui);
   root.appendChild(foot);
   const fullBtn = ui.querySelector<HTMLButtonElement>('button[data-a="full"]')!;
@@ -493,8 +518,12 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   let world: MenuWorld | null = null;
   const menuW = () => ui.getBoundingClientRect().right + 24;
   let alive = true, last = performance.now(), ambT = 0;
+  const gate = new FrameGate(), cap = getFpsCap(), awaySave = getAwaySave();
   const frame = (now: number) => {
     if (!alive) return;
+    requestAnimationFrame(frame);
+    // Leistung: gleiche Bildraten-Bremse wie im Spiel
+    if (!gate.pass(now, awaySave && !document.hasFocus() ? Math.min(cap || AWAY_FPS, AWAY_FPS) : cap)) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     mascot.update(dt);
@@ -507,7 +536,6 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       // leise Nacht-Geräusche am Lagerfeuer (Wind, Grillen, Knistern); mit der Spielwelt mischt die Welt selbst
       if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45, owl: 0.4 }); }
     }
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   // eigene Kopie des Spielstands: die Welt im Menü darf ihn verändern, gespeichert wird davon nichts
@@ -518,16 +546,26 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     w.fit(menuW());
     requestAnimationFrame(() => { w.root.classList.add('on'); setTimeout(() => { if (world) cv.hidden = true; }, 1300); });
   });
-  const onResize = () => { scene.fit(); applyUi(); world?.fit(menuW()); };
+  // Wunsch der Person: Menü bei jeder Fenstergröße ganz sichtbar (Browser-Leiste nimmt Höhe weg) -> passend verkleinern
+  const fitUi = () => {
+    const want = uiScaleFor(innerWidth, innerHeight, getUiSize());
+    ui.style.zoom = '1';
+    const natural = ui.getBoundingClientRect().height;
+    const room = innerHeight - 2 * 24 - 28; // oben/unten Rand + Fußzeile
+    ui.style.zoom = String(natural > 0 ? Math.max(0.5, Math.min(want, room / natural)) : want);
+  };
+  fitUi();
+  void document.fonts?.ready.then(() => { if (alive) { fitUi(); world?.fit(menuW()); } });
+  const onResize = () => { scene.fit(); applyUi(); fitUi(); world?.fit(menuW()); };
   addEventListener('resize', onResize);
 
   // Musik startet schon im Menü, sobald der Browser Ton erlaubt (erster Klick oder Taste)
   const track = foot.querySelector<HTMLElement>('#mm-track')!;
-  const showTrack = (name = currentTrack()) => { if (name) track.textContent = '♪ ' + name; };
-  onTrackChange(n => { if (alive) showTrack(n); });
+  const showTrack = (name = currentTrack()) => { if (name) setZeichen(track, 'note', ' ' + name); };
+  const offTrack = onTrackChange(n => { if (alive) showTrack(n); });
   const wake = () => {
     unlockAudio();
-    if (!isMusicOn() || isMuted()) track.textContent = isMuted() ? '♪ Ton ist aus' : '♪ Musik ist aus';
+    if (!isMusicOn() || isMuted()) setZeichen(track, 'note', isMuted() ? ' Ton ist aus' : ' Musik ist aus');
     else setTimeout(() => showTrack(), 300);
   };
   root.addEventListener('pointerdown', wake);
@@ -542,6 +580,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       removeEventListener('resize', onResize);
       removeEventListener('keydown', onKey);
       offFs();
+      offTrack();
       unlockAudio();
       // Übergang: Knöpfe gleiten weg, die Kamera fährt ins Bild hinein, dann blendet das Menü ins Spiel über
       root.classList.add('go');
@@ -550,18 +589,26 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         alive = false;
         root.classList.add('out');
         document.body.classList.remove('inmenu');
-        setTimeout(() => root.remove(), 700);
+        setTimeout(() => {
+          root.remove();
+          // Runde 50: die Menü-Welt ist ein ganzes zweites Spiel mit großen Leinwänden, sie darf nicht im Speicher bleiben
+          world = null; cv.width = cv.height = 0;
+        }, 700);
         resolve(c);
       }, world && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 650 : 0);
     };
     const act = (a: string) => {
       sfx('click');
+      if (a === 'fassung') { setFassung(!SLIM); location.replace(location.pathname); return; }
+      if (a === 'teststand') { openTeststand(); return; }
+      if (a === 'meins') { meinSpiel(); return; }
       if (a === 'continue') done(save ? 'continue' : 'new');
       else if (a === 'new' && save) confirmNew(save, () => done('new'));
       else if (a === 'fame') done('fame');
       else if (a === 'settings') menuSettings();
       else if (a === 'xfer') openSaveTransfer({ current: () => save });
       else if (a === 'news') openChangelog();
+      else if (a === 'upd') openUpdateWindow();
       else if (a === 'full') toggleFullscreen();
       else if (a === 'quit') quitGame();
       else if (a === 'restore') {

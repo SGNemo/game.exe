@@ -3,6 +3,7 @@
 // Die meisten Krümel rennen weg und arbeiten woanders weiter; manchmal erwischt es einen,
 // dann liegt er eine Weile auf dem Friedhof und kommt wieder. Jäger-Krümel jagen die Monster,
 // besiegte Monster lassen Glibber fallen (Material, z. B. für Trampoline).
+import { DECKEN, SLIM } from './schlank';
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
@@ -43,7 +44,7 @@ export const MONSTERS: MonsterType[] = [
 export const MONSTER_BY_ID: Record<string, MonsterType> = Object.fromEntries(MONSTERS.map(m => [m.id, m]));
 
 /** Ab dieser Tiefe (m) wachen Monster auf; davor bleibt das Early Game ungestört. */
-export const MONSTER_DEPTH = 14; // Runde 17 „Takt“: vorher 8 m (kam mit Packs, Feld, Brett und Schätzen in den ersten 7 Minuten)
+export const MONSTER_DEPTH = SLIM ? DECKEN[2] : 14; // Runde 17 „Takt“: vorher 8 m (kam mit Packs, Feld, Brett und Schätzen in den ersten 7 Minuten)
 
 /** Arten, die in dieser Tiefe vorkommen. */
 export function monstersAt(depth: number): MonsterType[] {
@@ -209,7 +210,7 @@ export function markWarden(s: Pick<GameState, 'monster' | 'kern'>, type: string)
 /** Wie viele verschiedene Wächter schon besiegt wurden (für Erfolge). */
 export const wardensBeaten = (s: Pick<GameState, 'monster'>) => Object.keys(s.monster.wardens || {}).filter(k => WARDEN_BY_TYPE[k]).length;
 /** Ab dieser Tiefe (m) kann ein Boss auftauchen. */
-export const BOSS_DEPTH = 14;
+export const BOSS_DEPTH = SLIM ? DECKEN[2] : 14;
 /** Chance, dass ein aufwachendes Monster ein Boss ist (höchstens einer je Ebene). */
 export const BOSS_CHANCE = 0.035;
 /** Boss: so viel mal mehr Lebenspunkte und so lange wach (s). Bosse erschrecken nur, sie schicken niemanden ins Grab. */
@@ -220,7 +221,7 @@ export const BOSS_ORE_SEC = 120;
 export const bossGlibber = (t: MonsterType) => 5 + t.glibber * 6;
 
 /** Monster-Nester in Höhlen: ab dieser Tiefe, Erwartungswert je Feld, Eier je Nest. */
-export const NEST_DEPTH = 20;
+export const NEST_DEPTH = SLIM ? DECKEN[2] + 6 : 20;
 export function nestsPerField(depth: number): number {
   return depth < NEST_DEPTH ? 0 : Math.min(2, 0.45 + (depth - NEST_DEPTH) / 120);
 }

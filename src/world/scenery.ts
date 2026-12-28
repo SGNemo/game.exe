@@ -3,15 +3,23 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
+import { cavePiece } from './hoehlewand';
+import { cutFade, tilePieces, planStamps } from './bgclusters';
+import { areaDensity, campShare, familyOf, keeps, lampShare, themeIndex, type Family } from './decotheme';
 import { drawFish } from './cavelife';
 import { FX } from './fx';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { BLOCK, oreAt, type Rock } from './field';
 import { webGlint } from './cozy';
-import { glow } from './glow';
+import { glow, glowMany } from './glow';
 import type { Game } from './game';
-import { CaveMap, SUB } from './cavemix';
+import { CaveMap, SUB, bleedMap } from './cavemix';
+/** Wie kräftig die Nachbar-Farbe direkt an einer Höhlen-Grenze ist (Runde 22). */
+const BLEED_A = 0.32;
+
 import { Wonders } from './wonders';
+import { BackWall } from './backwall';
+import { CALM_TONE, calmRows } from './deepcalm';
 import { outlined } from './label';
 
 export type Mount = 'hang' | 'floor' | 'wall';
@@ -266,7 +274,7 @@ const GLOW: Record<string, [string, number]> = {
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
   ...KERN_GLOW,
   ...DEEP_GLOW,
-  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
+  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 5], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
 
 /** Deterministischer Hash (gleiches Feld = gleiche Deko, auch nach Neuladen). */
@@ -277,6 +285,16 @@ export function hash(a: number, b: number, c = 0): number {
 }
 const REGION = 6;
 
+/** Runde 35: kuratierte Themen an/aus (`?themen=0`). */
+export const THEMES_ON = { on: typeof location === 'undefined' || !/[?&]themen=0/.test(location.search) };
+/** Feste Zahl je Höhlen-Art, damit zwei Arten nicht dieselben Leit-Themen-Bänder haben. */
+export function caveSalt(b: Biome): number { let h = 7; for (const ch of b.id) h = (h * 31 + ch.charCodeAt(0)) | 0; return h & 0xffff; }
+/** Familie des Deko-Themas an (x, Tiefe) in Höhle b (für Laternen, Lager, Dinge auf dem Fels). */
+export function familyAt(b: Biome, x: number, depth: number): Family {
+  if (!THEMES_ON.on || !b.themes.length) return 'wohnlich';
+  return familyOf(b.themes[themeIndex(b.themes.length, x, depth, caveSalt(b))].name);
+}
+
 export interface DecoPick { kind: string; mount: Mount; theme: string }
 
 /**
@@ -285,16 +303,17 @@ export interface DecoPick { kind: string; mount: Mount; theme: string }
  */
 export function decoAt(cols: number, rows: number, depth0: number, x: number, y: number, solid: (x: number, y: number) => boolean, has: (k: string) => boolean = () => true, depthOf?: (y: number) => number, caveOf?: (x: number, y: number) => Biome): DecoPick | null {
   const depth = depth0 + y;
+  // Runde 35: Dichte und Thema je großem Bereich (kuratiert statt bunt gemischt), Vergleich `?themen=0`
+  const curated = THEMES_ON.on;
   const rx = Math.floor(x / REGION), ry = Math.floor((depth) / REGION);
   const rh = hash(rx, ry, 7);
-  // Dichte je Region: manche Ecken sind üppig, manche fast leer
-  const dens = [0.08, 0.14, 0.2, 0.28, 0.38][rh % 5];
+  const dens = curated ? areaDensity(x, depth) : [0.08, 0.14, 0.2, 0.28, 0.38][rh % 5];
   const h = hash(x, depth, 3);
   if ((h % 1000) / 1000 >= dens) return null;
   // Abstand halten: keine zwei Deko-Teile direkt nebeneinander in einer Reihe
   if (x > 0 && (hash(x - 1, depth, 3) % 1000) / 1000 < dens && (h & 1)) return null;
   const b = caveOf ? caveOf(x, y) : caveAt(depthOf ? depthOf(y) : depth);
-  const theme = b.themes[(rh >>> 4) % b.themes.length];
+  const theme = curated ? b.themes[themeIndex(b.themes.length, x, depth, caveSalt(b))] : b.themes[(rh >>> 4) % b.themes.length];
   const up = y === 0 || solid(x, y - 1), down = y === rows - 1 || solid(x, y + 1);
   const side = solid(x - 1, y) || solid(x + 1, y) || x === 0 || x === cols - 1;
   const opts: [Mount, string[]][] = [];
@@ -312,6 +331,10 @@ interface SPart { x: number; y: number; vx: number; vy: number; life: number; ma
 
 /** Parallaxe: so viel der Kamerabewegung macht die Ebene mit (0 = klebt an der Welt, 1 = klebt am Bildschirm). */
 const PAR_FAR = 0.3, PAR_MID = 0.14;
+/** Runde 22: wie kräftig das Kachel-Muster der fernen Rückwand über ihrer Grundfarbe liegt (vorher 1). */
+export const FAR_DETAIL = 0.5;
+/** Runde 22: Anteil der Silhouetten-Kacheln, die frei bleiben (gegen Tapeten-Muster). */
+export const MID_GAP = 0.45;
 /** Höchstens so viele gleichzeitig (große oder leuchtende Teilchen sind teurer als Staub). */
 const MAX_OF: Partial<Record<PKind, number>> = { mist: 7, firefly: 16, bubble: 8 };
 /** Kristalle und Eis funkeln ab und zu. */
@@ -329,15 +352,25 @@ export class Scenery {
   /** Welche Höhlen-Art wo zu sehen ist (weiche Übergänge, Seitenhöhlen), je Feld einmal gerechnet */
   readonly map = new CaveMap();
   readonly wonders: Wonders;
+  /** Runde 22: Relief/Schatten/Tropfsteine über der Rückwand (`?wand=0`). */
+  readonly wall = new BackWall();
   private moodT = 0;
 
   constructor(private g: Game) { this.wonders = new Wonders(g); }
 
   /** Höhlen-Art einer Zelle des aktuellen Feldes (mit weichen Übergängen und Seitenhöhlen). */
   caveCell(x: number, y: number): Biome { return ALL_CAVES[this.map.sync(this.g.field).cell(x, y)]; }
+  /** Runde 35: kuratierte Themen an/aus (für Vergleichsbilder; sonst `?themen=0`). */
+  setThemes(on: boolean) { THEMES_ON.on = on; }
+  /** Runde 35: Familie des Deko-Themas an Feld-Zelle (x, y). */
+  family(x: number, y: number): Family { return familyAt(this.caveCell(x, y), x, this.g.field.depth0 + y); }
+  /** Runde 35: Darf hier ein Krümel-Lager stehen (nur wo es zum Thema passt)? */
+  campOk(x: number, y: number): boolean { return !this.g.rockscape?.sceneNear(x, y, 1) && keeps(campShare(this.family(x, y)), x, this.g.field.depth0 + y, 1); }
+  /** Runde 35: Darf hier eine Wandlaterne hängen? */
+  lampOk(x: number, y: number): boolean { return keeps(lampShare(this.family(x, y)), x, this.g.field.depth0 + y, 2); }
 
   /** Bekannte Deko-Sprites (neue Namen aus der Grafik-Runde 2 erst, wenn sie da sind). */
-  private has = (k: string) => (hasSheet('cave_deco') && hasAnim('cave_deco', k)) || FALLBACK.has(k);
+  has = (k: string) => (hasSheet('cave_deco') && hasAnim('cave_deco', k)) || FALLBACK.has(k);
 
   /** Neue Zone erreicht? Dann ein Banner (einmal pro Lauf und Zone). */
   update(dt: number) {
@@ -355,7 +388,7 @@ export class Scenery {
     const cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
     if (g.s.village.cave === undefined) g.s.village.cave = cave;
     if (cave !== g.s.village.cave) {
-      if (cave > g.s.village.cave || cave >= LATE_CAVE) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
+      if (cave > g.s.village.cave || cave >= LATE_CAVE) g.rewards?.toast({ text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 4.2, color: `rgb(${CAVES[cave].pColor})`, quiet: g.calmStart() });
       g.s.village.cave = cave;
     }
     this.wonders.update(dt);
@@ -431,7 +464,7 @@ export class Scenery {
       const c = this.caveCell(x, y);
       if (!SIDE_CAVES.includes(c) || seen[`cave:${c.id}`]) continue;
       seen[`cave:${c.id}`] = Date.now();
-      g.rewards.toast({ text: `Seitenhöhle entdeckt: ${c.name}`, sub: 'eine eigene kleine Welt neben dem Hauptstollen', color: `rgb(${c.pColor})` });
+      g.rewards.toast({ text: `Seitenhöhle entdeckt: ${c.name}`, sub: 'eine eigene kleine Welt neben dem Hauptstollen', color: `rgb(${c.pColor})`, quiet: g.calmStart() });
       break;
     }
   }
@@ -527,28 +560,206 @@ export class Scenery {
       }
     }
     const midOk = g.zoom >= 0.5;
+    // Runde 22: ferne Rückwand je Feld einmal gemalt (weiche Grenzen, Relief, Schatten am Fels) statt Kacheln je Höhle
+    if (!g.headless && this.calmOn) this.syncCalm(map);
+    this.wall.calmSat = !g.headless && this.calmOn && this.calmRows ? this.calmRows.sat : null;
+    this.wall.toneTag = g.weltLook.id; // Runde 47: Aussehen je Welt
+    this.wall.toneFn ??= (c, w, h) => g.weltLook.paintWall(c, w, h);
+    this.wall.toneCol = g.weltLook.look;
+    const farOf = (ci: number) => this.layer(ALL_CAVES[ci], 'far', true);
+    const baked = !g.headless && this.wall.render(f, map, farOf);
+    // Runde 54: neue Ebene, Bild noch nicht fertig → ruhige Fläche ohne Treppen; danach blendet das Bild samt Ferne ein
+    const wait = !g.headless && this.wall.on && !baked, fade = baked ? this.wall.fade : 1;
+    if (wait || fade < 1) {
+      this.wall.quick(ctx, f, map, farOf, f.left + v.c0 * BLOCK, v.r0 * BLOCK, (v.c1 - v.c0 + 1) * BLOCK, (v.r1 - v.r0 + 1) * BLOCK);
+      if (this.calmOn) this.renderCalm(ctx, v, 'sat');
+    }
+    const ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * fade;
+    if (baked) this.wall.draw(ctx, f);
+    if (wait) rects.clear();
     for (const [ci, list] of rects) {
       const cave = ALL_CAVES[ci];
-      const far = this.layer(cave, 'far');
-      const mid = midOk ? this.layer(cave, 'mid') : null;
+      const far = baked ? null : this.layer(cave, 'far');
+      // Taschen (kleine Flächen) ohne Silhouetten und ferne Kulisse: deren harte Kanten sähe man sonst als Treppe
+      const pocket = baked && !this.wall.major.has(ci);
+      const mid = midOk && !pocket ? this.layer(cave, 'mid') : null;
       let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
       ctx.save();
       ctx.beginPath();
       // ein halbes Pixel Überlapp, sonst blitzen feine Nähte zwischen zwei Höhlen-Arten
       for (const [x, y, w, h] of list) { ctx.rect(x - 0.25, y - 0.25, w + 0.5, h + 0.5); bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x + w); by1 = Math.max(by1, y + h); }
       ctx.clip();
-      if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), bx0, by0, bx1 - bx0, by1 - by0, false);
+      if (baked) { /* schon im Rückwand-Bild */ }
+      else if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), bx0, by0, bx1 - bx0, by1 - by0, false);
       else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
       // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
-      if (mid) tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
+      if (mid) {
+        if (this.wall.on && this.groupsOn) { if (!baked) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from, ci); }
+        else if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        else tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
+      }
       // Runde 16: ferne Kulisse der tiefsten Höhlen (Aschefeld, Urfeuer, Leere)
-      g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
+      const soft = baked ? this.wall.soft.get(ci) : undefined;
+      if (!pocket && !soft) g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
       ctx.restore();
+      if (mid && baked && this.wall.on && this.groupsOn) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0 - BLOCK, by0 - BLOCK, bx1 - bx0 + BLOCK * 2, by1 - by0 + BLOCK * 2, cave.from, ci, soft);
+      // Runde 48: mit derselben weichen Kante wie die Rückwand statt an den 4-px-Teilen abgeschnitten (graue Klötze)
+      if (!pocket && soft) g.deepVista.paint(ctx, cave.id, bx0 - BLOCK, by0 - BLOCK, bx1 - bx0 + BLOCK * 2, by1 - by0 + BLOCK * 2, soft);
     }
+    ctx.globalAlpha = ga;
+    // die gemalte Rückwand hat schon weiche Grenzen; der Farbsaum gäbe dort nur helle Ränder
+    // (auch nicht für die paar Bilder, bis die gemalte Rückwand einer neuen Ebene fertig ist: ~200 ms für nichts)
+    if (!this.wall.on) this.renderBleed(ctx, map);
     this.renderHaze(ctx, v);
-    this.g.deepDetail.renderBack(ctx);
+    if (!g.lite) this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
+    if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked || wait ? 'dim' : 'all');
     this.renderDeco(ctx, v);
+  }
+
+  /** Runde 35: Silhouetten in Gruppen mit Lücken statt Kachel-Takt (`?gruppen=0` oder `game.scenery.groupsOn = false` zum Vergleich). */
+  groupsOn = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
+  /** Runde 51: Rückwand überall Höhle (keine Hügel, Horizonte, Bäume, Himmel). Vergleich `?hoehle=0`. */
+  caveOnly = typeof location === 'undefined' || !/[?&]hoehle=0/.test(location.search);
+  private pieces = new Map<string, { c: HTMLCanvasElement[]; sizes: [number, number][] }>();
+  private midTmp: HTMLCanvasElement | null = null;
+
+  /** Teile einer Silhouetten-Kachel (Brustkorb, Eisnadel-Bündel …) einzeln ausgeschnitten, einmal je Kachel und Welt. */
+  private piecesOf(mid: HTMLCanvasElement, ci: number) {
+    const look = this.g.weltLook.look, key = ci + '|' + this.g.weltLook.id + '|' + this.caveOnly;
+    let P = this.pieces.get(key);
+    if (P) return P;
+    const w = mid.width, h = mid.height, d = mid.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) alpha[i] = d[i * 4 + 3];
+    P = { c: [], sizes: [] };
+    for (const p of tilePieces(alpha, w, h)) {
+      if (this.caveOnly && !cavePiece(ALL_CAVES[ci].mid, p, w)) continue;
+      const c = document.createElement('canvas');
+      c.width = p.w; c.height = p.h;
+      const x = c.getContext('2d', { willReadFrequently: true })!;
+      x.drawImage(mid, -p.x, -p.y); x.drawImage(mid, w - p.x, -p.y);
+      const im = x.getImageData(0, 0, p.w, p.h);
+      // Runde 49: in einer neuen Welt tragen auch die fernen Umrisse deren Farbe (vorher blaue Kristalle in der Goldwelt)
+      if (look) {
+        x.globalCompositeOperation = 'color'; x.globalAlpha = look.wallA; x.fillStyle = look.wall;
+        x.fillRect(0, 0, p.w, p.h);
+        const to = x.getImageData(0, 0, p.w, p.h).data;
+        for (let i = 0; i < to.length; i += 4) if (im.data[i + 3]) { im.data[i] = to[i]; im.data[i + 1] = to[i + 1]; im.data[i + 2] = to[i + 2]; }
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      }
+      for (let yy = 0; yy < p.h; yy++) for (let xx = 0; xx < p.w; xx++) { const o = (yy * p.w + xx) * 4 + 3; if (im.data[o]) im.data[o] *= cutFade(p, xx, yy); }
+      x.putImageData(im, 0, 0);
+      P.c.push(c); P.sizes.push([p.w, p.h]);
+    }
+    this.pieces.set(key, P);
+    return P;
+  }
+
+  /** `soft`: weiche Fläche dieser Höhlen-Art; Teile an der Grenze laufen damit aus statt an den 4-px-Teilen abgeschnitten zu sein. */
+  private midGroups(ctx: CanvasRenderingContext2D, mid: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number, ci: number, soft?: HTMLCanvasElement) {
+    const P = this.piecesOf(mid, ci), f = this.g.field, map = this.map, u = BLOCK / SUB;
+    for (const s of planStamps(x - ox, y - oy, x + w - ox, y + h - oy, P.sizes, 520 + salt)) {
+      const c = P.c[s.piece];
+      const X = ox + s.x, Y = oy + s.y, cw = c.width, ch = c.height;
+      let whole = !soft;
+      if (soft) {
+        // liegt das Teil ganz in dieser Höhlen-Art? Dann reicht das fertige Bild
+        const a = Math.floor((X - f.left) / u) - 2, b = Math.ceil((X + cw - f.left) / u) + 2, t0 = Math.floor(Y / u) - 2, t1 = Math.ceil((Y + ch) / u) + 2;
+        whole = a >= 0 && t0 >= 0 && b < map.w && t1 < map.h;
+        for (let j = t0; whole && j <= t1; j += 2) for (let i = a; i <= b; i += 2) if (map.data[j * map.w + i] !== ci) { whole = false; break; }
+      }
+      if (!whole && soft) {
+        const tmp = this.midTmp ??= document.createElement('canvas');
+        if (tmp.width < cw || tmp.height < ch) { tmp.width = Math.max(tmp.width, cw); tmp.height = Math.max(tmp.height, ch); }
+        const q = tmp.getContext('2d')!, k = soft.width / f.width;
+        q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'copy'; q.imageSmoothingEnabled = false;
+        if (s.flip) q.setTransform(-1, 0, 0, 1, cw, 0);
+        q.drawImage(c, 0, 0);
+        q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'destination-in'; q.imageSmoothingEnabled = true;
+        q.drawImage(soft, f.left - X, -Y, soft.width / k, soft.height / k);
+        ctx.drawImage(tmp, 0, 0, cw, ch, X, Y, cw, ch);
+      } else if (s.flip) { ctx.save(); ctx.translate(X + cw, Y); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore(); }
+      else ctx.drawImage(c, X, Y);
+    }
+  }
+
+  /** Runde 28: ruhige Stimmung der tiefen Höhlen (`?tiefe=0` oder `game.scenery.calmOn = false` zum Vergleich). */
+  calmOn = typeof location === 'undefined' || !/[?&]tiefe=0/.test(location.search);
+  private calmKey = '';
+  private calmRows: { sat: Float32Array; dim: Float32Array } | null = null;
+  /** Je Reihe ein Wert (Mittel der Höhlen-Arten der Reihe, weich über Nachbar-Reihen), als senkrechter Verlauf gemalt: keine Kanten. */
+  private syncCalm(map: CaveMap) {
+    const f = this.g.field;
+    if (this.calmKey !== map.key || !this.calmRows) {
+      this.calmKey = map.key;
+      this.calmRows = calmRows(map, f.rows, r => f.rowDepth(r), ci => ALL_CAVES[ci].id);
+      this.wall.calmTag = map.key;
+    }
+  }
+  /** `dim`: die Entsättigung steckt schon im Rückwand-Bild (Leistung), dann hier nur noch das Abdunkeln (`multiply`, billig). */
+  private renderCalm(ctx: CanvasRenderingContext2D, v: { c0: number; c1: number; r0: number; r1: number }, part: 'all' | 'sat' | 'dim') {
+    const f = this.g.field;
+    if (!this.calmRows) return;
+    const { sat, dim } = this.calmRows;
+    const r0 = Math.max(0, v.r0 - 2), r1 = Math.min(f.rows - 1, v.r1 + 2);
+    let any = false;
+    for (let r = r0; r <= r1; r++) if (sat[r] >= 0.01 || dim[r] >= 0.01) { any = true; break; }
+    if (!any) return;
+    const y0 = r0 * BLOCK, y1 = (r1 + 1) * BLOCK, x0 = f.left + v.c0 * BLOCK, w = (v.c1 - v.c0 + 1) * BLOCK;
+    const grad = (vals: Float32Array, col: string) => {
+      const gr = ctx.createLinearGradient(0, y0, 0, y1);
+      for (let r = r0; r <= r1; r++) gr.addColorStop(Math.max(0, Math.min(1, ((r + 0.5) * BLOCK - y0) / (y1 - y0))), `rgba(${col},${vals[r].toFixed(3)})`);
+      return gr;
+    };
+    const op = ctx.globalCompositeOperation;
+    if (part !== 'dim') {
+      ctx.globalCompositeOperation = 'saturation';
+      ctx.fillStyle = grad(sat, '128,128,128');
+      ctx.fillRect(x0, y0, w, y1 - y0);
+    }
+    if (part !== 'sat') {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = grad(dim, CALM_TONE);
+      ctx.fillRect(x0, y0, w, y1 - y0);
+    }
+    ctx.globalCompositeOperation = op;
+  }
+
+
+  /** Vergleich ohne weichen Übergang: `?saum=0` oder `game.scenery.bleedOn = false`. */
+  bleedOn = typeof location === 'undefined' || !/[?&]saum=0/.test(location.search);
+  private bleedKey = '';
+  private bleedCv: HTMLCanvasElement | null = null;
+  /**
+   * Runde 22: weicher Farbübergang an jeder Grenze zweier Höhlen-Arten (auch Seitenhöhlen). Eine kleine Leinwand
+   * mit 1 Pixel je 4-px-Teil (je Feld einmal gemalt) wird weich hochskaliert über die Rückwand gelegt: die Farbe
+   * der Nachbar-Art läuft ein paar Pixel über die Grenze, so stoßen zwei Flächen nicht mehr hart aneinander.
+   */
+  private renderBleed(ctx: CanvasRenderingContext2D, map: CaveMap) {
+    const g = this.g, f = g.field;
+    if (g.headless || !this.bleedOn || typeof document === 'undefined') return;
+    if (this.bleedKey !== map.key || !this.bleedCv) {
+      this.bleedKey = map.key;
+      const { other, near } = bleedMap(map);
+      const c = this.bleedCv ?? document.createElement('canvas');
+      c.width = map.w; c.height = map.h;
+      const x = c.getContext('2d')!, img = x.createImageData(map.w, map.h), d = img.data;
+      const tints = ALL_CAVES.map(o => o.tint.split(',').map(Number));
+      for (let i = 0; i < other.length; i++) {
+        if (other[i] < 0) continue;
+        const o = tints[other[i]], r = o[0], gg = o[1], b = o[2];
+        d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b;
+        d[i * 4 + 3] = Math.round(255 * BLEED_A * near[i] * near[i]);
+      }
+      x.putImageData(img, 0, 0);
+      this.bleedCv = c;
+    }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.bleedCv, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
+    ctx.imageSmoothingEnabled = sm;
   }
 
   /** Weicher Farbschleier über der Grenze zweier Höhlen-Arten (die Grenze selbst ist schon ausgefranst). */
@@ -577,9 +788,24 @@ export class Scenery {
   private renderLake(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, v = this.view(), t = g.time;
     if (!v) return;
-    // Runde 11: Wasser nur in echten Mulden. Fester Boden = sichtbarer Fels: keine Schlucht, kein Baum,
-    // kein noch nicht aufgebauter Block. Und links und rechts muss eine Wand stehen, sonst schwebt das Wasser
-    // über einer Kante (Spanne über den ganzen Feldrand prüfen, nicht nur im Bild).
+    // 26.12.: dieselben Seen wie `game.water`, damit ein See beim Auslaufen nicht kurz verschwindet und neue langsam volllaufen
+    const runs = g.water.lakes() ?? this.lakeRuns(v.r0, v.r1);
+    for (let n = 0; n < runs.length; n += 3) {
+      const y = runs[n], x = runs[n + 1], e = runs[n + 2];
+      if (y < v.r0 || y > v.r1 || g.water.lakeFill(y, x) < 0.15) continue;
+      if (e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t, g.water.lakeFill(y, x));
+    }
+  }
+
+  /**
+   * Seen im Glühwurm-See zwischen den Reihen r0..r1: je See drei Zahlen (Reihe, erste Spalte, letzte Spalte).
+   * Runde 11: Wasser nur in echten Mulden. Fester Boden = sichtbarer Fels: keine Schlucht, kein Baum,
+   * kein noch nicht aufgebauter Block. Und links und rechts muss eine Wand stehen, sonst schwebt das Wasser
+   * über einer Kante (Spanne über den ganzen Feldrand prüfen, nicht nur im Bild).
+   * Runde 21: auch von `game.water` benutzt (verschwindet ein See, fließt sein Wasser ab).
+   */
+  lakeRuns(r0: number, r1: number): number[] {
+    const f = this.g.field, out: number[] = [];
     const solid = (x: number, y: number) => {
       const j = f.at(x, y);
       if (j < 0) return true;
@@ -587,22 +813,22 @@ export class Scenery {
       return f.hp[j] > 0 && f.built(j) && f.special[j] !== 'tree';
     };
     const open = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] <= 0 && !f.solid[j]; };
-    for (let y = v.r0; y <= Math.min(v.r1, f.rows - 2); y++) {
+    for (let y = Math.max(0, r0); y <= Math.min(r1, f.rows - 2); y++) {
       let x = 0;
       while (x < f.cols) {
         const wet = (xx: number) => xx < f.cols && open(xx, y) && solid(xx, y + 1) && this.caveCell(xx, y).id === 'see';
         if (!wet(x)) { x++; continue; }
         let e = x;
         while (wet(e + 1)) e++;
-        const walled = solid(x - 1, y) && solid(e + 1, y);
-        if (walled && e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
+        if (solid(x - 1, y) && solid(e + 1, y)) out.push(y, x, e);
         x = e + 1;
       }
     }
+    return out;
   }
 
-  private drawWater(ctx: CanvasRenderingContext2D, x0: number, x1: number, bottom: number, len: number, t: number) {
-    const lvl = 5 + Math.min(4, len), top = bottom - lvl, w = x1 - x0;
+  private drawWater(ctx: CanvasRenderingContext2D, x0: number, x1: number, bottom: number, len: number, t: number, fill = 1) {
+    const lvl = Math.min(BLOCK, Math.max(1, Math.round((5 + Math.min(4, len)) * fill))), top = bottom - lvl, w = x1 - x0;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, top, w, lvl);
@@ -693,9 +919,9 @@ export class Scenery {
       }
     }
     this.renderLake(ctx);
-    // farbiges Licht: liegt über den Blöcken, färbt also den Fels ringsum (bei sehr vielen Lichtern nur jedes zweite)
-    const cl = this.colLights, step = cl.length > 140 ? 2 : 1;
-    for (let n = 0; n < cl.length; n += step) glow(ctx, cl[n][0], cl[n][1], cl[n][3] * 3.2, cl[n][2], 0.16 * step);
+    // farbiges Licht: liegt über den Blöcken, färbt also den Fels ringsum (Runde 49: immer alle. Vorher bei vielen nur
+    // jedes zweite, beim Scrollen wechselte dann, welche an waren, und die Lichter sprangen)
+    glowMany(ctx, this.colLights, 0.16, 3.2);
     // Grenze zwischen zwei Höhlen-Arten: Name am linken Rand
     ctx.textBaseline = 'bottom';
     ctx.textAlign = 'right';
@@ -707,7 +933,8 @@ export class Scenery {
       const bm = CAVES[b];
       ctx.fillStyle = `rgba(${bm.pColor},${0.5 + 0.2 * Math.sin(t * 2)})`;
       ctx.fillRect(f.left - 10, y, 6, 1);
-      outlined(ctx, bm.name, f.left - 12, y - 1);
+      // Runde 49: unter der Tiefen-Zahl (alle 5 Reihen), sonst liegen beide Schriften übereinander
+      outlined(ctx, bm.name, f.left - 12, r % 5 === 0 ? y : r % 5 === 1 ? y + 5 : y - 1);
     }
     ctx.textAlign = 'left';
   }
@@ -723,7 +950,7 @@ export class Scenery {
     for (let y = v.r0; y <= v.r1; y++)
       for (let x = v.c0; x <= v.c1; x++) {
         const i = y * f.cols + x;
-        if (f.hp[i] > 0) continue;
+        if (f.hp[i] > 0 || this.g.rockscape?.sceneNear(x, y, 0)) continue; // Runde 36b: Szene hat den Platz
         const d = decoAt(f.cols, f.rows, f.depth0, x, y, solid, this.has, depthOf, caveOf);
         if (!d) continue;
         const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
@@ -737,7 +964,8 @@ export class Scenery {
         else drawFallback(ctx, d.kind, d.mount, cx, cy, t + h, flip);
         if ((d.kind === 'cobweb' || d.kind === 'web_spider') && g.zoom >= 0.9) webGlint(ctx, cx, cy, h, t, flip); // Runde 12: leiser Schimmer
         const gl = GLOW[d.kind];
-        if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);
+        // Runde 22: in der ruhigen Tiefe leuchtet nur jede zweite Deko und etwas kleiner (sonst Konfetti aus Lichthöfen)
+        if (gl && (!g.calm || (h >>> 5) % 2 === 0)) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], (gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)) * (g.calm ? 0.8 : 1)]);
         // Kristalle, Eis und Gold funkeln kurz auf
         if (fx && SPARKLY.has(d.kind)) {
           const ph = (t * 0.45 + (h % 1000) / 1000) % 1;
@@ -754,7 +982,7 @@ export class Scenery {
    * Fertig gemischte Kachel je Höhlen-Art. 'far': Felswand aus zwei Kachel-Varianten, abgedunkelt und
    * in der Farbe der Höhle; 'mid': die durchsichtige Silhouetten-Ebene. Animierte Kacheln (Lavafall) je Frame.
    */
-  private layer(cave: Biome, layer: 'far' | 'mid'): HTMLCanvasElement | null {
+  private layer(cave: Biome, layer: 'far' | 'mid', still = false): HTMLCanvasElement | null {
     const sheet = layer === 'far' ? 'biome_bg' : 'biome_mid';
     if (!hasSheet(sheet) || typeof document === 'undefined') return null;
     // Seitenhöhlen ohne eigene Sprites leihen sich die einer verwandten Höhle (eingefärbt)
@@ -762,19 +990,39 @@ export class Scenery {
     const anim = layer === 'far' ? `bg_${bgId}_1` : hasAnim(sheet, `mid_${cave.mid}`) || !cave.midAlt ? `mid_${cave.mid}` : `mid_${cave.midAlt}`;
     const a = sheets[sheet].animations[anim];
     if (!a) return null;
-    const fr = a.frames.length > 1 ? Math.floor(this.g.time * a.fps) % a.frames.length : 0;
-    const key = `${layer}|${cave.id}|${fr}`;
+    const fr = still ? 0 : a.frames.length > 1 ? Math.floor(this.g.time * a.fps) % a.frames.length : 0;
+    const key = `${layer}|${cave.id}|${fr}|${this.wall.on ? 1 : 0}`;
     if (this.pats.has(key)) return this.pats.get(key)!;
     const c = document.createElement('canvas');
     const x = c.getContext('2d')!;
     if (layer === 'far') {
       c.width = 512; c.height = 256;
       x.imageSmoothingEnabled = false;
-      for (let ty = 0; ty < 4; ty++)
+      const calm = this.wall.on;
+      // Runde 22 (Rückwand ruhiger): Kachel-Reihen versetzt und gespiegelt, damit keine durchgehenden Streifen entstehen
+      const t = calm ? document.createElement('canvas') : c, tx2 = calm ? t.getContext('2d')! : x;
+      t.width = 512; t.height = 256; tx2.imageSmoothingEnabled = false;
+      for (let ty = 0; ty < 4; ty++) {
+        const shift = calm ? (hash(ty, cave.from, 14) % 8) * 8 + 16 : 0;
         for (let tx = 0; tx < 8; tx++) {
           const v2 = `bg_${bgId}_${1 + (hash(tx, ty, 13 + cave.from) & 1)}`;
-          drawSprite(x, sheet, hasAnim(sheet, v2) ? v2 : anim, 0, tx * 64 + 32, ty * 64 + 32, { frame: fr });
+          const flip = calm && (hash(tx, ty, 15 + cave.from) & 2) === 2;
+          for (const wrap of calm ? [0, -512] : [0])
+            drawSprite(tx2, sheet, hasAnim(sheet, v2) ? v2 : anim, 0, tx * 64 + 32 + shift + wrap, ty * 64 + 32, { frame: fr, flip });
         }
+      }
+      if (calm) {
+        // Grundfarbe = Mittel der Kacheln, Muster nur noch halb so kräftig darüber
+        const px = tx2.getImageData(0, 0, 512, 256).data;
+        let r = 0, gg = 0, b = 0, n = 0;
+        for (let i = 0; i < px.length; i += 16) { const a = px[i + 3]; r += px[i] * a; gg += px[i + 1] * a; b += px[i + 2] * a; n += a; }
+        n = Math.max(1, n);
+        x.fillStyle = `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(b / n)})`;
+        x.fillRect(0, 0, 512, 256);
+        x.globalAlpha = FAR_DETAIL;
+        x.drawImage(t, 0, 0);
+        x.globalAlpha = 1;
+      }
       // dunkler legen, damit Blöcke und Krümel davor gut lesbar bleiben, dann der Farbschleier der Höhle
       x.fillStyle = 'rgba(8,4,18,0.45)';
       x.fillRect(0, 0, c.width, c.height);
@@ -812,6 +1060,19 @@ function tile(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, o
   for (let ty = oy + Math.floor((y - oy) / th) * th; ty < y + h; ty += th)
     for (let tx = ox + Math.floor((x - ox) / tw) * tw; tx < x + w; tx += tw) ctx.drawImage(c, tx, ty);
   if (clip) ctx.restore();
+}
+
+/** Silhouetten-Kacheln mit Lücken und gespiegelt (fest je Kachel-Platz), damit kein Tapeten-Muster entsteht. */
+function tileSparse(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number) {
+  const tw = c.width, th = c.height;
+  for (let ty = oy + Math.floor((y - oy) / th) * th; ty < y + h; ty += th)
+    for (let tx = ox + Math.floor((x - ox) / tw) * tw; tx < x + w; tx += tw) {
+      const hh = hash(Math.round((tx - ox) / tw), Math.round((ty - oy) / th), 520 + salt);
+      if ((hh % 1000) / 1000 < MID_GAP) continue;
+      if (hh & 4096) {
+        ctx.save(); ctx.translate(tx + tw, ty); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore();
+      } else ctx.drawImage(c, tx, ty);
+    }
 }
 
 /** Deko ohne Sprite: einfache Pixel-Formen. */

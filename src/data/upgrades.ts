@@ -1,8 +1,9 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
-import { hasMats, payMats } from './buildmats';
+import { matCost, payMats, type Mat } from './buildmats';
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
+import { MEISTER_UPGRADES } from './meister';
 import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './afk';
 import { BUILD_UPGRADES } from './build';
 import { EXPEDITION_UPGRADES } from './expedition';
@@ -19,12 +20,13 @@ import { FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 export { fieldColsFor, fieldRowsFor, FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 import { BLOCK_UPGRADES } from './blocks';
 import { AUTO_UPGRADES } from './autoshop';
-import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WHEEL_UPGRADES } from './village';
+import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WERK_UPGRADES, WHEEL_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
-import { anyBuyerActive, autoDiscount, autoPermanent, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
+import { anyBuyerActive, autoDiscount, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
 import { activeChallenge } from './challenges';
+import { slimUpgrade } from './schlank';
 
 
 // Runde 9 (Early Game kleiner): Feldgröße und Kugel-Speicher, auch von stats.ts benutzt
@@ -53,6 +55,8 @@ export interface UpgradeDef {
   needCard?: string;
   /** Tiefen-Freischaltung: alle so viele Meter eine Stufe mehr (Standard DEPTH_STEP, 0 = ohne Tiefen-Grenze) */
   depthStep?: number;
+  /** Runde 25: so viele Stufen gibt es immer ohne Tiefen-Grenze (sonst FREE_LEVELS); spätere Stufen bleiben wie gehabt */
+  freeMin?: number;
   /** Runde 9 Automatik: nur sichtbar mit dieser Freischaltung (data/unlocks.ts UNLOCKS) */
   needUnlock?: string;
   /** nur sichtbar, wenn dieses Upgrade gekauft ist (Ausbau einer Automatik) */
@@ -71,7 +75,7 @@ const x = (v: number) => '×' + fmt(v);
 
 export const UPGRADES: UpgradeDef[] = [
   // Krümel
-  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.45, unlockOre: 0, depthStep: 1.5,
+  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.45, unlockOre: 0, depthStep: 1.5, freeMin: 6,
     effect: l => `+${l} Krümel im Schwarm` },
   { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 7.5, unlockOre: 5,
     effect: l => `Schaden ${x(Math.pow(1.15, l))}` },
@@ -84,7 +88,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 7, max: 8, unlockOre: 500,
     effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
   // Dorf: Häuser (Betten) und Gebäude mit Funktion
-  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 1.75, max: 24, unlockOre: 0, depthStep: 4,
+  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 300, growth: 2.2, max: 24, unlockOre: 0, depthStep: 4,
     effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
   { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
     effect: l => `${2 + l} Betten pro Haus` },
@@ -101,6 +105,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
   ...VILLAGE_UPGRADES,
   ...WHEEL_UPGRADES,
+  ...WERK_UPGRADES,
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 3.5, max: 20, unlockOre: 120,
@@ -143,6 +148,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Feld +${FIELD_UP_COLS * l} Spalten, +${FIELD_UP_ROWS * l} Reihen` },
   // Flächen-Schaden (Beben, Bröckeln, Sternschnuppen, Sprengmeister): siehe data/aoe.ts
   ...AOE_UPGRADES,
+  ...MEISTER_UPGRADES, // Runde 39
   // Zonen: Ereignisse und Zonen-Erz (Runde 3)
   ...ZONE_UPGRADES,
   ...STORY_UPGRADES,
@@ -212,6 +218,25 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${2 + Math.floor(l / 2)} Bienen je Imker, Stich ${x(0.5 + 0.06 * l)}` },
   { id: 'spiegelglanz', name: 'Spiegelglanz', group: 'Spezial-Krümel', baseCost: 5e9, growth: 3.5, max: 6, unlockOre: 0, needCard: 'spiegel',
     effect: l => `Spiegeln alle ${fmt(10 * Math.pow(0.9, l))} s, ${x(1 + 0.1 * l)} so stark` },
+  // Flausch-Krümel
+  { id: 'schneeball', name: 'Schneeballschlacht', group: 'Spezial-Krümel', baseCost: 2e6, growth: 3, max: 6, unlockOre: 0, needCard: 'flausch',
+    effect: l => `${2 + Math.floor(l / 3)} Schneebälle alle ${fmt(7 * Math.pow(0.9, l))} s, jeder trifft mit ${x(3 + 0.5 * l)}` },
+  // Runde 37: mehr Krümel
+  { id: 'stachelrolle', name: 'Stachelrolle', group: 'Spezial-Krümel', baseCost: 8000, growth: 2.8, max: 6, unlockOre: 0, needCard: 'igel',
+    effect: l => `Rollen alle ${fmt(6 * Math.pow(0.9, l))} s durch ${3 + Math.floor(l / 2)} Blöcke, je ${x(2 + 0.3 * l)}` },
+  { id: 'regenguss', name: 'Regenguss', group: 'Spezial-Krümel', baseCost: 1e5, growth: 3, max: 6, unlockOre: 0, needCard: 'wolke',
+    effect: l => `Regen alle ${fmt(7 * Math.pow(0.9, l))} s auf ${3 + Math.floor(l / 3) * 2} Blöcke, je ${x(2 + 0.4 * l)}` },
+  { id: 'lichtdocht', name: 'Lichtdocht', group: 'Spezial-Krümel', baseCost: 1e9, growth: 3.2, max: 6, unlockOre: 0, needCard: 'laterne',
+    effect: l => `Lichtwelle alle ${fmt(9 * Math.pow(0.9, l))} s, ${x(1.2 + 0.2 * l)} auf alle Blöcke im Umkreis 2` },
+  { id: 'felsfaust', name: 'Felsfaust', group: 'Spezial-Krümel', baseCost: 3e11, growth: 3.4, max: 6, unlockOre: 0, needCard: 'golem',
+    effect: l => `Stampfer alle ${fmt(10 * Math.pow(0.9, l))} s: ${x(5 + l)} auf 5 Blöcke, die Reihe darunter die Hälfte` },
+  // Runde 33: Mythische Krümel
+  { id: 'mondlicht', name: 'Mondlicht', group: 'Spezial-Krümel', baseCost: 1e6, growth: 3.2, max: 6, unlockOre: 0, needCard: 'mond',
+    effect: l => `Mondregen alle ${fmt(9 * Math.pow(0.9, l))} s mit ${4 + l} Strahlen, jeder ${x(3 + 0.5 * l)}` },
+  { id: 'phoenixfeder', name: 'Phönixfeder', group: 'Spezial-Krümel', baseCost: 1e8, growth: 3.2, max: 6, unlockOre: 0, needCard: 'phoenix',
+    effect: l => `Feuerschwinge alle ${fmt(10 * Math.pow(0.9, l))} s auf 3×3 Blöcke` },
+  { id: 'uhrfeder', name: 'Uhrfeder', group: 'Spezial-Krümel', baseCost: 3e9, growth: 3.4, max: 6, unlockOre: 0, needCard: 'uhrwerk',
+    effect: l => `Aufziehen alle ${fmt(12 * Math.pow(0.9, l))} s, Umkreis ${4 + l} Blöcke` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
     effect: l => `+${l} Reihen Nägel: jede Kugel trifft mehr Nägel, und jeder Nagel steigt mit seinen Treffern im Level (+${pct(PEG_LV_BONUS)} Kugel-Wert je Level und Treffer)` },
@@ -263,13 +288,14 @@ export function levelCap(u: UpgradeDef, depth: number): number {
   const max = u.max ?? Infinity;
   const step = u.depthStep ?? DEPTH_STEP;
   if (step <= 0) return max;
-  return Math.min(max, FREE_LEVELS + Math.floor(Math.max(0, depth) / step));
+  return Math.min(max, Math.max(u.freeMin ?? 0, FREE_LEVELS + Math.floor(Math.max(0, depth) / step)));
 }
 /** Ab welcher Tiefe die nächste Stufe frei wird (oder null, wenn die echte Höchststufe erreicht ist). */
 export function nextCapDepth(u: UpgradeDef, lvl: number): number | null {
   if (u.max !== undefined && lvl >= u.max) return null;
   const step = u.depthStep ?? DEPTH_STEP;
   if (step <= 0) return null;
+  if (lvl + 1 <= (u.freeMin ?? 0)) return 0;
   return Math.max(0, lvl + 1 - FREE_LEVELS) * step;
 }
 export function capOf(s: GameState, u: UpgradeDef): number {
@@ -284,8 +310,13 @@ export function bedCount(s: GameState): number {
   const L = (id: string) => s.upgrades[id] || 0;
   return L('house') * (2 + L('beds') + 2 * L('houselvl')) + BEDS_PER_FLOOR * floorsBuilt(L);
 }
-/** Höchstzahl „Mehr Krümel“: freie Plätze plus Betten. */
-export const krumelBedCap = (s: GameState) => FREE_KRUMEL + bedCount(s);
+/** Runde 47: Schlafmatten im Schacht. In diesen Tiefen (Rekord in m) kommt je ein Platz dazu, damit die Zeit bis zum Dorf nicht stillsteht. */
+export const SLEEP_MATS = [14, 20, 26];
+export const sleepMats = (s: GameState) => SLEEP_MATS.filter(d => (s.totals?.maxDepth || 0) >= d).length;
+/** Tiefe der nächsten Schlafmatte (0 = alle gefunden). */
+export const nextSleepMat = (s: GameState) => SLEEP_MATS[sleepMats(s)] ?? 0;
+/** Höchstzahl „Mehr Krümel“: freie Plätze, Schlafmatten und Betten. */
+export const krumelBedCap = (s: GameState) => FREE_KRUMEL + sleepMats(s) + bedCount(s);
 /** Steht „Mehr Krümel“ gerade an der Betten-Grenze (und nicht an einer anderen)? */
 export function bedLimited(s: GameState): boolean {
   const u = UPGRADE_BY_ID.more;
@@ -362,6 +393,7 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 
 /** Sichtbar in der Upgrade-Leiste? */
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
+  if (!slimUpgrade(u.id)) return false;
   return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && (!u.needDepth || (s.run?.maxDepth || 0) >= u.needDepth || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
     && groupUnlocked(s, u.group)
     && autoVisible(s, u)
@@ -374,29 +406,118 @@ function autoVisible(s: GameState, u: UpgradeDef): boolean {
   if (u.needUp && !(s.upgrades[u.needUp] || 0)) return false;
   if (u.needCamp && !s.exp?.campBuilt && !(s.upgrades[u.id] || 0)) return false;
   if (u.needAnyAuto && !anyBuyerActive(s)) return false;
-  if (u.autoOf && !(s.upgrades[u.id] || 0) && autoPermanent(s, u.autoOf)) return false;
+  // Runde 45: Kauf-Schalter gibt es nur im ersten Lauf, danach bringt jeder Kernbruch eine Automatik für immer
+  if (u.autoOf && u.autoOf !== 'trichter' && !(s.upgrades[u.id] || 0) && (s.kern?.count || 0) > 0) return false;
   return true;
 }
 
 /** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */
-export function buyCheapest(s: GameState): string | null {
-  return buyCheapestIn(s);
+export function buyCheapest(s: GameState, share = 1): string | null {
+  return buyCheapestIn(s, undefined, share);
 }
 /** Wie buyCheapest, aber nur in diesen Gruppen (Lauf-Automatiken). Ohne Gruppen: alle. */
-export function buyCheapestIn(s: GameState, groups?: readonly string[]): string | null {
+/** Wunsch der Person: Auto-Käufe nutzen nur diesen Anteil des Erzes (Rest bleibt für eigene Käufe). */
+/** Runde 43: `ok` filtert Upgrades aus (Automatik-Regeln in data/autobuy.ts), `need` = so viel Mal den Preis muss man haben. */
+export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 1, ok?: (u: UpgradeDef) => boolean, need = 1): string | null {
   let best: UpgradeDef | null = null, bc = Infinity;
   for (const u of UPGRADES) {
     if (groups && !groups.includes(u.group)) continue;
+    if (ok && !ok(u)) continue;
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= hardMax(s, u)) continue;
-    if (!hasMats(s, u.id)) continue; // Runde 12: Gebäude brauchen Baumaterial
+    if (!hasMatsFor(s, u.id)) continue; // Runde 12: Gebäude brauchen Baumaterial (Runde 36: ohne das der Spar-Ziele)
     const c = levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
-  if (!best || bc > s.ore) return null;
+  // Runde 33 (Wunsch der Person): Erz fürs Spar-Ziel ist zurückgelegt, Auto-Käufe brechen es nicht an
+  if (!best || bc * need > goalBudget(s, best.id) * share) return null;
   payMats(s, best.id);
   s.ore -= bc;
   s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;
   return best.id;
+}
+
+// ---------------- Spar-Ziele (Runde 33/36, Wunsch der Person) ----------------
+// Bis zu MAX_GOALS Upgrades lassen sich anpinnen, in einer Reihenfolge. Erz bis zum Preis ihrer nächsten Stufe
+// und das Baumaterial dafür (Stein, Holz …) sind zurückgelegt: andere Käufe (von Hand, Vorarbeiter,
+// Lauf-Automatiken, Glücksautomat, Klebefallen) dürfen nur den Rest ausgeben. Ein Ziel darf alles nehmen, was
+// nicht für die Ziele vor ihm zurückgelegt ist. Ohne Ziel ändert sich nichts (der Bot setzt nie eins).
+
+/** So viele Spar-Ziele gleichzeitig. */
+export const MAX_GOALS = 3;
+
+/** Die angepinnten Upgrades in ihrer Reihenfolge, nur die mit einer nächsten Stufe. */
+export function goalList(s: GameState): UpgradeDef[] {
+  const out: UpgradeDef[] = [];
+  for (const id of s.saveGoals ?? []) {
+    const u = UPGRADE_BY_ID[id];
+    if (u && isVisible(s, u) && (s.upgrades[id] || 0) < hardMax(s, u) && !out.includes(u)) out.push(u);
+  }
+  return out;
+}
+/** Erstes Spar-Ziel (oder null). */
+export function goalDef(s: GameState): UpgradeDef | null { return goalList(s)[0] ?? null; }
+/** Preis der nächsten Stufe eines Upgrades. */
+export function nextLevelCost(s: GameState, u: UpgradeDef): number {
+  return levelCost(u, s.upgrades[u.id] || 0, costMult(s, u), capOf(s, u), memOf(s, u));
+}
+/** Preis der nächsten Stufe des ersten Spar-Ziels (Infinity ohne Ziel). */
+export function goalCost(s: GameState): number {
+  const u = goalDef(s);
+  return u ? nextLevelCost(s, u) : Infinity;
+}
+/** Stelle des Upgrades in der Ziel-Liste (alle gültigen Ziele zählen, sonst -1). */
+function goalIndex(s: GameState, id?: string): number {
+  return id === undefined ? -1 : goalList(s).findIndex(u => u.id === id);
+}
+/** Erz, das für die Ziele vor Stelle `upto` (bzw. alle, -1) zurückgelegt ist (ohne Deckel durch s.ore). */
+function heldFor(s: GameState, upto: number): number {
+  const l = goalList(s), n = upto < 0 ? l.length : upto;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += nextLevelCost(s, l[i]);
+  return sum;
+}
+/** So viel Erz ist gerade für alle Spar-Ziele zurückgelegt. */
+export function reservedOre(s: GameState): number {
+  return Math.max(0, Math.min(s.ore, heldFor(s, -1)));
+}
+/** So viel Erz darf für dieses Upgrade ausgegeben werden (Ziel: alles außer den Zielen davor; sonst nur der Rest). */
+export function goalBudget(s: GameState, id?: string): number {
+  return Math.max(0, s.ore - heldFor(s, goalIndex(s, id)));
+}
+/** So viel Erz darf für alles andere ausgegeben werden. */
+export function spendableOre(s: GameState): number { return goalBudget(s); }
+/** Darf ein Kauf über `cost` Erz für dieses Upgrade (id) gerade passieren, ohne ein Spar-Ziel anzubrechen? */
+export function canSpend(s: GameState, cost: number, id?: string): boolean {
+  return cost <= goalBudget(s, id);
+}
+/** Für die Ziele vor Stelle `upto` (bzw. alle) zurückgelegtes Material. */
+export function heldMats(s: GameState, upto = -1): Partial<Record<Mat, number>> {
+  const l = goalList(s), n = upto < 0 ? l.length : upto;
+  const out: Partial<Record<Mat, number>> = {};
+  for (let i = 0; i < n; i++) for (const [m, k] of Object.entries(matCost(s, l[i].id)) as [Mat, number][]) out[m] = (out[m] || 0) + k;
+  return out;
+}
+/** So viel von einem Material darf frei ausgegeben werden (ohne das für Spar-Ziele zurückgelegte). */
+export function freeMat(s: GameState, m: Mat): number {
+  return Math.max(0, (s.mats[m] || 0) - (heldMats(s)[m] || 0));
+}
+/** Wie hasMats, aber Material der Spar-Ziele (davor) bleibt liegen. */
+export function hasMatsFor(s: GameState, id: string): boolean {
+  const need = matCost(s, id) as Partial<Record<Mat, number>>;
+  const keys = Object.keys(need) as Mat[];
+  if (!keys.length) return true;
+  const held = heldMats(s, goalIndex(s, id));
+  for (const m of keys) if ((s.mats[m] || 0) - (held[m] || 0) < (need[m] || 0)) return false;
+  return true;
+}
+/** Ist dieses Ziel erreicht (genug Erz und Material, ohne die Ziele davor anzubrechen)? */
+export function goalReadyFor(s: GameState, u: UpgradeDef): boolean {
+  return nextLevelCost(s, u) <= goalBudget(s, u.id) && hasMatsFor(s, u.id);
+}
+/** Ist das erste Spar-Ziel erreicht? */
+export function goalReady(s: GameState): boolean {
+  const u = goalDef(s);
+  return !!u && goalReadyFor(s, u);
 }

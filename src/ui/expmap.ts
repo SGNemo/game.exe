@@ -1,13 +1,14 @@
 // Expeditions-Karte (Runde 6): kleine Pixel-Karte der aktuellen Ebene mit Seitenstollen, Brücken,
 // Expeditions-Ziel, Wasser-/Gastaschen, Fundstellen und Ultra-Punkten, dazu Bauten und entdeckte Ziele.
-// Öffnet sich über den Knopf ⌖ rechts unten (#camctl, ab der Freischaltung „Expedition“).
+// Runde 49: Reiter „Karte“ im Forscherhaus-Fenster (ui/forscher.ts, Knopf ⌖ oder Klick auf das Haus im Dorf).
 import { GOALS, GOAL_BY_ID, pocketCost } from '../data/expedition';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { BUILD_COSTS } from '../world/expedition2';
 import { ORE_VALUE } from '../world/field';
-import { esc, isModalOpen, openModal } from './modal';
-import { RANKS, questText, rewardText } from '../data/expquest';
+import { esc, isModalOpen } from './modal';
+import { RANKS } from '../data/expquest';
+import { zeichen } from './zeichen';
 
 const CELL = 4;
 
@@ -41,7 +42,7 @@ export function drawExpMap(game: Game): HTMLCanvasElement {
     else if (goal.has(i)) col = goalCol;
     else if (pocket.has(i)) col = pocket.get(i)!;
     else if (found.has(i)) col = '#ffffff';
-    else if (w.scanned.includes(i)) col = '#8af0ff';
+    else if (w.scanned?.includes(i)) col = '#8af0ff';
     else if (f.vein[i]) col = (ORE_VALUE[f.vein[i]] || 1) > 6 ? '#b08ad0' : '#8a6aa0';
     else col = f.sideOf(i) ? '#5a4a3a' : '#6a5a48';
     ctx.fillStyle = col;
@@ -72,13 +73,39 @@ export function drawExpMap(game: Game): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Runde 31 (Bewertung: Karte zeigte nur Text): Fehler beim Zeichnen dürfen die Karte nicht leer lassen.
+ * Dann bleibt die zuletzt gute Karte stehen bzw. es kommt ein leerer Rahmen mit Hinweis.
+ */
+let lastGood: HTMLCanvasElement | null = null;
+function safeMap(game: Game): HTMLElement {
+  try { lastGood = drawExpMap(game); return lastGood; } catch (e) {
+    console.warn('Expeditions-Karte:', e);
+    if (lastGood) return lastGood;
+    const d = document.createElement('div');
+    d.className = 'expmap-empty';
+    d.textContent = 'Die Karte wird gleich gezeichnet …';
+    return d;
+  }
+}
+
 function buildRow(name: string, lvl: number, built: boolean, cost: { holz: number; zahnrad: number; kristall: number }, extra = ''): string {
   if (!lvl) return `<li class="off">${esc(name)}: noch nicht gekauft</li>`;
   const parts = [cost.holz ? `${cost.holz} Holz` : '', cost.zahnrad ? `${cost.zahnrad} Zahnräder` : '', cost.kristall ? `${cost.kristall} Leuchtkristalle` : ''].filter(Boolean).join(' + ');
   return `<li>${esc(name)}: ${built ? '<b class="ok">steht</b>' : `wird gebaut, sobald da: ${parts}`}${extra}</li>`;
 }
 
-export function openExpMap(game: Game) {
+/** Kopf mit Rang und Fortschritt (auch im Reiter „Reisen“) */
+export function rankHead(game: Game): string {
+  const ri = game.expedition.plus.rankInfo();
+  return `<div class="exprank">
+      <div class="exprank-top"><b>Forscher-Rang ${ri.rank}: ${esc(ri.name)}</b><span>${fmt(Math.floor(ri.ruf))} Ruf${ri.next ? ` / ${fmt(ri.next.ruf)}` : ''}</span></div>
+      <div class="expbar"><i style="width:${Math.round(ri.prog * 100)}%"></i></div>
+      <div class="exprank-next">${ri.next ? `Nächster Rang „${esc(ri.next.name)}“: ${esc(ri.next.perk)}` : 'Höchster Rang erreicht!'}</div>
+    </div>`;
+}
+
+export function renderMap(game: Game, p: HTMLElement) {
   const s = game.s, f = game.field, ex = game.st.expedition, m = s.mats;
   const gl = f.wing.goal;
   const goalTxt = gl
@@ -94,30 +121,14 @@ export function openExpMap(game: Game) {
       <span class="cn" style="color:${n ? g.color : 'inherit'}">${esc(n ? g.name : '???')}</span>
       <span class="ce">${esc(n || g.minDepth === 0 ? g.text : `ab ${g.minDepth} m`)}</span></div>`;
   }).join('');
-  const plus = game.expedition.plus;
-  plus.fillQuests();
-  const ri = plus.rankInfo();
-  const rankHtml = `<div class="exprank">
-      <div class="exprank-top"><b>Forscher-Rang ${ri.rank}: ${esc(ri.name)}</b><span>${fmt(Math.floor(ri.ruf))} Ruf${ri.next ? ` / ${fmt(ri.next.ruf)}` : ''}</span></div>
-      <div class="expbar"><i style="width:${Math.round(ri.prog * 100)}%"></i></div>
-      <div class="exprank-next">${ri.next ? `Nächster Rang „${esc(ri.next.name)}“: ${esc(ri.next.perk)}` : 'Höchster Rang erreicht!'}</div>
-    </div>`;
-  const quests = s.expRank.quests;
-  const questHtml = quests.length
-    ? quests.map(q => `<li><div class="expq-top"><span>${esc(questText(q))}</span><span>${q.have}/${q.need}</span></div>
-        <div class="expbar small"><i style="width:${Math.round(q.have / q.need * 100)}%"></i></div>
-        <div class="expq-rew">+${q.ruf} Ruf · ${esc(rewardText(q.reward))}</div></li>`).join('')
-    : '<li class="off">Aufträge gibt es, sobald Seitenstollen gekauft sind.</li>';
-  const perkHtml = RANKS.slice(1).map((r, n) => `<li class="${ri.rank > n ? 'got' : 'off'}">${ri.rank > n ? '✔' : '·'} <b>${esc(r.name)}</b> (${fmt(r.ruf)} Ruf): ${esc(r.perk)}</li>`).join('');
-  const p = openModal(`
-    <h2>Expeditions-Karte · Ebene ${f.layer + 1} (${f.depth0}–${f.depth0 + f.span} m)</h2>
-    ${rankHtml}
+  const ri = game.expedition.plus.rankInfo();
+  const perkHtml = RANKS.slice(1).map((r, n) => `<li class="${ri.rank > n ? 'got' : 'off'}">${ri.rank > n ? zeichen('haken') : '·'} <b>${esc(r.name)}</b> (${fmt(r.ruf)} Ruf): ${esc(r.perk)}</li>`).join('');
+  p.innerHTML = `
+    <h3>Ebene ${f.layer + 1} (${f.depth0}–${f.depth0 + f.span} m)</h3>
     <div class="expmap" id="expmap-box"></div>
     <p class="legend"><span style="color:#c08a50">■ Brücke</span> <span style="color:#5aaaff">■ Wasser</span> <span style="color:#96e65a">■ Gas</span>
       <span style="color:#8af0ff">■ Fundstelle</span> <span style="color:#fff">■ Ultra</span> <span style="color:#ffd166">· Krümel</span> <span style="color:#f0c8ff">⚑ Ziel</span></p>
     <p><b>Ziel:</b> ${esc(goalTxt)}</p>
-    <h3>Aufträge <small>(${s.expRank.done} erledigt)</small></h3>
-    <ul class="expquests">${questHtml}</ul>
     <p><b>Taschen:</b> ${pTxt}</p>
     <p><b>Material:</b> ${fmt(Math.floor(m.holz || 0))} Holz · ${fmt(Math.floor(m.zahnrad || 0))} Zahnräder · ${fmt(Math.floor(m.kristall || 0))} Leuchtkristalle</p>
     <ul class="expbuild">
@@ -128,12 +139,12 @@ export function openExpMap(game: Game) {
     <h3>Entdeckte Ziele</h3>
     <div class="cards">${known}</div>
     <h3>Rang-Vorteile</h3>
-    <ul class="expperks">${perkHtml}</ul>`);
+    <ul class="expperks">${perkHtml}</ul>`;
   const box = p.querySelector('#expmap-box')!;
-  box.appendChild(drawExpMap(game));
+  box.appendChild(safeMap(game));
   // Karte lebt: alle 0,5 s neu zeichnen, solange das Fenster offen ist
   const iv = setInterval(() => {
     if (!isModalOpen() || !document.body.contains(box)) { clearInterval(iv); return; }
-    box.replaceChildren(drawExpMap(game));
+    box.replaceChildren(safeMap(game));
   }, 500);
 }

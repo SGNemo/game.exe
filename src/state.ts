@@ -1,12 +1,30 @@
 // Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
 
-export const SAVE_KEY = 'kruemelbruch-save';
+/** Spielstand und Sicherung je Fassung (die Demo hat eigene). */
+export const STAND_KEYS = {
+  schlank: { save: 'kruemelbruch-schlank-save', backup: 'kruemelbruch-schlank-backup' },
+  gross: { save: 'kruemelbruch-save', backup: 'kruemelbruch-backup' },
+} as const;
+export type Fassung = keyof typeof STAND_KEYS;
+export const FASSUNG: Fassung = SLIM ? 'schlank' : 'gross';
+export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : TESTSTAND ? TEST_SAVE_KEY : STAND_KEYS[FASSUNG].save;
 export const SAVE_VERSION = 3;
 /** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
-export const BACKUP_KEY = 'kruemelbruch-backup';
+export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : TESTSTAND ? TEST_BACKUP_KEY : STAND_KEYS[FASSUNG].backup;
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
+import { FASSUNG_KEY, fixBank, SLIM } from './data/schlank';
+import { TEST_BACKUP_KEY, TEST_SAVE_KEY, TESTSTAND } from './data/teststand';
+import { fixBoons, mergeRule } from './data/boons';
+import { DEMO, fitsDemo } from './data/demo';
+import { fixWurm } from './data/wurm';
+import { fixKlang } from './data/klang';
+import { fixGeode } from './data/geode';
+import { fixKarte } from './data/stollenkarte';
+import { fixDing } from './data/ortding';
+import { fixGast } from './data/gaeste';
+import { werkYield } from './data/werkhof';
 import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
@@ -16,12 +34,16 @@ import { loadExpRank, newExpRank, type ExpRank } from './data/expquest';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
 import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
+import { newWelt, type WeltState } from './data/weltfx';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
 import { readFame, type FameEntry } from './data/fame';
 import { newNameSeed } from './data/names';
 import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
+import { newWinter, readWinter, type WinterState } from './data/winterfest';
+import { isWish } from './data/wishwell';
+import { loadReise, newReise, type ReiseState } from './data/reisen';
 import { newErrands, readErrands, type ErrandState } from './data/errands';
 import { newCosmos, readCosmos, type CosmosState } from './data/cosmos';
 import type { MeisterState } from './data/endgame';
@@ -39,19 +61,21 @@ export interface GameState {
   cards: Record<string, number>;     // Karten-Level (abgeleitet aus cardCopies)
   cardCopies: Record<string, number>; // gesammelte Kopien je Karte (Level-Schwellen 1, 3, 5, 10, 25 ...)
   field: FieldSave | null;
-  store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
+  store: { n: number; value: number; bn?: number; bv?: number }; // gesammelte Kugeln, die noch eingeworfen werden (bn/bv: Willkommens-Kugeln, warten auf den Spieler)
   ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
   ultraUps: Record<string, number>;
   relics: Record<string, number>;
   /** Runde 20: Fundstücke, die ein Krümel gerade ins Lager trägt (zählen beim Laden sofort) */
   relicCarry?: string[];
   zoneOre: Record<string, number>;    // gesammeltes Zonen-Erz (für immer, Sammel-Boni)     // Fundstücke: gefundene Kopien (Level über Schwellen)
-  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number; drops?: number; fests?: number; festGifts?: number };
+  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number; drops?: number; fests?: number; festGifts?: number; /** Runde 43: Wände, Wand-Brecher-Schübe, Wände am offenen Kern (nur für Erklär-Karten) */ walls?: number; breaks?: number; kernWalls?: number; /** Schlanke Fassung: geklopfte goldene Risse, Pausen mit weicherem Gestein (nur für data/erfolge.ts) */ risse?: number; pausen?: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
-  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number; goldTickets?: number; doubleWins?: number; bonusRounds?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
+  /** Runde 33/36: Spar-Ziele (Upgrade-Ids, Reihenfolge = Vorrang). Erz und Material dafür sind zurückgelegt (data/upgrades.ts goalList). */
+  saveGoals?: string[];
+  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number; goldTickets?: number; doubleWins?: number; bonusRounds?: number; diceT?: number; diceN?: number; diceRolls?: number; diceTriples?: number; handNote?: number; pot?: number; goldThrows?: number; mythPacks?: number; ladderBest?: number; /** Runde 50: Krümel-Rennen */ raceT?: number; raceN?: number; raceRuns?: number; raceWins?: number; raceNote?: number; raceGold?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
   /** Start-Tutorial und Erklär-Tipps: gesehene Tipps (data/tutorial.ts), bleibt für immer */
@@ -63,6 +87,8 @@ export interface GameState {
   wx?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
+  /** Weltenbruch (große Reset-Stufe ab 5 Kernbrüchen, data/welt.ts): Urkristalle und Welt-Upgrades, bleibt für immer */
+  welt: WeltState;
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   goalAhead: number[]; // Ziele nach s.goal, die schon vorgezogen geschafft sind (weil s.goal noch gesperrt war)
@@ -73,7 +99,8 @@ export interface GameState {
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
-  expRank: ExpRank; // Forscher-Ruf, Rang und Expeditions-Aufträge (bleibt für immer)
+  expRank: ExpRank; // Forscher-Ruf und Rang (bleibt für immer)
+  reise: ReiseState; // Runde 49: Forscher-Reisen (data/reisen.ts), laufen über den Kernbruch weiter
   expLog: Record<string, number>; // entdeckte Expeditions-Ziele je Art (Ruinen, Kristallhöhlen …), bleibt für immer
   ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
@@ -85,20 +112,30 @@ export interface GameState {
   /** Münzstufen (Runde 11): höchste je erreichte Stufe des Erz-Zählers, nur für die Erst-Meldung (bleibt für immer) */
   coinTop?: number;
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
+  /** Runde 26: gefundene Stuben-Krümel (data/stubenkruemel.ts), bleiben für immer */
+  stubeKr: string[];
+  /** Runde 39: Zielfach am Nagelbrett (data/zielfach.ts): gewähltes Fach (-1 = Mitte) und Treffer-Leiste */
+  ziel: { bin: number; n: number };
+  /** Runde 48: Zeitgeber der Sonderkugeln (data/sonderkugeln.ts): Laterne, Igel (Sekunden), Anzahl bisher */
+  sonder: { lt: number; it: number; n: number };
+  /** Runde 38: gefundene Helden-Krümel (data/helden.ts), bleiben für immer */
+  helden: string[];
+  fullArt: Record<string, number>;  // Runde 37: Full-Art-Karten je Karte (data/fullart.ts), nur Sammeln, bleibt für immer
   fused: Record<string, number>;    // Runde 7: Karten-Fusionen je Karte (Shiny-Sterne, data/fusion.ts), bleibt für immer
   zoneGiga: Record<string, number>; // Runde 7: gefundene Riesenbrocken je Zonen-Erz (Erz-Album), bleibt für immer
   nameSeed: number;  // Runde 8: Zufalls-Samen für Krümel-Namen (data/names.ts), bleibt für immer
   fame: Record<string, FameEntry>; // Runde 8: Ruhmeshalle (data/fame.ts), bleibt für immer
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
-  chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
-  daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
+  chal: ChalState;   // schwere Lauf-Themen, früher Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
+  daily: DailyState; // Dorfkiste und Tauschen am Dorfbrett (früher Tagesaufgaben), bleibt für immer
+  winter: WinterState; // Runde 45: Winterfest (Anhänger am Baum, wartende Geschenke), bleibt für immer
   errands: ErrandState; // Runde 18: Bitten der Dorfbewohner und Freundschaft (data/errands.ts), bleibt für immer
   cosmos: CosmosState; // Runde 12: Sternenhimmel (Sternenbilder, Tagesstern, Meilensteine), bleibt für immer
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
   meister?: MeisterState;
   curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
   /** Runde 10: selbst gewählte Haus-Stile (Hausnummer -> Stil) und festes Biom am Wegweiser; bleibt für immer */
-  home?: { styles?: Record<string, number>; biome?: number };
+  home?: { styles?: Record<string, number>; biome?: number; wish?: string }; // wish: letzter eigener Wunsch am Wunschbrunnen
   packPity: PackPity; // Runde 10: Packs seit der letzten epischen/legendären Karte (Glückszähler)
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
@@ -108,6 +145,10 @@ export interface MonsterLog {
   /** Runde 12: besiegte Wächter je Monster-Art; welche Wächter in diesem Lauf (Kernbruch-Zähler k) schon auftraten */
   wardens: Record<string, number>;
   wardenRun?: { k: number; ids: string[] };
+  /** Runde 40: besiegte Bosse je Monster-Art (Boss-Abzeichen, bleibt für immer) */
+  badges?: Record<string, number>;
+  /** Runde 40: schon getroffene Monster-Arten (Erklärung der Eigenart nur einmal) */
+  met?: Record<string, number>;
 }
 export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0, wardens: {} });
 
@@ -135,6 +176,7 @@ export function newState(): GameState {
     gamble: { tokens: 0, spins: 0, jackpots: 0, best: 0 },
     village: {},
     kern: newKern(),
+    welt: newWelt(),
     run: newRun(),
     goal: 0,
     goalAhead: [],
@@ -147,24 +189,31 @@ export function newState(): GameState {
     exp: newExpedition(),
     expLog: {},
     expRank: newExpRank(),
+    reise: newReise(),
     ach: {},
     gems: 0,
     gemsTotal: 0,
     look: newLook(),
     unlocked: {},
-    tips: {},
+    tips: { bau_v: 1, mid_v: 1 },
     autoOff: {},
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
     packPity: newPity(),
     packPromise: '',
+    stubeKr: [],
+    ziel: { bin: -1, n: 0 },
+    sonder: { lt: 0, it: 0, n: 0 },
+    helden: [],
     fused: {},
+    fullArt: {},
     zoneGiga: {},
     nameSeed: newNameSeed(),
     fame: {},
     autoLvl: {},
     chal: newChal(),
     daily: newDaily(),
+    winter: newWinter(),
     errands: newErrands(),
     cosmos: newCosmos(),
     curio: newCurio(),
@@ -174,7 +223,13 @@ export function newState(): GameState {
 }
 
 export function serialize(s: GameState): string {
-  return JSON.stringify(s);
+  return JSON.stringify(SLIM ? { ...s, fassung: 'schlank' } : s); // Kennzeichen, damit „Übertragen“ den Stand in die richtige Fassung legt
+}
+
+/** Zu welcher Fassung gehört ein roher Spielstand? Ohne Kennzeichen (vor 0.10.426) verrät ihn die Werkbank. */
+export function fassungVon(raw: unknown): Fassung {
+  const d = raw as { fassung?: unknown; run?: { bank?: unknown }; kern?: { ur?: unknown; traum?: unknown } } | null;
+  return d?.fassung === 'schlank' || d?.run?.bank || d?.kern?.ur || d?.kern?.traum ? 'schlank' : 'gross';
 }
 
 /** Liest einen Spielstand; fehlende Felder (ältere Versionen) werden mit Standardwerten ergänzt. */
@@ -194,13 +249,24 @@ export function deserialize(raw: string): GameState | null {
     // Runde 20: unterwegs getragene Fundstücke gehen nie verloren: beim Laden sofort gutschreiben
     if (Array.isArray(data.relicCarry)) for (const id of data.relicCarry) if (typeof id === 'string') s.relics[id] = (s.relics[id] || 0) + 1;
     s.relicCarry = [];
+    // Runde 36: mehrere Ziele; alte Stände hatten ein einzelnes `saveGoal`
+    s.saveGoals = Array.isArray(data.saveGoals) ? data.saveGoals.filter((x: unknown) => typeof x === 'string').slice(0, 3) : typeof data.saveGoal === 'string' ? [data.saveGoal] : [];
+    delete (s as { saveGoal?: unknown }).saveGoal;
     s.zoneOre = { ...(data.zoneOre || {}) };
+    s.ziel = { bin: Number.isFinite(data.ziel?.bin) ? Math.floor(data.ziel.bin) : -1, n: Number.isFinite(data.ziel?.n) ? Math.max(0, Math.floor(data.ziel.n)) : 0 };
+    { const d = data.sonder, num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0); s.sonder = { lt: num(d?.lt), it: num(d?.it), n: Math.floor(num(d?.n)) }; }
+    s.stubeKr = Array.isArray(data.stubeKr) ? data.stubeKr.filter((x: unknown) => typeof x === 'string') : [];
+    s.helden = Array.isArray(data.helden) ? [...new Set(data.helden.filter((x: unknown) => typeof x === 'string'))] as string[] : [];
     s.fused = {};
     for (const [k, v] of Object.entries(data.fused || {})) if (Number(v) > 0) s.fused[k] = Math.floor(Number(v));
+    s.fullArt = {};
+    for (const [k, v] of Object.entries(data.fullArt || {})) if (Number(v) > 0) s.fullArt[k] = Math.floor(Number(v));
     s.zoneGiga = {};
     for (const [k, v] of Object.entries(data.zoneGiga || {})) if (Number(v) > 0) s.zoneGiga[k] = Number(v);
     const g = data.gamble || {};
-    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0, goldTickets: Number(g.goldTickets) || 0, doubleWins: Number(g.doubleWins) || 0, bonusRounds: Number(g.bonusRounds) || 0 };
+    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0, goldTickets: Number(g.goldTickets) || 0, doubleWins: Number(g.doubleWins) || 0, bonusRounds: Number(g.bonusRounds) || 0, diceT: Number(g.diceT) || 0, diceN: Number(g.diceN) || 0, diceRolls: Number(g.diceRolls) || 0, diceTriples: Number(g.diceTriples) || 0, handNote: Number(g.handNote) || 0, pot: Number(g.pot) || 0, goldThrows: Number(g.goldThrows) || 0, mythPacks: Number(g.mythPacks) || 0, ladderBest: Number(g.ladderBest) || 0 };
+    // Runde 50: Krümel-Rennen (nur Felder, die schon etwas zählen, damit alte Stände Zeichen für Zeichen gleich bleiben)
+    for (const k of ['raceT', 'raceN', 'raceRuns', 'raceWins', 'raceNote', 'raceGold'] as const) if (Number(g[k])) s.gamble[k] = Number(g[k]);
     s.village = { ...(data.village || {}) };
     s.mats = { ...(data.mats || {}) };
     s.xp = { ...newPlayerXp(), ...(data.xp || {}) };
@@ -209,6 +275,7 @@ export function deserialize(raw: string): GameState | null {
     s.feats = { ...(data.feats || {}) };
     s.exp = { ...newExpedition(), ...(data.exp || {}) };
     s.expRank = loadExpRank(data.expRank);
+    s.reise = loadReise(data.reise);
     s.expLog = {};
     for (const [k, v] of Object.entries(data.expLog || {})) if (Number(v) > 0) s.expLog[k] = Number(v);
     s.ach = {};
@@ -223,23 +290,40 @@ export function deserialize(raw: string): GameState | null {
     s.zoo = readZoo(data.zoo);
     s.chal = readChal(data.chal);
     s.daily = readDaily(data.daily);
+    s.winter = readWinter(data.winter);
     s.errands = readErrands(data.errands);
     s.cosmos = readCosmos(data.cosmos);
     s.curio = readCurio(data.curio);
     s.home = readHome(data.home);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
+    const w = data.welt || {};
+    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) }, done: { ...(w.done || {}) }, snap: { ...(w.snap || {}) } }; // Weltenbruch: alte Stände haben noch keinen
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
     for (const m of [s.upgrades, s.kern.mem]) {
       const l = Number(m.trichter) || 0;
       if (l > 1) { m.trichter = 1; m.trichter_takt = Math.max(Number(m.trichter_takt) || 0, l - 1); }
     }
     s.run = { ...newRun(), ...(data.run || {}) };
+    s.run.boon = fixBoons(s.run.boon); // Runde 34: Boni-Wahl (alte Stände ohne)
+    s.run.boon = mergeRule(s.run.boon, s.chal); // Runde 47: laufende Herausforderung wird das Thema des Laufs
+    if (!s.run.boon) delete s.run.boon;
+    s.run.wurm = fixWurm(s.run.wurm); if (!s.run.wurm) delete s.run.wurm; // Runde 48
+    s.run.klang = fixKlang(s.run.klang); if (!s.run.klang) delete s.run.klang; // Runde 49
+    s.run.geode = fixGeode(s.run.geode); if (!s.run.geode) delete s.run.geode;
+    s.run.karte = fixKarte(s.run.karte); if (!s.run.karte) delete s.run.karte;
+    s.run.ding = fixDing(s.run.ding); if (!s.run.ding) delete s.run.ding;
+    s.run.gast = fixGast(s.run.gast); if (!s.run.gast) delete s.run.gast; // Runde 54
+    s.run.bank = fixBank(s.run.bank); if (!s.run.bank) delete s.run.bank; // schlanke Fassung
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     if (!s.monster.wardens || typeof s.monster.wardens !== 'object') s.monster.wardens = {};
+    if (s.monster.badges && typeof s.monster.badges !== 'object') delete s.monster.badges;
+    if (s.monster.met && typeof s.monster.met !== 'object') delete s.monster.met;
+    // Runde 40: besiegte Wächter von früher zählen als Boss-Abzeichen
+    if (!s.monster.badges && Object.keys(s.monster.wardens).length) s.monster.badges = { ...s.monster.wardens };
     const wr = s.monster.wardenRun;
     if (wr && (typeof wr.k !== 'number' || !Array.isArray(wr.ids))) delete s.monster.wardenRun;
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
@@ -271,7 +355,9 @@ export function deserialize(raw: string): GameState | null {
 export function loadLocal(): GameState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? deserialize(raw) : null;
+    const s = raw ? deserialize(raw) : null;
+    if (DEMO && s && !fitsDemo(s)) { localStorage.setItem('kruemelbruch-demo-fremd', raw!); return null; } // nicht in der Demo spielbar, aber aufheben
+    return s;
   } catch {
     return null;
   }
@@ -308,6 +394,9 @@ export interface OfflineResult {
   /** Runde 6: Willkommens-Kugelregen aufs Nagelbrett (Anzahl und Gesamtwert, kommt zum Erz dazu) */
   rainBalls: number;
   rainValue: number;
+  /** Runde 34: was Steinbruch und Sägewerk in der Zeit gemacht haben */
+  stein: number;
+  holz: number;
 }
 
 /** Weggehen belohnen (Runde 6): ab so vielen Sekunden Abwesenheit regnet es Kugeln aufs Nagelbrett. */
@@ -329,15 +418,28 @@ export function computeOffline(s: GameState, now: number, capHours: number, effi
     giftPacks: Math.min(3, Math.floor(seconds / 3600)),
     rainBalls: seconds >= RAIN_MIN_SEC ? Math.min(RAIN_MAX, Math.floor(seconds / RAIN_EVERY)) : 0,
     rainValue: seconds >= RAIN_MIN_SEC ? s.oreRate * seconds * efficiency * RAIN_SHARE : 0,
+    ...werkYield(s, seconds, efficiency),
   };
 }
 
-/** Vollständiger Reset: entfernt alle Daten des Spiels (Spielstand und Einstellungen) aus diesem Browser. */
+/** Spielstände der Fassungen (großes Spiel, schlanke Fassung, Demo), je mit Sicherung. */
+const STAND = /^kruemelbruch-((demo|schlank)-)?(save|backup|fremd)$/;
+/** Liegt hier noch ein Spielstand einer anderen Fassung? Dann bleiben die gemeinsamen Einstellungen beim Reset stehen. */
+export function andereFassung(store: Pick<Storage, 'length' | 'key'> = localStorage): boolean {
+  for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && STAND.test(k) && k !== SAVE_KEY && k !== BACKUP_KEY) return true; }
+  return false;
+}
+/**
+ * Vollständiger Reset dieser Fassung: Spielstand und Sicherung. Einstellungen und gesehene Hinweise teilen sich die Fassungen;
+ * sie gehen nur mit, wenn keine andere Fassung hier noch einen Spielstand hat. Fremde Spielstände bleiben immer liegen.
+ */
 export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage) {
-  const keys: string[] = [];
+  const keys: string[] = [], teilen = andereFassung(store);
   for (let i = 0; i < store.length; i++) {
     const k = store.key(i);
-    if (k && (k === SAVE_KEY || k.startsWith('kruemelbruch') || k.startsWith('kb-'))) keys.push(k);
+    if (!k) continue;
+    if (k === SAVE_KEY || k === BACKUP_KEY) keys.push(k);
+    else if (!teilen && k !== FASSUNG_KEY && (k.startsWith('kruemelbruch') || k.startsWith('kb-'))) keys.push(k);
   }
   for (const k of keys) { try { store.removeItem(k); } catch { /* egal */ } }
   return keys.length;
@@ -347,11 +449,12 @@ export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = 
 export function readHome(d: unknown): GameState['home'] {
   const out: NonNullable<GameState['home']> = {};
   if (!d || typeof d !== 'object') return out;
-  const h = d as { styles?: Record<string, unknown>; biome?: unknown };
+  const h = d as { styles?: Record<string, unknown>; biome?: unknown; wish?: unknown };
   if (h.styles && typeof h.styles === 'object') {
     out.styles = {};
     for (const [k, v] of Object.entries(h.styles)) if (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < 8) out.styles[k] = Number(v);
   }
   if (Number.isInteger(h.biome) && (h.biome as number) >= 0) out.biome = h.biome as number;
+  if (isWish(h.wish)) out.wish = h.wish;
   return out;
 }

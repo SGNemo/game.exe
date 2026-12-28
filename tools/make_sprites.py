@@ -156,6 +156,8 @@ PALETTE = {
 
 # Sheets, die das Spiel erst bei Bedarf lädt (z. B. Skins anderer Arten)
 LAZY = set()
+# Sheets in feinerer Auflösung: Bild ist RES-mal so groß, frameW/frameH bleiben die Größe im Spiel
+RES = {}
 
 
 def rgba(name):
@@ -320,13 +322,62 @@ def body_img(rows, body, blink=False, mouth_open=False, look=0, sleep=False):
             if r[x] == "k":
                 r[x] = "c"
     # Mund: ".." Platzhalter
-    for r in rows:
+    keep = set()
+    for y, r in enumerate(rows):
         line = "".join(r)
         if ".." in line[3:9]:
             i = line.index("..", 3)
             r[i] = r[i + 1] = ("k" if mouth_open else "C")
+            keep |= {(i, y), (i + 1, y)}
     rows = ["".join(r) for r in rows]
-    return from_grid(rows, {"k": "outline", "h": hi, "c": mid, "C": lo})
+    img = from_grid(rows, {"k": "outline", "h": hi, "c": mid, "C": lo})
+    return shade_body(img, body, keep)
+
+
+def body_tones(body):
+    """Fuenf Toene je Teig: Glanz, hell, mittel, Schatten, tiefer Schatten (Runde 30)."""
+    hi, mid, lo = (rgba(n) for n in BODIES[body])
+    mx = lambda a, b, t: tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3)) + (255,)
+    return mx(hi, rgba("white"), .45), hi, mid, lo, mx(lo, rgba("outline"), .38)
+
+
+def tone_at(nx, ny):
+    """Kugel-Licht von oben links: 0 Glanz .. 4 tiefer Schatten (nx, ny in -1..1).
+    Ringe um den Lichtpunkt statt schraeger Kante, damit der Koerper rund wirkt."""
+    d = ((nx + .36) ** 2 + (ny + .46) ** 2) ** .5
+    if d < .2:
+        return 0
+    if d < .62:
+        return 1
+    if d < 1.08:
+        return 2
+    if d < 1.38:
+        return 3
+    return 4
+
+
+def shade_body(img, body, keep=()):
+    """Malt den Koerper neu mit fuenf Toenen und ein paar Krumen-Poren; Umriss/Augen/Mund bleiben."""
+    W, H = img.size
+    px = img.load()
+    out_c = rgba("outline")
+    pts = [(x, y) for y in range(H) for x in range(W) if px[x, y][3] and px[x, y] != out_c]
+    if not pts:
+        return img
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    rx, ry = (max(xs) - min(xs)) / 2 + .5, (max(ys) - min(ys)) / 2 + .5
+    tones = body_tones(body)
+    for (x, y) in pts:
+        if (x, y) in keep:
+            continue
+        px[x, y] = tones[tone_at((x - cx) / rx, (y - cy) / ry)]
+    # Krumen-Poren: zwei kleine Kuhlen (dunkel mit hellem Rand oben links)
+    for (ax, ay) in ((.55, -.35), (-.55, .55)):
+        x, y = round(cx + ax * rx), round(cy + ay * ry)
+        if (x, y) in pts and (x, y) not in keep and (x - 1, y - 1) in pts:
+            px[x, y] = tones[3]
+    return img
 
 
 def frame16(body_im, dy=0):
@@ -1038,33 +1089,73 @@ STAR = [
 
 
 def pack_body(frame, shine=None):
+    """Runde 42 (Wunsch der Person: schöner, nicht billig): Folien-Tüte mit Rundung (Licht links, Schatten rechts),
+    Knitterfalten an den Siegelnähten, Medaillon hinter dem Stern, Banderole mit Schrift-Zeichen.
+    Nur die Farben violet_hi/violet/violet_lo/pink/teal_hi für die Folie, damit die Varianten (Gold, Holo, Mond) sie umfärben."""
     W, H = 32, 44
     img = Image.new("RGBA", (W, H), CLEAR)
     K, hi, mid, lo = rgba("outline"), rgba("violet_hi"), rgba("violet"), rgba("violet_lo")
+    pk, tw = rgba("pink"), rgba("teal_hi")
     top = 7 if frame == 2 else 5
     rect(img, 2, top, 29, 39, K)
-    rect(img, 3, top + 1, 28, 38, mid)
-    # Holo-Folie: diagonale Streifen
+    # Rundung der Tüte: Licht links, Schatten rechts, dazwischen ruhige Folie (wenig Raster, sonst wirkt es verrauscht)
     for y in range(top + 1, 39):
         for x in range(3, 29):
+            c = mid
+            if x == 3 or x >= 26: c = lo
+            elif x in (5, 6): c = hi
+            elif x == 25: c = lo if y % 2 else mid
+            elif x == 7: c = hi if y % 3 == 0 else mid
+            img.putpixel((x, y), c)
+    # Holo-Folie: schräge Streifen wie früher, aber gestrichelt und im Schatten dunkler (Folie bleibt erkennbar)
+    for y in range(top + 3, 37):
+        for x in range(4, 28):
             v = (x + y) % 7
-            if v == 0:
-                img.putpixel((x, y), rgba("pink"))
-            elif v == 1:
-                img.putpixel((x, y), rgba("violet_hi"))
-            elif v == 4 and (x * 3 + y) % 5 == 0:
-                img.putpixel((x, y), rgba("teal_hi"))
-    rect(img, 3, top + 1, 3, 38, hi)
-    rect(img, 27, top + 1, 28, 38, lo)
-    # Banderole
-    rect(img, 3, 28, 28, 32, rgba("outline"))
-    rect(img, 3, 29, 28, 31, rgba("paper"))
-    for x in range(5, 27, 3):
-        img.putpixel((x, 30), rgba("teal"))
-    # Stern mit Leuchtrand
+            if v == 0 and (y // 3) % 3 != 2:
+                c = img.getpixel((x, y))
+                img.putpixel((x, y), pk if c[:3] == mid[:3] else mid if c[:3] == lo[:3] else c)
+            elif v == 1 and (y // 3) % 3 == 0 and img.getpixel((x, y))[:3] == mid[:3]:
+                img.putpixel((x, y), hi)
+    # Knitterfalten an beiden Nähten: Paare aus Licht und Schatten
+    for x in range(4, 26):
+        for y in (top + 1, top + 2, 37, 38):
+            if x % 4 == 1: img.putpixel((x, y), hi)
+            elif x % 4 == 2: img.putpixel((x, y), lo)
+    for x in range(4, 26, 4):
+        img.putpixel((x + 1, top + 3), hi); img.putpixel((x + 2, 36), lo)
+    # Folien-Glitzer: wenige kleine Funkel-Kreuze und kurze schräge Striche
+    for (x, y) in [(9, top + 6), (23, top + 9), (6, 25), (24, 24), (11, 35), (20, 34)]:
+        img.putpixel((x, y), tw)
+        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if img.getpixel((x + dx, y + dy))[:3] != K[:3]:
+                img.putpixel((x + dx, y + dy), hi)
+    for (x, y) in [(20, top + 4), (26, 13), (8, 31), (16, 34), (4, 15)]:
+        img.putpixel((x, y), pk); img.putpixel((x + 1, y - 1), pk)
+    # Medaillon hinter dem Stern: dunkle Scheibe, schwarzer Ring, heller Rand oben links
+    cx, cy = 15.5, 18.5
+    for y in range(9, 29):
+        for x in range(4, 28):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
+            if d < 8.2:
+                img.putpixel((x, y), K)
+            if d < 7.3:
+                lit = (x - cx) + (y - cy) < -2
+                img.putpixel((x, y), (pk if lit else lo) if d >= 6.4 else lo)
     star = from_grid(STAR, {"k": "outline", "y": "gold"})
-    img.alpha_composite(halo(star, "gold_hi", .9, 1), (10, 13))
-    img.putpixel((15, 17), rgba("gold_hi")); img.putpixel((14, 18), rgba("gold_hi")); img.putpixel((16, 16), rgba("white"))
+    img.alpha_composite(star, (10, 13))
+    # Stern mit Licht oben links (nur gold/gold_hi/white, damit die Gold-Variante ihn sauber umfärbt)
+    for (x, y) in [(15, 14), (15, 15), (14, 16), (15, 16), (12, 17), (13, 17), (14, 17), (13, 18)]:
+        img.putpixel((x, y), rgba("gold_hi"))
+    img.putpixel((15, 15), rgba("white"))
+    # Banderole: Papier mit Kante, kleine Schrift-Zeichen und Pünktchen
+    rect(img, 3, 28, 28, 32, K)
+    rect(img, 3, 29, 28, 31, rgba("paper"))
+    rect(img, 3, 29, 28, 29, rgba("obs_hi"))
+    for x in range(5, 27):
+        g = (x * 5) % 7
+        if x % 4 != 0 and g < 4:
+            img.putpixel((x, 30), tw if g == 0 else rgba("metal_hi") if g < 3 else rgba("metal"))
+    img.putpixel((3, 30), pk); img.putpixel((28, 30), pk)
     # Glanzband
     if shine is not None:
         for y in range(top + 1, 39):
@@ -1073,10 +1164,13 @@ def pack_body(frame, shine=None):
                 if 0 <= d < 3:
                     c = img.getpixel((x, y))
                     w = rgba("white")
-                    img.putpixel((x, y), tuple(int(c[i] * .35 + w[i] * .65) for i in range(3)) + (255,))
-    # Crimp unten
+                    k = .65 if 0.5 <= d < 2.5 else .35
+                    img.putpixel((x, y), tuple(int(c[i] * (1 - k) + w[i] * k) for i in range(3)) + (255,))
+    # Siegelnaht unten: Metall mit Riefen, Licht oben
     rect(img, 2, 39, 29, 41, K)
     rect(img, 3, 39, 28, 40, rgba("metal"))
+    for x in range(3, 29):
+        img.putpixel((x, 39), rgba("metal_hi") if x % 2 else rgba("metal"))
     for x in range(3, 29, 2):
         img.putpixel((x, 41), CLEAR)
         img.putpixel((x, 40), rgba("metal_lo"))
@@ -1085,12 +1179,14 @@ def pack_body(frame, shine=None):
         rect(img, 3, 3, 28, 4, rgba("metal"))
         for x in range(3, 29, 2):
             img.putpixel((x, 2), CLEAR)
-            img.putpixel((x, 3), rgba("metal_lo"))
+            img.putpixel((x, 3), rgba("metal_hi"))
+            img.putpixel((x + 1, 4), rgba("metal_lo"))
     elif frame == 1:
         rect(img, 4, 0, 31, 3, K)
         rect(img, 5, 1, 30, 2, rgba("metal"))
         for x in range(5, 31, 2):
             img.putpixel((x, 0), CLEAR)
+            img.putpixel((x, 1), rgba("metal_hi"))
         for x in range(2, 30):
             if x % 3 == 0:
                 img.putpixel((x, top), CLEAR)
@@ -1113,17 +1209,54 @@ def make_pack():
 
 
 def card_back():
+    """Runde 42: Kartenrücken mit Tiefe: abgesetzter Rand mit Licht/Schatten, Rauten-Gitter mit Knoten,
+    das zum Rand hin dunkler wird, Medaillon mit goldenem Ring hinter dem Stern, kleine Eck-Zierden."""
+    import math
     W, H = 40, 56
     img = Image.new("RGBA", (W, H), CLEAR)
-    rect(img, 1, 0, W - 2, H - 1, rgba("outline")); rect(img, 0, 1, W - 1, H - 2, rgba("outline"))
+    K = rgba("outline")
+    rect(img, 1, 0, W - 2, H - 1, K); rect(img, 0, 1, W - 1, H - 2, K)
     rect(img, 1, 1, W - 2, H - 2, rgba("violet_lo"))
+    rect(img, 1, 1, W - 2, 1, rgba("violet")); rect(img, 1, 1, 1, H - 2, rgba("violet"))
+    rect(img, 2, H - 2, W - 2, H - 2, rgba("violet_dk")); rect(img, W - 2, 2, W - 2, H - 2, rgba("violet_dk"))
     rect(img, 3, 3, W - 4, H - 4, rgba("violet_dk"))
+    rect(img, 3, 3, W - 4, 3, K); rect(img, 3, 3, 3, H - 4, K)
+    cx, cy = (W - 1) / 2, (H - 1) / 2
     for y in range(4, H - 4):
         for x in range(4, W - 4):
-            if (x + y) % 6 == 0 or (x - y) % 6 == 0:
+            edge = min(x - 4, W - 5 - x, y - 4, H - 5 - y)
+            on = (x + y) % 6 == 0 or (x - y) % 6 == 0
+            node = (x + y) % 6 == 0 and (x - y) % 6 == 0
+            if node and edge > 1:
+                img.putpixel((x, y), rgba("violet"))
+            elif on and (edge > 2 or (x + y) % 2 == 0):
                 img.putpixel((x, y), rgba("obs_hi"))
+    # Medaillon: schwarzer Ring, goldener Rand mit Licht oben links, dunkle Mitte
+    for y in range(H):
+        for x in range(W):
+            d = math.hypot(x - cx, y - cy)
+            if d < 10.5:
+                img.putpixel((x, y), K)
+            if d < 9.5:
+                lit = (x - cx) + (y - cy) < -1
+                img.putpixel((x, y), (rgba("gold") if lit else rgba("gold_lo")) if d >= 8.5 else rgba("night"))
+            if d < 8.5 and d >= 7.5:
+                img.putpixel((x, y), K)
+    for k in range(12):
+        a = k * math.pi / 6
+        for r in (3.5, 4.5, 5.5, 6.5):
+            x, y = int(round(cx + math.cos(a) * r)), int(round(cy + math.sin(a) * r))
+            if (int(r) + k) % 2 == 0:
+                img.putpixel((x, y), rgba("violet_dk"))
     star = from_grid(STAR, {"k": "outline", "y": "gold"})
     img.alpha_composite(halo(star, "gold_hi", .8, 1), (14, 21))
+    for (x, y) in [(19, 23), (19, 24), (18, 25), (19, 25), (17, 26), (18, 26)]:
+        img.putpixel((x, y), rgba("gold_hi"))
+    img.putpixel((19, 24), rgba("white"))
+    # Eck-Zierden
+    for (x, y, dx, dy) in ((5, 5, 1, 1), (W - 6, 5, -1, 1), (5, H - 6, 1, -1), (W - 6, H - 6, -1, -1)):
+        img.putpixel((x, y), rgba("gold")); img.putpixel((x + dx, y), rgba("gold_lo")); img.putpixel((x, y + dy), rgba("gold_lo"))
+        img.putpixel((x + 2 * dx, y), rgba("violet")); img.putpixel((x, y + 2 * dy), rgba("violet"))
     return img
 
 
@@ -1133,6 +1266,7 @@ RARITY = {
     "rare": ("sky_hi", "sky", "sky_lo"),
     "epic": ("violet_hi", "violet", "violet_lo"),
     "legendary": ("gold_hi", "gold", "gold_lo"),
+    "mythic": ("pink_hi", "pink", "pink_lo"),  # Runde 33
 }
 
 
@@ -1146,6 +1280,16 @@ def card(rarity):
     rect(img, 1, 1, W - 2, H - 2, mid)
     rect(img, 1, 1, W - 2, 1, hi); rect(img, 1, 1, 1, H - 2, hi)
     rect(img, 2, H - 2, W - 2, H - 2, lo); rect(img, W - 2, 2, W - 2, H - 2, lo)
+    # Runde 31 (zweite Liste): Rahmen mit Profil, Eck-Beschlägen und Nieten statt glatter Fläche
+    for y in range(4, H - 4):
+        if y % 6 != 0:
+            img.putpixel((2, y), lo); img.putpixel((W - 3, y), lo)
+    for (cx, cy, dx, dy) in ((1, 1, 1, 1), (W - 2, 1, -1, 1), (1, H - 2, 1, -1), (W - 2, H - 2, -1, -1)):
+        for k in range(4):
+            img.putpixel((cx + dx * k, cy + dy * 2), lo); img.putpixel((cx + dx * 2, cy + dy * k), lo)
+        img.putpixel((cx + dx, cy + dy), hi)
+    for (x, y) in ((2, 34), (W - 3, 34), (W // 2 - 1, H - 3), (W // 2, H - 3)):
+        img.putpixel((x, y), K); img.putpixel((x, y - 1), hi)
     # Bildfenster
     rect(img, 4, 6, W - 5, 33, K)
     rect(img, 5, 7, W - 6, 32, rgba("night"))
@@ -1158,6 +1302,22 @@ def card(rarity):
     rect(img, 4, 36, W - 5, H - 5, K)
     rect(img, 5, 37, W - 6, H - 6, rgba("paper"))
     rect(img, 5, H - 6, W - 6, H - 6, rgba("paper_lo"))
+    # Runde 42 (Wunsch der Person: schöner, nicht billig): Rahmen mit Tiefe statt flacher Leiste.
+    # Über den Fenstern liegt Schatten (lo), darunter fängt die Kante Licht (hi),
+    # das Textfeld bekommt eine weiche Innenkante oben/links.
+    for (x0, y0, x1, y1) in ((4, 6, W - 5, 33), (4, 36, W - 5, H - 5)):
+        for x in range(x0, x1 + 1):
+            if img.getpixel((x, y0 - 1))[:3] == mid[:3]: img.putpixel((x, y0 - 1), lo)
+            if img.getpixel((x, y1 + 1))[:3] == mid[:3]: img.putpixel((x, y1 + 1), hi)
+        for y in range(y0, y1 + 1):
+            if img.getpixel((x0 - 1, y))[:3] == mid[:3] and y % 6: img.putpixel((x0 - 1, y), lo if y % 2 else mid)
+            if img.getpixel((x1 + 1, y))[:3] == mid[:3]: img.putpixel((x1 + 1, y), hi if y % 3 == 0 else mid)
+    for x in range(5, W - 5):
+        img.putpixel((x, 37), rgba("paper_lo"))
+    for y in range(37, H - 6):
+        img.putpixel((5, y), rgba("paper_lo"))
+    for x in range(6, W - 6):
+        img.putpixel((x, 38), rgba("paper"))
     # Stein oben in der Mitte
     gem = from_grid([".kk.", "kwhk", "khlk", ".kk."],
                     {"k": "outline", "w": "white", "h": RARITY[rarity][0], "l": RARITY[rarity][1]})
@@ -1185,10 +1345,11 @@ RELICS = {
                ".kbbbkybbbk.", ".kbBbkkbBbk.", ".kbBbbbbBbk.", ".kBBBBBBBBk.", ".kkkkkkkkkk.",
                "............", "............"],
               {"k": "outline", "g": "clay", "G": "clay_lo", "b": "clay_hi", "B": "clay_lo", "y": "gold_hi"}),
-    "fossil": (["............", "....kkkk....", "..kkhhhhkk..", ".khhhkhhhhk.", ".khhhkhhhhk.",
-                "khhhhhhkhhhk", "khkhhhhhhhhk", "khhhhhkhhhhk", ".khhhhhhhhk.", "..kkhhhhkk..",
-                "....kkkk....", "............"],
-               {"k": "outline", "h": "pearl"}),
+    # Runde 31 (zweite Liste): Ammonit mit Spirale statt runder Scheibe
+    "fossil": (["............", "...kkkkkk...", "..kssshhhk..", ".kshkkkkhhk.", ".kskhhhhkhdk",
+                "kshkhkkhkhdk", "kshkhkhhkhdk", "khhkhhhkhhdk", ".khkkkkkhddk", ".khhhhhhddk.",
+                "..kkdddddk..", "....kkkkk..."],
+               {"k": "outline", "h": "pearl", "s": "pearl_hi", "d": "pearl_lo"}),
     "gear": (["....k..k....", "...kmkkmk...", "..kmmmmmmk..", ".kmmmllmmmk.", "kmmmlkklmmmk",
               ".kmmlkklmmk.", ".kmmlkklmmk.", "kmmmllllmmmk", ".kmmmmmmmmk.", "..kmmmmmmk..",
               "...kmkkmk...", "....k..k...."],
@@ -1785,6 +1946,11 @@ def main():
     import sprites_oberwelt  # Runde 10: Oberwelt-Biome (Dorf zieht nach Kernbruch um) und Oberwelt-Stufen
     import sprites_round15  # Runde 11: Tiefen-Krümel (Kristall, Glut, Lanze, Stern, Schatten), läuft direkt nach Runde 2
     import sprites_leben  # Runde 15: Pilz-, Imker-, Spiegel-Krümel, läuft direkt nach Runde 11 (add_workers3)
+    import sprites_flausch  # Flausch-Krümel (flauschiger Schnee-Krümel), läuft direkt nach sprites_leben
+    import sprites_mythisch  # Runde 33: Mythische Krümel (Mond, Phönix, Uhrwerk), läuft direkt nach sprites_flausch
+    import sprites_kruemel37  # Runde 37: Igel, Wolke, Laterne, Golem, läuft direkt nach sprites_mythisch
+    import sprites_helden  # Runde 38: Helden-Krümel, läuft direkt nach sprites_kruemel37
+    import sprites_spielstube  # Runde 25: Spielstube in der Brett-Halle
     import sprites_round13  # Runde 10: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere je Biom, Burg/Sternwarte/Zeppelin
     import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
     import sprites_dorf2  # Runde 11 Polish: Dorfbäume, Friedhof, Tiergarten, Anlaufstellen
@@ -1808,12 +1974,15 @@ def main():
     import sprites_gluecksrad  # Runde 15: Glücksrad im Dorf
     import sprites_werkzeug  # Runde 16: Werkzeug-Stufen
     import sprites_spezialnaegel  # Runde 16: Ketten- und Dreh-Nägel
+    import sprites_tiere_gross  # Runde 25: Tiere groß und rund (tier_<id>)
+    import sprites_hoehlendeko  # Runde 30: Höhlen-Deko neu
+    import sprites_kruemel_rund  # Runde 28: Krümel runder, doppelte Auflösung (läuft als letztes)
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
               + ["core", "bomb", "laser", "coin", "treasure", "ultra"])
     ores = ["stone", "coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard", "coin", "relic", "ultra"]
-    rarities = ["common", "rare", "epic", "legendary"]
+    rarities = ["common", "rare", "epic", "legendary", "mythic"]
     gigas = ["stone", "hardstone", "obsidian", "coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
 
     crumb, crumb_anims = make_worker("crumb", "none")
@@ -1862,7 +2031,13 @@ def main():
     sprites_round2.add_round2(sheets)
     sprites_round15.add_workers3(sheets)  # neue Arten vor Runde 3, damit Füße/Seil/Skins sie mitnehmen
     sprites_leben.add_workers4(sheets)  # Runde 15: Pilz, Imker, Spiegel (gleicher Grund)
+    sprites_flausch.add_workers5(sheets)  # Flausch-Krümel (gleicher Grund)
+    sprites_mythisch.add_workers6(sheets)  # Runde 33: Mythische Krümel (gleicher Grund)
+    sprites_kruemel37.add_workers7(sheets)  # Runde 37: mehr Krümel (gleicher Grund)
+    sprites_helden.add_heroes(sheets)  # Runde 38: Helden-Krümel
     sprites_round3.add_round3(sheets)
+    import sprites_kruemel_ikon  # Runde 33: jede Krümel-Art eigene klare Farbe + Merkmal (vor Skins/Gesichtern)
+    sprites_kruemel_ikon.add_ikon(sheets)
     sprites_round4.add_round4(sheets)
     sprites_round5.add_round5(sheets)
     sprites_round6.add_round6(sheets)
@@ -1884,7 +2059,9 @@ def main():
     sprites_monster2.add_monster2(sheets)
     sprites_round18.add_round18(sheets)
     sprites_idle2.add_idle2(sheets)
-    sprites_wunder.add_wonders(sheets)
+    sprites_wunder.add_wonders(sheets, RES)
+    import sprites_wunder_nische  # Runde 30: Felsnische mit Boden und Deko hinter jedem Wunder
+    sprites_wunder_nische.add_nests(sheets)
     sprites_wunder.add_goals(sheets)
     sprites_fels.add_fels(sheets)
     sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau
@@ -1892,19 +2069,114 @@ def main():
     sprites_portal.add_portal(sheets)
     sprites_denkmal.add_denkmal(sheets)
     sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
+    import sprites_idle42  # Runde 42: umschauen/einnicken/niesen (braucht die fertigen Gesichter)
+    sprites_idle42.add_idles42(sheets)
     sprites_nagelbrett.add_nagelbrett(sheets)
     sprites_biomdeko.add_biomdeko(sheets)
     sprites_gluecksrad.add_gluecksrad(sheets)  # Runde 15
     sprites_werkzeug.add_werkzeug(sheets)  # Runde 16: Werkzeug-Stufen der Kruemel
     sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
+    sprites_tiere_gross.add_tiere_gross(sheets)  # Runde 25: Tiergarten-Tiere neu gemalt
+    sprites_spielstube.add_spielstube(sheets)  # Runde 25: Spielstube (Los-Bude, Sofa, Klavier …)
+    sprites_hoehlendeko.add_hoehlendeko(sheets)  # Runde 30: Höhlen-Deko von Hand neu gezeichnet
+    import sprites_dorfdeko2  # Runde 31: Kleinkram an Häusern neu
+    sprites_dorfdeko2.add_dorfdeko2(sheets)
+    import sprites_bewohner2  # Runde 31: Bewohner neu
+    sprites_bewohner2.add_bewohner2(sheets)
+    import sprites_uiicons2  # Runde 31: blasse UI-Icons neu
+    sprites_uiicons2.add_uiicons2(sheets)
+    import sprites_gebaeude52  # Runde 52: Icons für Steinbruch, Sägewerk, Glücksrad & Co.
+    sprites_gebaeude52.add_gebaeude52(sheets)
+    import sprites_pracht52  # Runde 52b: Prachtbau-Stufe der Gebäude (env_pracht, aus env_grand)
+    sprites_pracht52.add_pracht(sheets)
+    import sprites_bloecke2  # Runde 31: Bombe und Kernsplitter-Blöcke neu
+    sprites_bloecke2.add_bloecke2(sheets)
+    import sprites_detail42  # Runde 42: glatte Flächen mit Volumen und Struktur (Wolken …)
+    sprites_detail42.add_detail42(sheets)
+    import sprites_kartenbilder  # Runde 42: eigene Kartenbilder in voller Fenstergröße
+    sprites_kartenbilder.add_kartenbilder(sheets)
+    import sprites_winterfest  # Runde 45: Winterfest (Baum, Schmuck, Geschenke, Mützen, Punsch-Bude)
+    sprites_winterfest.add_winterfest(sheets)
+    import sprites_statue47, sprites_halle47, sprites_automat47  # Runde 47: Statuen, Ruhmeshalle, Glücksautomaten neu gemalt
+    sprites_statue47.add_statue47(sheets)
+    sprites_halle47.add_halle47(sheets)
+    sprites_automat47.add_automat47(sheets)
+    import sprites_stube47  # Runde 47: Kleinmöbel und Plakate der Spielstube
+    sprites_stube47.add_stube47(sheets)
+    import sprites_los47  # Runde 47: Rubbellos (Papier, Rubbelschicht, Gewinn-Feld)
+    sprites_los47.add_los47(sheets)
+    import sprites_tiergarten48  # Runde 48: Tiergarten-Gebiet, Gehege-Deko, Käfig
+    sprites_tiergarten48.add_tiergarten48(sheets)
+    import sprites_monster48  # Runde 48: Bosse und Monster mit echtem Licht
+    sprites_monster48.add_monster48(sheets)
+    import sprites_mine48  # Runde 48: Höhlenbäume, Taschen, Bernstein, Bau, Ziele, Gräber, Nest, Falle
+    sprites_mine48.add_mine48(sheets)
+    import sprites_mine49  # Runde 49: Basislager, Förderkorb, Trampolin, Tresor, Truhe
+    sprites_mine49.add_mine49(sheets)
+    import sprites_kernlauf48  # Runde 48: Grabwurm und Bilder der Stollenkarte
+    sprites_kernlauf48.add_kernlauf48(sheets)
+    import sprites_forscher49  # Runde 49: Forscherhaus, Reise-Kisten, Bilder der Reiseziele
+    sprites_forscher49.add_forscher49(sheets)
+    import sprites_skins49  # Runde 49: Körperfarben der Gem-Skins (seit der neuen Teig-Farbe verloren)
+    sprites_skins49.add_skins49(sheets)
+    import sprites_mitte49  # Runde 49: Klangsteine
+    sprites_mitte49.add_mitte49(sheets)
+    import sprites_geode49  # Runde 49: Riesen-Geode und ihre Kristalle
+    sprites_geode49.add_geode49(sheets)
+    import sprites_weltbosse  # Runde 50: Bosse der fünf Welten nach dem Weltenbruch
+    sprites_weltbosse.add_weltbosse(sheets)
+    import sprites_hausinnen50  # Runde 50: Möbel für den Blick in die Wohnhäuser
+    sprites_hausinnen50.add_hausinnen50(sheets)
+    import sprites_ortding51  # Runde 51: das eigene Ding jeder Gegend der Stollenkarte
+    sprites_ortding51.add_ortding51(sheets)
+    import sprites_explosion51  # Runde 51: Explosion als Wolken-Ballen statt glatter Scheibe
+    sprites_explosion51.add_explosion51(sheets)
+    import sprites_werkplatz  # Runde 52: Werkplätze von Steinbruch und Sägewerk am Dorfrand
+    sprites_werkplatz.add_werkplatz(sheets)
+    import sprites_nagelbrett53  # Runde 53: Nagelbrett im gemeinsamen Stil (dunkler Rand an allen Nägeln)
+    sprites_nagelbrett53.add_nagelbrett53(sheets)
+    import sprites_dorf53  # Runde 53: Dorf und Tiergarten im gleichen Stil (ruhigere Farben, Rand, Vogelscheuche, Maibaum)
+    sprites_dorf53.add_dorf53(sheets)
+    import sprites_zeichen53  # Runde 53: Pixel-Zeichen statt Schriftzeichen, Glücksrad-Felder, Ultra-Laden
+    sprites_zeichen53.add_zeichen53(sheets)
+    import sprites_jade53  # Runde 53: Jadegarten-Rückwand ohne Schachbrett, Kristalle mit Facetten
+    sprites_jade53.add_jade53(sheets)
+    import sprites_rueckwand53  # Runde 53: Schachbrett-Flecken aus allen Rückwänden
+    sprites_rueckwand53.add_rueckwand53(sheets)
+    import sprites_schloss53  # Runde 53: „zu hart!“ als Schloss statt rotem Quadrat
+    sprites_schloss53.add_schloss53(sheets)
+    import sprites_kleinkram53  # Runde 53: Käfig, Flügel, Powerups, Seil, Fach-Feuer mit dunklem Rand, altes Tier-Sheet
+    sprites_kleinkram53.add_kleinkram53(sheets)
+    import sprites_gaeste54  # Runde 54: Schatzkreuz, Knackkugel und Icons für Lauf 6 bis 8
+    sprites_gaeste54.add_gaeste54(sheets)
+    import sprites_urkruemel57  # Schlanke Fassung: der Ur-Krümel
+    sprites_urkruemel57.add_urkruemel57(sheets)
+    import sprites_werkzeug57  # Schlanke Fassung: Werkzeug-Bilder, Werkbank-Holz, Schlafhöhle
+    sprites_werkzeug57.add_werkzeug57(sheets)
+    import sprites_urplatz58  # Schlanke Fassung: Bett des Ur-Krümels im Dorf, Traum-Deko in der Mine
+    sprites_urplatz58.add_urplatz58(sheets)
+    import sprites_welten54  # Runde 54: Sporen mit Flaum und Rand, Eis als Reif statt Glas-Kästchen
+    sprites_welten54.add_welten54(sheets)
+    # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
+    import sprites_hommagen55  # Runde 55: sechs Kuriositäten als eigene Krümel-Parodie
+    sprites_hommagen55.add_hommagen55(sheets)
+    import sprites_rueckwand60  # Polish 25.12.: Silhouetten der Rückwand mit Volumen statt flacher Stäbe
+    sprites_rueckwand60.add_rueckwand60(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
+    # Andere Dateien tragen über `import make_sprites as M` in M.LAZY ein; läuft diese Datei als Skript,
+    # ist das ein zweites Modul-Objekt (früher gingen die Einträge so verloren und alle Skins luden sofort)
+    import sys as _sys
+    _lazy_other = getattr(_sys.modules.get("make_sprites"), "LAZY", set())
     for name, (img, fw, fh, anims) in sheets.items():
         img.save(os.path.join(OUT, f"{name}.png"))
+        res = RES.get(name, 1)
         manifest["sprites"][name] = {"file": f"sprites/{name}.png", "frameW": fw, "frameH": fh,
-                                     "frames": img.width // fw, "animations": anims}
-        if name in LAZY:
+                                     "frames": img.width // (fw * res), "animations": anims}
+        if res != 1:
+            manifest["sprites"][name]["res"] = res  # Bild in res-facher Auflösung (feinere Pixel)
+        if name in LAZY or name in _lazy_other:
             manifest["sprites"][name]["lazy"] = True  # lädt das Spiel erst bei Bedarf (ensureSheet)
     with open(os.path.join(ROOT, "sprites.json"), "w") as f:
         json.dump(manifest, f, indent=2)

@@ -81,6 +81,7 @@ while (t <= H * 3600) {
   }
   const a = performance.now();
   g.update(DT);
+  g.unseen(); // es wird nichts gemalt (wie bei offenem Tiergarten-Gebiet)
   cpu += performance.now() - a;
   t += DT; autoT += DT;
   if (AUTO && autoT >= 10) { autoT = 0; autoPlay(g, { kern: true }); }

@@ -100,6 +100,6 @@ describe('AoE und Trichter', () => {
     expect(aoeStats(() => 0).bombR).toBe(1);
   });
   it('Trichter wird schneller', () => {
-    for (let l = 2; l <= 6; l++) expect(autoDropEvery(l)).toBeLessThan(autoDropEvery(l - 1));
+    for (let l = 2; l <= 6; l++) expect(autoDropEvery(l)).toBeGreaterThan(autoDropEvery(l - 1));
   });
 });

@@ -52,7 +52,7 @@ export const BLOCK_KINDS: Record<BlockKind, BlockKindDef> = {
     hint: 'braucht einen Schlüssel aus dem Glücksautomaten' },
 };
 export const BLOCK_KIND_IDS = Object.keys(BLOCK_KINDS) as BlockKind[];
-export function isBlockKind(sp: string): sp is BlockKind { return sp in BLOCK_KINDS; }
+export function isBlockKind(sp: string): sp is BlockKind { return sp !== '' && sp in BLOCK_KINDS; }
 
 /** Tresor-Beute: so viele Sekunden Einkommen als Sofort-Erz, plus ein Booster-Pack. */
 export const TRESOR_SECS = 60;

@@ -6,6 +6,7 @@
 // - Förderkorb: Aufzug im Hauptschacht, der mit dem Schacht nach unten wächst; Krümel fahren darin schneller.
 // game.ts ruft nur Haken auf: chances, wingFor, scoreBias, moveMult, onBreak, update, render.
 // Platzhalter-Grafik (Rechtecke/Text), bis es echte Sprites gibt.
+import { kaefigeDa } from '../data/schlank';
 import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -22,7 +23,10 @@ import { RectBatch } from './batch';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
+import { Reisen } from './reisen';
 import { outlined } from './label';
+import { chasmCenter, chasmJob, unexploredLayers, veilJob, vnoise } from './chasmart';
+import { sliceValue, type Job } from './slicejob';
 import { SIDE_CAVES } from './scenery';
 
 const rnd = Math.random;
@@ -30,11 +34,18 @@ const rnd = Math.random;
 interface Pulse { x: number; y: number; r: number; max: number }
 interface Need { row: number; holz: number; zahnrad: number }
 
+/** Runde 47: Sekunden, in denen der Areal-Schleier eines neuen Felds einblendet. */
+const VEIL_IN = 0.6;
+interface VeilArt { key: string; c: HTMLCanvasElement; t: number; seed: number; depth: number; cols: number; rows: number }
+
 /** Förderkorb-Optik: Grundtempo und Zuschlag je Ausbau-Faktor, in Pixeln pro Sekunde. */
 const LIFT_VIEW_SPEED = 14;
 const LIFT_VIEW_STEP = 3;
 
 export class Expedition {
+  /** Leistung: Zwischenspeicher für den wabernden Nebel über unerforschten Stollen (je Seite) */
+  private fogCv: (HTMLCanvasElement[] | undefined)[] = [];
+  private fogKey: string[] = [];
   private field: Field | null = null;
   private pulses: Pulse[] = [];
   private scanT = 8;
@@ -51,8 +62,9 @@ export class Expedition {
 
   /** Expedition 2 (Runde 6): Basislager, Seilbahn, Ziele, Tiefen-Scanner, Taschen */
   plus: ExpeditionPlus;
+  reisen: Reisen; // Runde 49
 
-  constructor(private g: Game) { this.plus = new ExpeditionPlus(g); }
+  constructor(private g: Game) { this.plus = new ExpeditionPlus(g); this.reisen = new Reisen(g); }
 
   /** Holz, das eine wartende Hängebrücke braucht: Leitern, Brücken und Fallen lassen so viel liegen. */
   woodReserve(): number {
@@ -174,14 +186,13 @@ export class Expedition {
     g.sparkle(x, y, found ? 16 : 6);
     if (g.onScreen(x, y)) sfx('relic', found ? 1.2 : 1);
     this.plus.addRuf(found ? RUF.found : RUF.find, x, y);
-    this.plus.note('finds', undefined, x, y);
-    if (found) this.plus.note('found', undefined, x, y);
     g.emit('stats');
   }
 
   // ---------------- Ablauf ----------------
   update(dt: number) {
     this.sync();
+    this.reisen.update(dt);
     const g = this.g, f = g.field;
     if (f.appear < 1) return;
     this.fxT -= dt;
@@ -251,14 +262,13 @@ export class Expedition {
     g.shake = Math.max(g.shake, 4);
     sfx('win');
     this.plus.addRuf(RUF.bridge, x, y);
-    this.plus.note('bridges', undefined, x, y);
     const ar = f.arealOf(k === 0 ? -1 : 1);
     g.banner = ar
       ? { text: `Areal offen: ${ar.name}`, sub: `${ar.text} · Loot dort ×${fmt(f.wing.loot)}`, life: 4, color: '#ffe08a' }
       : { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
     for (const kr of g.krumel) kr.retryT = 0;
     // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
-    if (f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
+    if (f.depth(f.at(0, row)) >= 70 && kaefigeDa(g.s) && rnd() < 0.5) {
       const lx = k === 0 ? f.chasmX(0, row) - 1 : f.chasmX(1, row) + 2;
       const [cx, cy] = f.center(f.at(lx, row));
       g.zoo.spawnCage(cx, cy, f.depth(f.at(lx, row)), true);
@@ -340,28 +350,46 @@ export class Expedition {
     const g = this.g, f = g.field, w = f.wing, t = g.time, v = g.view;
     if (w.wl) {
       // Schlucht: dunkler Abgrund mit Staub
+      // Runde 22: weicher, schräger Abgrund mit ausgefranster Felskante (einmal je Feld gemalt, chasmart.ts)
       const r0 = Math.max(0, Math.floor(v.y0 / BLOCK) - 1), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK) + 1);
-      for (let y = r0; y <= r1; y++) for (let n = 0; n < 4; n++) {
-        // Runde 17: Schlucht-Spalten je Reihe (schräger Verlauf)
-        const cx = f.chasmX(n < 2 ? 0 : 1, y), x = cx + (n & 1);
-        const wx = f.left + x * BLOCK;
-        if (wx + BLOCK < v.x0 || wx > v.x1) continue;
-          const i = f.at(x, y);
-          if (i < 0 || !f.solid[i] || !f.built(i)) continue;
-          const h = ((i * 2654435761) >>> 0) % 97;
-          const edgeL = n === 0, edgeR = n === 3;
-          if (hasAnim('chasm', 'chasm')) {
-            // Pixel-Kacheln: Abgrund mit Varianten, Felskante zur Stollen-Seite
-            drawSprite(ctx, 'chasm', edgeL ? 'edge_l' : edgeR ? 'edge_r' : 'chasm', 0, wx + BLOCK / 2, y * BLOCK + BLOCK / 2, { frame: edgeL || edgeR ? undefined : h % 3 });
-          } else {
-            ctx.fillStyle = '#040108';
-            ctx.fillRect(wx, y * BLOCK, BLOCK, BLOCK);
+      let rb = r0;
+      while (rb <= r1 && !f.built(f.at(f.chasmX(0, rb), rb))) rb++;
+      for (const k of [0, 1] as const) {
+        if (rb > r1) break;
+        const art = this.artOn ? this.chasmCanvas(k) : null;
+        if (!art && !this.artOn && hasAnim('chasm', 'chasm')) {
+          // alter Weg (Vergleich ?schlucht=0): Pixel-Kacheln je Zelle
+          for (let y = rb; y <= r1; y++) for (let n = 0; n < 2; n++) {
+            const x = f.chasmX(k, y) + n, i = f.at(x, y), h = ((i * 2654435761) >>> 0) % 97;
+            drawSprite(ctx, 'chasm', n === 0 && k === 0 ? 'edge_l' : n === 1 && k === 1 ? 'edge_r' : 'chasm', 0, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2, { frame: (n === 0 && k === 0) || (n === 1 && k === 1) ? undefined : h % 3 });
           }
-          ctx.fillStyle = 'rgba(120,90,160,0.25)';
-          ctx.fillRect(wx + (h % 13) + 1, y * BLOCK + ((h * 7 + t * 9) % BLOCK), 1, 1);
-          // Rand der Schlucht
-          ctx.fillStyle = 'rgba(160,120,200,0.18)';
-          if (edgeL || edgeR) ctx.fillRect(edgeL ? wx : wx + BLOCK - 1, y * BLOCK, 1, BLOCK);
+          continue;
+        }
+        if (!art && this.artOn && f.appear < 1) continue; // kommt gleich (Häppchen), das Feld baut sich noch auf
+        if (!art) {
+          ctx.fillStyle = '#040108';
+          // Vorbild, bis das Bild fertig ist: gleicher Verlauf, weich von Reihe zu Reihe geführt statt als schwarze Treppe
+          for (let y = rb; y <= r1; y++) for (let s = 0; s < BLOCK; s += 2) {
+            const u = (s + 1) / BLOCK - 0.5, nb = Math.max(rb, Math.min(f.rows - 1, y + (u < 0 ? -1 : 1)));
+            const x = f.left + Math.round((f.chasmX(k, y) * (1 - Math.abs(u)) + f.chasmX(k, nb) * Math.abs(u)) * BLOCK);
+            ctx.globalAlpha = 0.45; ctx.fillRect(x + 4, y * BLOCK + s, BLOCK * 2 - 8, 2);
+            ctx.globalAlpha = 0.8; ctx.fillRect(x + 9, y * BLOCK + s, BLOCK * 2 - 18, 2);
+          }
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        const ax = f.left + art.x0 * BLOCK;
+        if (ax + art.c.width < v.x0 || ax > v.x1) continue;
+        ctx.drawImage(art.c, 0, rb * BLOCK, art.c.width, (r1 - rb + 1) * BLOCK, ax, rb * BLOCK, art.c.width, (r1 - rb + 1) * BLOCK);
+      }
+      // Staub, der langsam in die Tiefe sinkt
+      for (let y = Math.max(rb, r0); y <= r1; y++) for (let n = 0; n < 4; n++) {
+        const x = f.chasmX(n < 2 ? 0 : 1, y) + (n & 1), wx = f.left + x * BLOCK;
+        if (wx + BLOCK < v.x0 || wx > v.x1) continue;
+        const i = f.at(x, y);
+        const h = ((i * 2654435761) >>> 0) % 97;
+        ctx.fillStyle = h % 3 ? 'rgba(120,90,160,0.22)' : 'rgba(170,150,210,0.18)';
+        ctx.fillRect(wx + (h % 13) + 1, y * BLOCK + ((h * 7 + t * (4 + h % 5)) % BLOCK), 1, 1);
       }
       for (const k of [0, 1] as const) this.renderWing(ctx, k);
     }
@@ -405,29 +433,55 @@ export class Expedition {
     for (const k of [0, 1] as const) if ((k === 0 ? f.wing.wl : f.wing.wr) && !f.wing.open[k]) this.renderUnexploredWing(ctx, k);
   }
 
+  /** Bilder für den Nebel über dem unerforschten Areal: dunkle Fläche und zwei Schwaden, neu nur bei anderem Feld. */
+  private unexplored(k: 0 | 1, ww: number): HTMLCanvasElement[] {
+    const f = this.g.field, w = f.wing, H = f.rows * BLOCK / 2;
+    // Kante zur Schlucht je Reihe, in Pixeln (Raster 2) ab der Außenwand
+    const at = (r: number) => { const y = Math.max(0, Math.min(f.rows - 1, r)); return !w.cs ? ww : k === 0 ? f.chasmX(0, y) : f.cols - f.chasmX(1, y) - CHASM; };
+    let W = 0, key = `${f.layer}:${f.depth0}:${f.rows}`;
+    for (let r = 0; r < f.rows; r++) { const c = at(r); W = Math.max(W, c); key += ',' + c; }
+    W = Math.max(1, (W + 1) * BLOCK / 2);
+    const cvs = this.fogCv[k] ??= [0, 1, 2].map(() => document.createElement('canvas'));
+    if (this.fogKey[k] !== key) {
+      this.fogKey[k] = key;
+      // dieselbe geschwungene Mitte wie die Schlucht selbst, bis knapp an ihren Rand
+      const cseed = (f.seed | 0) + k * 977;
+      const end = (y: number) => {
+        if (!w.cs) return ww * BLOCK / 2;
+        const c = chasmCenter(r => f.chasmX(k, r), f.rows, BLOCK, y * 2 + 1, cseed);
+        return ((k === 0 ? c : f.cols * BLOCK - c) - 10) / 2;
+      };
+      unexploredLayers(W, H, end, 71 + k * 13 + (f.depth0 % 97), k === 1).forEach((px, i) => {
+        const c = cvs[i];
+        c.width = W; c.height = H;
+        const x = c.getContext('2d')!, d = x.createImageData(W, H);
+        d.data.set(px);
+        x.putImageData(d, 0, 0);
+      });
+    }
+    return cvs;
+  }
+
   private renderUnexploredWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
     const g = this.g, f = g.field, w = f.wing, t = g.time;
     const x0 = k === 0 ? f.left : f.left + (f.cols - w.wr + 2) * BLOCK;
     const ww = (k === 0 ? w.wl : w.wr) - 2;
     ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     {
-      // unerforscht: Nebel über dem Stollen
+      // unerforscht: Nebel über dem Stollen (Runde 49: ein weiches Bild je Feld statt Kacheln)
       const building = w.bRow[k] >= 0;
-      ctx.fillStyle = building ? 'rgba(10,6,20,0.3)' : 'rgba(10,6,20,0.55)';
-      // Runde 17: Stollen-Breite je Reihe (die Schlucht verläuft schräg)
-      const span = (yy: number): [number, number] => k === 0 ? [0, f.chasmX(0, yy)] : [f.chasmX(1, yy) + CHASM, f.cols];
-      if (!w.cs) ctx.fillRect(x0, 0, ww * BLOCK, f.height);
-      else for (let yy = 0; yy < f.rows; yy++) { const [a, b] = span(yy); ctx.fillRect(f.left + a * BLOCK, yy * BLOCK, (b - a) * BLOCK, BLOCK); }
-      if (!building && hasAnim('chasm', 'fog')) {
-        // wabernder Pixel-Nebel über dem unerforschten Stollen (nur sichtbare Reihen)
-        const v = g.view;
-        const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
-        for (let yy = r0; yy <= r1; yy++) {
-          const [a, b] = span(yy);
-          for (let xx = a; xx < b; xx++)
-            drawSprite(ctx, 'chasm', 'fog', t + ((xx - a) * 3 + yy * 5) * 0.37, f.left + xx * BLOCK + BLOCK / 2, yy * BLOCK + BLOCK / 2, { alpha: 0.7 });
-        }
+      const [dark, va, vb] = this.unexplored(k, ww);
+      const cw = dark.width * 2, X = k === 0 ? f.left : f.left + f.width - cw, q = 0.5 + 0.5 * Math.sin(t * 0.35 + k);
+      const sm = ctx.imageSmoothingEnabled, pa = ctx.globalAlpha;
+      ctx.imageSmoothingEnabled = false;
+      if (building) ctx.globalAlpha = pa * 0.55;
+      ctx.drawImage(dark, X, 0, cw, dark.height * 2);
+      if (!building) {
+        // zwei Schwaden-Ebenen lösen sich langsam ab: der Nebel wabert, ohne zu wandern
+        ctx.globalAlpha = pa * (0.35 + 0.65 * q); ctx.drawImage(va, X, 0, cw, va.height * 2);
+        ctx.globalAlpha = pa * (1 - 0.65 * q); ctx.drawImage(vb, X, 0, cw, vb.height * 2);
       }
+      ctx.globalAlpha = pa; ctx.imageSmoothingEnabled = sm;
       if (!building) {
         ctx.fillStyle = 'rgba(200,180,240,0.7)';
         const ar = f.arealOf(k === 0 ? -1 : 1);
@@ -492,21 +546,36 @@ export class Expedition {
     const sd = k === 0 ? -1 : 1;
     const inA = (x: number, y: number) => x >= 0 && x < f.cols && y >= 0 && y < f.rows && f.side(x, y) === sd;
     const fixed = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && f.solid[i] && !f.isChasm(i) && inA(x, y); };
-    ctx.fillStyle = `rgba(${tint},0.10)`;
-    for (let y = r0; y <= r1; y++) {
-      const [a, b] = k === 0 ? [0, f.chasmX(0, y)] : [f.chasmX(1, y) + CHASM, f.cols];
-      ctx.fillRect(f.left + a * BLOCK, y * BLOCK, (b - a) * BLOCK, BLOCK);
+    // Runde 22: Schleier mit Flecken und Dunkel zur Außenwand statt flacher Fläche
+    const veil = this.artOn ? this.veilCanvas(k, tint) : null;
+    if (!this.artOn) {
+      ctx.fillStyle = `rgba(${tint},0.10)`;
+      for (let y = r0; y <= r1; y++) {
+        const [a, b] = k === 0 ? [0, f.chasmX(0, y)] : [f.chasmX(1, y) + CHASM, f.cols];
+        ctx.fillRect(f.left + a * BLOCK, y * BLOCK, (b - a) * BLOCK, BLOCK);
+      }
     }
-    // feste Felskante: dunkler Rand mit heller Oberkante auf der Seite zum Areal hin
-    // Runde 20: mit der Felskulisse nur noch ein Hauch dunkler (der Fels hat eigene Kanten und Motive); gebündelt gezeichnet
-    const scape = this.g.rockscape.on, B = this.arealBatch;
+    if (veil) {
+      const sm = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = true;
+      // neues Feld: der Schleier blendet weich ein, statt plötzlich da zu sein
+      const a0 = ctx.globalAlpha, u = Math.max(0, Math.min(1, (this.g.time - veil.t) / VEIL_IN));
+      if (u < 1) ctx.globalAlpha = a0 * u;
+      ctx.drawImage(veil.c, f.left + (f.cols - veil.cols) * BLOCK / 2, 0, veil.cols * BLOCK, veil.rows * BLOCK);
+      ctx.globalAlpha = a0;
+      ctx.imageSmoothingEnabled = sm;
+    }
+    // feste Felskante: mit der Felskulisse malt die Kulisse den Fels selbst (runde Kanten), hier nichts mehr drüber
+    const scape = this.g.rockscape.on, B = this.arealBatch, soft = scape && this.artOn;
     const dark = scape ? 'rgba(8,4,14,0.18)' : 'rgba(8,4,14,0.55)', edge = `rgba(${tint},${scape ? 0.3 : 0.45})`;
     for (let y = r0; y <= r1; y++) for (let x = 0; x < f.cols; x++) {
       if (!fixed(x, y)) continue;
+      if (soft && this.g.rockscape.isRock(f, f.at(x, y))) continue;
       const px = f.left + x * BLOCK, py = y * BLOCK;
       if (px + BLOCK < v.x0 || px > v.x1) continue;
       const open = (dx: number, dy: number) => inA(x + dx, y + dy) && !fixed(x + dx, y + dy);
       B.add(dark, px, py, BLOCK, BLOCK);
+      if (soft) continue;
       if (open(0, 1)) B.add(edge, px, py + BLOCK - 2, BLOCK, 2);
       if (open(0, -1)) B.add(edge, px, py, BLOCK, 2);
       if (open(1, 0)) B.add(edge, px + BLOCK - 2, py + (open(0, -1) ? 2 : 0), 2, BLOCK - (open(0, -1) ? 2 : 0) - (open(0, 1) ? 2 : 0));
@@ -521,6 +590,160 @@ export class Expedition {
         outlined(ctx, ar.name.toUpperCase(), cx, BLOCK * 0.5);
       }
     }
+  }
+
+  /** Runde 22: neue Schlucht-/Areal-Optik an (Vergleich mit altem Aussehen: ?schlucht=0) */
+  artOn = typeof location === 'undefined' || !/[?&]schlucht=0/.test(location.search);
+
+  /** Runde 22c: Felskante der Schlucht zu offenen Höhlen nur als schmaler Rand (Vergleich: false) */
+  edgeOpen = true;
+  /** Runde 30 (Wunsch der Person: keine harten Schnitte): Schlucht-Fels im Gestein der Nachbar-Blöcke (Vergleich ?schluchtfels=0) */
+  hostRock = typeof location === 'undefined' || !/[?&]schluchtfels=0/.test(location.search);
+  /** Runde 22: gemalte Schlucht je Seite, neu nur wenn sich Feld oder Verlauf ändert. */
+  private chasmArt: [{ base: string; key: string; c: HTMLCanvasElement; x0: number } | null, { base: string; key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
+  private chasmTmp: HTMLCanvasElement | null = null;
+  /**
+   * Runde 47 (Leistung): Schlucht und Schleier entstehen in Häppchen. Gehen nur Nachbarblöcke auf, bleibt das alte Bild
+   * so lange stehen; bei einem neuen Feld kommt das Bild, während sich das Feld noch von unten aufbaut. Ein laufender
+   * Neubau wird nur bei einem anderen Feld abgebrochen (sonst käme er bei schnellem Abbau nie zu Ende).
+   */
+  private chasmJobs: [{ base: string; key: string; job: Job<{ c: HTMLCanvasElement; x0: number }> } | null, { base: string; key: string; job: Job<{ c: HTMLCanvasElement; x0: number }> } | null] = [null, null];
+  /** Zweite Leinwand je Seite: darauf wird gemalt, während die andere noch zu sehen ist. */
+  private chasmSpare: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null];
+  private chasmCanvas(k: 0 | 1) {
+    const f = this.g.field;
+    if (typeof document === 'undefined') return null;
+    let base = `${f.seed}|${f.depth0}|${f.rows}|${f.cols}|${this.edgeOpen}|${this.hostRock}|`, key = '';
+    // offene Nachbarzellen (Höhle neben der Schlucht) ändern die Felskante: Bitmuster je Reihe im Schlüssel
+    const open = (x: number, y: number) => this.edgeOpen && x >= 0 && x < f.cols && y >= 0 && y < f.rows && f.isOpen(f.at(x, y));
+    for (let y = 0; y < f.rows; y++) {
+      const cx = f.chasmX(k, y);
+      base += cx + ',';
+      key += (open(cx - 1, y) ? 1 : 0) + (open(cx + 2, y) ? 2 : 0);
+    }
+    const old = this.chasmArt[k];
+    const okOld = old && old.base === base ? old : null;
+    if (okOld && okOld.key === key) return okOld;
+    let j = this.chasmJobs[k];
+    if (!j || j.base !== base) j = this.chasmJobs[k] = { base, key, job: this.chasmPaint(k, open) };
+    const done = sliceValue(j.job);
+    if (!done) return okOld;
+    this.chasmJobs[k] = null;
+    this.chasmSpare[k] = old?.c ?? null;
+    return (this.chasmArt[k] = { base, key: j.key, c: done.c, x0: done.x0 });
+  }
+  private *chasmPaint(k: 0 | 1, now: (x: number, y: number) => boolean): Job<{ c: HTMLCanvasElement; x0: number }> {
+    const f = this.g.field;
+    // Stand der offenen Nachbarzellen zu Beginn festhalten (während der Häppchen wird weiter gegraben)
+    const seen = new Uint8Array(f.cols * f.rows);
+    for (let y = 0; y < f.rows; y++) { const cx = f.chasmX(k, y); for (const x of [cx - 1, cx + 2]) if (now(x, y)) seen[y * f.cols + x] = 1; }
+    const open = (x: number, y: number) => x >= 0 && x < f.cols && y >= 0 && y < f.rows && seen[y * f.cols + x] === 1;
+    const art = yield* chasmJob(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open, this.hostRock);
+    yield;
+    const c = this.chasmSpare[k] ?? document.createElement('canvas'); // Leistung Runde 32: Leinwand weiterverwenden
+    this.chasmSpare[k] = null;
+    c.width = art.w; c.height = art.h;
+    const cc = c.getContext('2d')!;
+    if (art.rock) {
+      // Runde 30: Fels in den Schlucht-Zellen = Gestein wie die Nachbar-Blöcke (läuft ohne Schnitt herein), nur wo das Bild Fels zeigt
+      cc.save();
+      cc.translate(-(f.left + art.x0 * BLOCK), 0);
+      // Runde 32: auch in offene Nachbarzellen, wo der Schlucht-Rand hineinschwingt (Gestein der angrenzenden Schlucht-Zelle)
+      const hostAt = (y: number, x: number, dy = 0) => {
+        const c = f.chasmX(k, y), n = x - c;
+        if (n < -1 || n > 2 || x < 0 || x >= f.cols || ((n < 0 || n > 1) && !open(x, y))) return;
+        const i = f.at(c + Math.max(0, Math.min(1, n)), y);
+        this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2 + dy, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
+      };
+      const xs = (y: number) => { const c = f.chasmX(k, y); return [c - 1, c, c + 1, c + 2]; };
+      for (let y = 0; y < f.rows; y++) { for (const x of xs(y)) hostAt(y, x); if (y % 4 === 3) yield; }
+      // Runde 32: Gesteinswechsel zwischen zwei Reihen wellig statt waagerechter Naht
+      const seed = (f.seed | 0) + k * 977;
+      for (let y = 1; y < f.rows; y++) {
+        const yb = y * BLOCK, x0 = (f.chasmX(k, y) - 1) * BLOCK, x1 = (f.chasmX(k, y) + 3) * BLOCK;
+        for (const dir of [1, -1]) {
+          cc.save();
+          cc.beginPath();
+          for (let px = x0; px < x1; px++) {
+            const wv = Math.round((vnoise(px / 6, y * 3.1, seed + 211) - 0.5) * 14);
+            if (dir === 1 && wv > 0) cc.rect(f.left + px, yb, 1, wv);
+            if (dir === -1 && wv < 0) cc.rect(f.left + px, yb + wv, 1, -wv);
+          }
+          cc.clip();
+          // obere Reihe läuft nach unten herein bzw. untere nach oben (gleiches Bild, nur verschoben)
+          if (dir === 1) for (const x of xs(y - 1)) hostAt(y - 1, x, BLOCK);
+          else for (const x of xs(y)) hostAt(y, x, -BLOCK);
+          cc.restore();
+        }
+        if (y % 2) yield;
+      }
+      cc.restore();
+      yield;
+      // Leistung Runde 32: Fels-Maske per destination-in statt getImageData (Rücklesen von der Grafikkarte ist langsam),
+      // Maske ist 0 oder 255 → gleiches Ergebnis wie Alpha auf 0 setzen
+      const mk = new ImageData(art.w, art.h), md = mk.data;
+      for (let p = 0; p < art.rock.length; p++) if (art.rock[p]) md[p * 4 + 3] = 255;
+      const tmp = this.chasmTmp ?? (this.chasmTmp = document.createElement('canvas'));
+      tmp.width = art.w; tmp.height = art.h;
+      const tc = tmp.getContext('2d')!;
+      tc.putImageData(mk, 0, 0);
+      cc.globalCompositeOperation = 'destination-in';
+      cc.drawImage(tmp, 0, 0);
+      cc.globalCompositeOperation = 'source-over';
+      tc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+      cc.drawImage(tmp, 0, 0);
+    } else cc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+    return { c, x0: art.x0 };
+  }
+
+  /** Runde 22: Areal-Schleier je Seite (4 Teile je Zelle, weich hochskaliert). */
+  private veilArt: [VeilArt | null, VeilArt | null] = [null, null];
+  private veilJobs: [{ key: string; job: Job<HTMLCanvasElement> } | null, { key: string; job: Job<HTMLCanvasElement> } | null] = [null, null];
+  private veilCanvas(k: 0 | 1, tint: string) {
+    const f = this.g.field;
+    if (typeof document === 'undefined') return null;
+    const sd = k === 0 ? -1 : 1;
+    let key = `${f.seed}|${f.depth0}|${f.rows}|${f.cols}|${tint}|`;
+    for (let y = 0; y < f.rows; y++) key += f.chasmX(k, y) + ',';
+    const old = this.veilArt[k];
+    if (old && old.key === key) return old;
+    let j = this.veilJobs[k];
+    if (!j || j.key !== key) j = this.veilJobs[k] = { key, job: this.veilPaint(k, sd, tint) };
+    const done = sliceValue(j.job);
+    // Feld wächst: bis zum neuen Bild bleibt der alte Schleier in der Mitte stehen, dann ohne Einblenden wechseln
+    const same = old && old.seed === f.seed && old.depth === f.depth0 ? old : null;
+    if (!done) return same;
+    this.veilJobs[k] = null;
+    return (this.veilArt[k] = { key, c: done, t: same || !old ? -9 : this.g.time, seed: f.seed, depth: f.depth0, cols: f.cols, rows: f.rows });
+  }
+  private *veilPaint(k: 0 | 1, sd: number, tint: string): Job<HTMLCanvasElement> {
+    const f = this.g.field;
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < f.cols && y < f.rows && f.side(x, y) === sd;
+    // Wand = Außenrand des Areals (Felslinie oben/unten, Außenwand, ausgefranster Rand), nicht die Schlucht-Seite
+    const walls: [number, number][] = [];
+    for (let y = -1; y <= f.rows; y++) for (let x = -1; x <= f.cols; x++) {
+      const outer = x < 0 || y < 0 || x >= f.cols || y >= f.rows;
+      if (outer ? (x < 0 ? k === 0 : x >= f.cols ? k === 1 : inside(Math.max(0, Math.min(f.cols - 1, x)), Math.max(0, Math.min(f.rows - 1, y))))
+        : inside(x, y) && (f.edge[f.at(x, y)] === 1 || y === 0 || y === f.rows - 1 || x === 0 || x === f.cols - 1)) walls.push([x, y]);
+    }
+    const grid = new Map<number, [number, number][]>();
+    for (const w of walls) { const gk = (w[0] >> 2) * 4096 + (w[1] >> 2); (grid.get(gk) ?? grid.set(gk, []).get(gk)!).push(w); }
+    const wall = (u: number, v: number) => {
+      let best = 9;
+      const gx = Math.floor(u) >> 2, gy = Math.floor(v) >> 2;
+      for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const [x, y] of grid.get(a * 4096 + b) ?? []) {
+        const dx = Math.max(x - u, 0, u - (x + 1)), dy = Math.max(y - v, 0, v - (y + 1));
+        best = Math.min(best, Math.hypot(dx, dy));
+      }
+      return best;
+    };
+    const rgb = tint.split(',').map(Number) as [number, number, number];
+    yield;
+    const art = yield* veilJob(f.cols, f.rows, 4, rgb, (f.seed | 0) + 31 + k * 53, inside, wall);
+    const c = document.createElement('canvas');
+    c.width = art.w; c.height = art.h;
+    c.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+    return c;
   }
 
   private renderLift(ctx: CanvasRenderingContext2D) {

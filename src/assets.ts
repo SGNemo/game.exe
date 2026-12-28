@@ -5,7 +5,8 @@
 import { bust } from './version';
 
 export interface Anim { frames: number[]; fps: number }
-export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean }
+/** frameW/frameH = Größe im Spiel; res = Auflösung des Bildes (2 = doppelt so feine Pixel, z. B. Krümel seit Runde 28). */
+export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean; res?: number }
 
 type Painter = (p: Pix, frame: number) => void;
 interface Def { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; paint: Painter; frames: number }
@@ -133,12 +134,13 @@ function packFrame(p: Pix, f: number) {
   if (f === 2) { p.r(4, top + 1, 24, 6, '#2a1d33'); p.r(6, top - 2, 6, 4, '#f4f0ff'); p.r(14, top - 4, 6, 6, '#f4f0ff'); }
 }
 
-const CARD_ORDER = ['common', 'rare', 'epic', 'legendary'];
+const CARD_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const CARD_COLORS: Record<string, [string, string]> = {
   common: ['#b9c3cf', '#7c8796'],
   rare: ['#5ab0ff', '#2a6fc0'],
   epic: ['#c77dff', '#7d3bc0'],
   legendary: ['#ffc94a', '#c48a12'],
+  mythic: ['#ff6fae', '#a83a78'],
 };
 function cardFrame(p: Pix, f: number) {
   const [c, d] = CARD_COLORS[CARD_ORDER[f]];
@@ -163,7 +165,7 @@ const DEFS: Record<string, Def> = {
     animations: Object.fromEntries(ORE_ORDER.map((n, i) => [n, one(i)])) },
   pack: { file: 'pack.png', frameW: 32, frameH: 44, frames: 3, paint: packFrame,
     animations: { closed: one(0), tear: one(1), open: one(2) } },
-  card_frame: { file: 'card_frame.png', frameW: 40, frameH: 56, frames: 4, paint: cardFrame,
+  card_frame: { file: 'card_frame.png', frameW: 40, frameH: 56, frames: 5, paint: cardFrame,
     animations: Object.fromEntries(CARD_ORDER.map((n, i) => [n, one(i)])) },
 };
 
@@ -284,7 +286,8 @@ export async function loadAssets(): Promise<string[]> {
     const frameW = Number(m?.frameW) || d.frameW;
     const frameH = Number(m?.frameH) || d.frameH;
     const w = (img as ImageBitmap).width;
-    sheets[name] = { file, frameW, frameH, animations: normAnims(m?.animations, d.animations), img, cols: Math.max(1, Math.floor(w / frameW)), custom: true };
+    const res = Number(m?.res) || 1;
+    sheets[name] = { file, frameW, frameH, animations: normAnims(m?.animations, d.animations), img, cols: Math.max(1, Math.floor(w / (frameW * res))), custom: true, res };
     loaded.push(file);
   }));
   return loaded;
@@ -302,8 +305,8 @@ export function ensureSheet(name: string): boolean {
   const file = String(m.file ?? name + '.png').replace(/^sprites\//, '');
   void fetchImage(bust(`./sprites/${file}`)).then(img => {
     if (!img) return;
-    const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16;
-    sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / frameW)), custom: true };
+    const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16, res = Number(m.res) || 1;
+    sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / (frameW * res))), custom: true, res };
   });
   return false;
 }
@@ -314,8 +317,8 @@ function tinted(name: string, sh: Sheet, tint: string): CanvasImageSource {
   let c = tintCache.get(key);
   if (!c) {
     c = document.createElement('canvas');
-    c.width = sh.cols * sh.frameW;
-    c.height = (sh.img as HTMLCanvasElement).height || sh.frameH;
+    c.width = (sh.img as HTMLCanvasElement).width || sh.cols * sh.frameW * (sh.res ?? 1);
+    c.height = (sh.img as HTMLCanvasElement).height || sh.frameH * (sh.res ?? 1);
     const x = c.getContext('2d')!;
     x.drawImage(sh.img, 0, 0);
     x.globalCompositeOperation = 'source-atop';
@@ -345,8 +348,8 @@ function recolored(name: string, sh: Sheet, key: string): CanvasImageSource {
   const src = sh.img as HTMLCanvasElement;
   if (!fn || typeof document === 'undefined') return sh.img;
   const cv = document.createElement('canvas');
-  cv.width = src.width || sh.cols * sh.frameW;
-  cv.height = src.height || sh.frameH;
+  cv.width = src.width || sh.cols * sh.frameW * (sh.res ?? 1);
+  cv.height = src.height || sh.frameH * (sh.res ?? 1);
   const x = cv.getContext('2d', { willReadFrequently: true })!;
   x.drawImage(sh.img, 0, 0);
   try {
@@ -401,8 +404,9 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
   const img = tint ? tinted(name, sh, tint) : o.pal ? recolored(name, sh, o.pal) : sh.img;
   const s = o.scale ?? 1;
   const w = sh.frameW * s, h = sh.frameH * s;
-  const sx = (fi % sh.cols) * sh.frameW;
-  const sy = Math.floor(fi / sh.cols) * sh.frameH;
+  const r = sh.res ?? 1, sw = sh.frameW * r, shh = sh.frameH * r; // Ausschnitt im Bild (feinere Sheets: größer)
+  const sx = (fi % sh.cols) * sw;
+  const sy = Math.floor(fi / sh.cols) * shh;
   // bewegte Figuren (smooth) nicht auf ganze Welt-Pixel runden, sonst ruckeln sie beim Reinzoomen
   const dx = o.smooth ? x - w / 2 : Math.round(x - w / 2), dy = o.smooth ? y - h / 2 : Math.round(y - h / 2);
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
@@ -410,10 +414,10 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
     ctx.save();
     ctx.translate(dx + w, dy);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, sx, sy, sh.frameW, sh.frameH, 0, 0, w, h);
+    ctx.drawImage(img, sx, sy, sw, shh, 0, 0, w, h);
     ctx.restore();
   } else {
-    ctx.drawImage(img, sx, sy, sh.frameW, sh.frameH, dx, dy, w, h);
+    ctx.drawImage(img, sx, sy, sw, shh, dx, dy, w, h);
   }
   if (o.alpha !== undefined) ctx.globalAlpha = 1;
 }

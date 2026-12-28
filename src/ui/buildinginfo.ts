@@ -66,8 +66,17 @@ function openTip(g: Game, get: () => TipInfo | null, portrait?: (c: CanvasRender
   const place = (info: TipInfo) => {
     if (!el) return;
     const [sx, sy] = g.toScreen(info.wx, info.wy);
-    el.style.left = `${Math.round(sx + g.viewX)}px`;
-    el.style.top = `${Math.round(sy)}px`;
+    // Runde 25: Blase bleibt im Bild und legt sich nie über das HUD (vorher schob sie sich am Rand schmal über die Zahlen)
+    const w = el.offsetWidth, h = el.offsetHeight, W = window.innerWidth, m = 8;
+    let x = sx + g.viewX - w / 2;
+    const y = sy - h - 10;
+    x = Math.max(g.viewX + m, Math.min(W - w - m, x));
+    const hud = document.getElementById('hud')?.getBoundingClientRect();
+    if (hud && hud.width > 0 && x < hud.right + m && x + w > hud.left - m && y < hud.bottom && y + h > hud.top) {
+      x = hud.left + hud.width / 2 > W / 2 ? hud.left - w - m : hud.right + m;
+    }
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(Math.max(m, y))}px`;
   };
   const tick = () => {
     if (!el) return;
@@ -110,6 +119,11 @@ export function openBuildingInfo(g: Game, prop: EnvProp) {
     const info = p && g.village.info(p);
     return p && info ? { ...info, wx: p.x, wy: GROUND_Y + g.village.topY(p) } : null;
   });
+  // Runde 29: Auswahlrahmen, solange die Blase offen ist
+  if (el) {
+    g.village.picked = { kind, n };
+    onClose = () => { if (g.village.picked?.kind === kind && g.village.picked?.n === n) g.village.picked = null; };
+  }
 }
 
 /** Runde 12: Karte eines Dorfbewohners. Folgt dem Bewohner; ◀ ▶ blättert durchs Dorf. */
@@ -138,7 +152,9 @@ export function openVillagerCard(g: Game, v: Villager) {
       setTimeout(() => openVillagerCard(g, q), 0);
     };
     const buttons: InfoButton[] = [{ label: 'Hallo!', act: () => life.greet(v) }];
-    if (life.errands.of(v)) buttons.push({ label: 'Nein danke', act: () => life.errands.decline(v) });
+    const ask = life.errands.of(v);
+    if (ask?.ready !== undefined) buttons.unshift({ label: 'Geschenk annehmen', act: () => life.errands.click(v) });
+    else if (ask) buttons.push({ label: 'Nein danke', act: () => life.errands.decline(v) });
     if (people.length > 1) buttons.unshift({ label: '◀', act: () => browse(-1) }), buttons.push({ label: '▶', act: () => browse(1) });
     return { title: who.name, quote: life.line(v), lines, buttons, wx: v.x, wy: GROUND_Y - 14 };
   }, c => {

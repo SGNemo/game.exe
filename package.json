@@ -1,20 +1,26 @@
 {
   "name": "kruemelbruch",
-  "version": "0.10.91",
+  "version": "0.10.430",
   "private": true,
   "type": "module",
   "description": "Krümelbruch: Idle-Spiel mit Würfel, Krümel-Schwarm, Nagelbrett und Booster-Packs",
   "scripts": {
     "start": "node tools/start.mjs",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/spielpaket.mjs",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
     "preview": "vite preview",
     "test": "vitest run",
     "check": "tsc --noEmit",
+    "bildtest": "node tools/bildtest.mjs",
+    "texte": "node tools/texte.mjs",
+    "klarheit": "node tools/klarheit.mjs",
     "bot": "tsx tools/bot.ts",
     "bot:alle": "tsx tools/bot-all.ts",
     "turbo": "tsx tools/turbo.ts",
     "szenario": "tsx tools/szenario.ts",
+    "bot:gleich": "tsx tools/szenario.ts --gleich",
+    "teststaende": "node tools/teststaende.mjs",
     "menudemo": "tsx tools/bot.ts --strat=klug --hours=2.5 --seed=3 --dt=0.2 --quiet --stopkern --menudemo"
   },
   "devDependencies": {

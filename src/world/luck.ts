@@ -3,10 +3,11 @@
 // Regeln und Zahlen: src/data/luck.ts.
 import { oreTxt } from '../coins';
 import {
-  DON_MAX_STEPS, DON_TIMEOUT, donEligible, donFlip, doubleWinChance, GOLD_TICKET_CHANCE, GOLD_TICKET_MULT, gridWinner, losChance, losCooldown, MAX_TICKETS, rollTicketPrize,
+  DON_GAP, DON_MAX_STEPS, DON_OFFER_CHANCE, DON_TIMEOUT, donEligible, donFlip, doubleWinChance, GOLD_TICKET_CHANCE, GOLD_TICKET_MULT, gridWinner, losChance, losCooldown, MAX_TICKETS, rollTicketPrize,
   scalePayout, SCRATCH_JACK_KEYS, SCRATCH_JACK_SECS, ticketGrid, type Payout, type TicketPrizeDef, type TicketSym,
 } from '../data/luck';
 import type { Prize } from '../data/plinko';
+import { stubeBonus } from '../data/stubenkruemel';
 import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
 import type { Game } from './game';
@@ -49,6 +50,15 @@ export class LuckSystem {
 
   ticketsOn() { return isUnlocked(this.g.s, 'rubbel'); }
   donOn() { return isUnlocked(this.g.s, 'doppelt'); }
+  /** Zeit seit dem letzten Angebot (Spielzeit). */
+  private donT = DON_GAP;
+  /** Selten anbieten: Pause DON_GAP, dann nur mit DON_OFFER_CHANCE. */
+  private donRoll() {
+    if (!this.donOn() || this.offer || this.donT < DON_GAP) return false;
+    if (Math.random() >= DON_OFFER_CHANCE) return false;
+    this.donT = 0;
+    return true;
+  }
   get tickets() { return this.g.s.gamble.tickets || 0; }
 
   private center(): [number, number] {
@@ -70,10 +80,11 @@ export class LuckSystem {
   /** Spieler-Level-Up: ein Los dazu. */
   onLevelUp() { this.addTicket(1); }
   /** Treffer im Jackpot-Fach: mit dem Los-Fach ab und zu ein Los (mit Pause dazwischen). */
-  jackpotBinHit(x: number, y: number) {
+  jackpotBinHit(x: number, y: number, wt = 1) {
     const l = this.g.st.plinko.losfach;
-    if (!l || !this.ticketsOn() || this.losT < losCooldown(l)) return;
-    if (Math.random() < losChance(l)) { this.losT = 0; this.addTicket(1, x, y - 6); }
+    if (!l || !this.ticketsOn() || this.losT < losCooldown(l) / stubeBonus(this.g.s.stubeKr ?? [], 'los')) return;
+    // Runde 52: eine schwere Kugel zählt wie `wt` Kugeln (höchstens ein Los, die Pause bleibt)
+    if (Math.random() < Math.min(1, losChance(l) * stubeBonus(this.g.s.stubeKr ?? [], 'los') * wt)) { this.losT = 0; this.addTicket(1, x, y - 6); }
   }
 
   /** Nimmt ein Los aus dem Vorrat und legt das Feld fest (der Gewinn steht schon vorher fest). */
@@ -82,7 +93,7 @@ export class LuckSystem {
     if (this.ticket && !this.ticket.claimed) return this.ticket;
     if ((gs.tickets || 0) <= 0) return null;
     gs.tickets = (gs.tickets || 0) - 1;
-    const gold = Math.random() < GOLD_TICKET_CHANCE;
+    const gold = Math.random() < GOLD_TICKET_CHANCE + stubeBonus(this.g.s.stubeKr ?? [], 'gold');
     const def = rollTicketPrize(Math.random, gold);
     // zweiter Drilling: ein anderes Symbol, nie zweimal Jackpot
     let def2: TicketPrizeDef | null = null;
@@ -119,7 +130,7 @@ export class LuckSystem {
     const second = tk.def2 ? g.px.pay(tk.def2.prize as Prize, mul, [at[0], at[1] + 10]) : '';
     if (tk.def2) { gs.doubleWins = (gs.doubleWins || 0) + 1; g.confetti(at[0], at[1], 30); }
     if (tk.gold) gs.goldTickets = (gs.goldTickets || 0) + 1;
-    const pp = allowDon && this.donOn() && donEligible(prize) && !this.offer ? g.px.toPayout(prize, mul) : null;
+    const pp = allowDon && donEligible(prize) && this.donRoll() ? g.px.toPayout(prize, mul) : null;
     if (pp) {
       this.offerDon(pp, 'ticket', at);
       tk.label = describePayout(pp);
@@ -190,14 +201,14 @@ export class LuckSystem {
   update(dt: number) {
     const g = this.g, px = g.px;
     this.losT += dt;
+    this.donT += dt;
     // Fieber vorbei -> Topf anbieten
     const fev = px.fever > 0;
     if (this.feverWas && !fev && this.pot > 0) {
       const [x, y] = [0, (g.boardTop + g.binTop) / 2];
       const pot = this.pot;
       this.pot = 0;
-      if (this.donOn()) this.offerDon({ ore: pot }, 'fieber', [x, y]);
-      else g.addOre(pot, x, y, true);
+      g.addOre(pot, x, y, true); // Doppelt oder nichts nur noch bei Rubbellosen
     }
     this.feverWas = fev;
     const o = this.offer;

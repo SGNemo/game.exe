@@ -10,6 +10,7 @@ function at(lvl: number) {
   const s = newState();
   s.xp.lvl = lvl;
   s.totals.ore = 1e12;
+  s.run.maxDepth = 200; // Runde 43: Schalter brauchen auch Lauf-Tiefe
   for (const id of ['brett', 'packs', 'dorf', 'bauen', 'monster', 'offline', 'feld']) s.unlocked[id] = 1;
   return s;
 }
@@ -37,10 +38,13 @@ describe('Automatik im Laden (Runde 9)', () => {
     expect(isVisible(s, UPGRADE_BY_ID.auto_takt)).toBe(false);
     s.upgrades.au_kruemel = 1;
     expect(isVisible(s, UPGRADE_BY_ID.auto_takt)).toBe(true);
-    // erster Kernbruch schenkt den Bautrupp dauerhaft: dessen Schalter ist weg
+    // Runde 45: Kauf-Schalter nur im ersten Lauf, danach bringt jeder Kernbruch eine Automatik für immer
     expect(isVisible(s, UPGRADE_BY_ID.au_dorf)).toBe(true);
     s.kern.count = 1;
     expect(isVisible(s, UPGRADE_BY_ID.au_dorf)).toBe(false);
+    expect(isVisible(s, UPGRADE_BY_ID.au_brett)).toBe(false);
+    s.upgrades.trichter = 0;
+    expect(isVisible(s, UPGRADE_BY_ID.trichter)).toBe(true);
   });
   it('gekaufte Automatik läuft, ist abschaltbar, hat keine Kern-Stufen', () => {
     const s = at(15);
@@ -58,6 +62,17 @@ describe('Automatik im Laden (Runde 9)', () => {
     expect(autoEvery(s, 'a_kruemel')).toBeGreaterThan(0.5);
     // jede Lauf-Automatik außer dem Kern-Gärtner hat einen Schalter
     expect(AUTOMATIONS.filter(a => a.id !== 'a_kern').every(a => AUTO_UPGRADES.some(u => u.autoOf === a.id))).toBe(true);
+  });
+  it('Runde 43: Kauf-Schalter brauchen Tiefe im aktuellen Lauf', () => {
+    const s = at(15);
+    s.run.maxDepth = 0;
+    expect(isVisible(s, UPGRADE_BY_ID.trichter)).toBe(true);
+    expect(isVisible(s, UPGRADE_BY_ID.au_kruemel)).toBe(false);
+    s.run.maxDepth = 30;
+    expect(isVisible(s, UPGRADE_BY_ID.au_kruemel)).toBe(true);
+    expect(isVisible(s, UPGRADE_BY_ID.au_verwalter)).toBe(false);
+    s.run.maxDepth = 115;
+    expect(isVisible(s, UPGRADE_BY_ID.au_verwalter)).toBe(true);
   });
   it('Trichter: Schalter + Takt, abschaltbar; alte Spielstände werden aufgeteilt', () => {
     const s = at(15);

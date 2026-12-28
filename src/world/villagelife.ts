@@ -196,12 +196,22 @@ export class VillageLife {
       if (!free) break;
       free.job = j; free.js = undefined; free.v = 16 + rnd() * 8; // wer einen Job hat, läuft zügig
     }
-    const houses = this.v.props.filter(p => p.kind.startsWith('house_'));
+    const houses = this.houseProps();
     for (const p of people) if (p.home === undefined || p.home >= houses.length) p.home = houses.length ? Math.floor(rnd() * houses.length) : undefined;
   }
 
+  /** Wohnhäuser im Dorf, gemerkt bis das Dorf neu angeordnet wird (wird jedes Bild gebraucht). */
+  private houseProps() {
+    const ps = this.v.props, c = this.houseCache;
+    if (c && c.ps === ps && c.n === ps.length) return c.out;
+    const out = ps.filter(q => q.kind.startsWith('house_'));
+    this.houseCache = { ps, n: ps.length, out };
+    return out;
+  }
+  private houseCache: { ps: unknown; n: number; out: VillageLife['v']['props'] } | null = null;
+
   homeX(p: Villager): number | null {
-    const houses = this.v.props.filter(q => q.kind.startsWith('house_'));
+    const houses = this.houseProps();
     if (!houses.length || p.home === undefined) return null;
     return houses[p.home % houses.length].x;
   }
@@ -262,7 +272,7 @@ export class VillageLife {
       if (!this.fest) {
         T.fest = (T.fest || 0) + dt;
         // Runde 16: das erste Fest nach einem Kernbruch ist die Kernbruch-Feier (einmal je Lauf)
-        if (T.fest >= T.festNext) this.startFest(g.s.kern.count > 0 && !T.kernFest ? FEST_BY_ID.kern : fests[Math.floor(rnd() * fests.length)]);
+        if (T.fest >= T.festNext) this.startFest(g.s.kern.count > 0 && !T.kernFest ? FEST_BY_ID.kern : this.winterFest() ?? fests[Math.floor(rnd() * fests.length)]);
       }
     }
     if (this.fest) {
@@ -402,17 +412,28 @@ export class VillageLife {
     if (this.fest) return true;
     const fests = possibleFests(id => this.L(id), this.night).filter(f => !f.special);
     if (!fests.length) return false;
-    this.startFest(fests[Math.floor(rnd() * fests.length)]);
+    this.startFest(this.winterFest() ?? fests[Math.floor(rnd() * fests.length)]);
     return true;
+  }
+
+  /** Runde 45: in der Winterfest-Zeit ist jedes zweite Fest ein Punschabend am Baum. */
+  private winterFest(): FestDef | null {
+    return this.g.winter.treeX !== null && (this.T.fests || 0) % 2 === 0 ? FEST_BY_ID.punsch : null;
+  }
+
+  /** Runde 49: Bescherung oder Silvester am Winterbaum (world/winterfest.ts). */
+  winterMoment(id: 'bescherung' | 'silvester') {
+    if (this.fest) this.endFest();
+    this.startFest(FEST_BY_ID[id]);
   }
 
   private startFest(def: FestDef) {
     const g = this.g, T = this.T;
     T.fest = 0;
     T.festNext = festGap(rnd()) * (g.st.village.festGapMult || 1);
-    const x = this.festX();
-    this.fest = { def, left: def.dur, dur: def.dur, x, gift: 1, roles: new Map() };
-    if (def.special) T.kernFest = 1;
+    const x = (def.deco === 'punsch' ? this.g.winter.treeX : null) ?? this.festX();
+    this.fest = { def, left: def.dur, dur: def.dur, x, gift: def.calm ? 0 : 1, roles: new Map() };
+    if (def.id === 'kern') T.kernFest = 1;
     this.flyaway = null;
     for (const p of this.v.villagers) if (!p.courier) { p.asleep = false; p.inside = 0; p.js = undefined; p.watch = false; }
     g.banner = { text: `Dorffest: ${def.name}!`, sub: def.sub, life: 3.2, color: def.color };
@@ -448,12 +469,13 @@ export class VillageLife {
     if (k === undefined) { k = f.roles.size; f.roles.set(p, k); }
     if (k === 0) return f.x + FEST_SPOT.music;
     if (k === 1 && (f.def.deco === 'lukas' || f.def.deco === 'scope')) return f.x + FEST_SPOT.side - 4;
+    if (f.def.calm) return Math.round(f.x + (k % 2 ? 1 : -1) * (30 + ((k - 1) >> 1) * 8)); // Runde 49: Halbkreis, damit man Baum und Päckchen sieht
     const n = Math.max(1, f.roles.size - 1), a = this.g.time * 0.5 + (k / n) * Math.PI * 2;
     return Math.round(f.x + Math.cos(a) * (12 + (k % 3) * 6));
   }
 
   /** Höhe des Festgeschenks (sanftes Schaukeln). */
-  private giftY(): number { return -48 + Math.round(Math.sin(this.g.time * 1.3) * 2); }
+  private giftY(): number { return (this.fest?.def.deco === 'punsch' ? -92 : -48) + Math.round(Math.sin(this.g.time * 1.3) * 2); }
 
   /** Runde 16: Liegt der Punkt auf dem Festgeschenk? */
   giftHit(x: number, y: number): boolean {
@@ -486,6 +508,7 @@ export class VillageLife {
   private festFx(dt: number) {
     const f = this.fest!, parts = this.v.parts;
     if (rnd() < dt * 3) parts.push({ x: f.x + FEST_SPOT.music + (rnd() - 0.5) * 8, y: -14, vx: (rnd() - 0.5) * 10, vy: -16, life: 1.6, max: 1.6, kind: 'note' });
+    if (f.def.calm) return; // Runde 49: Bescherung ohne Raketen, Silvester hat sein eigenes, ruhiges Feuerwerk
     if (rnd() < dt * 4) parts.push({ x: f.x + (rnd() - 0.5) * 80, y: -60 - rnd() * 20, vx: (rnd() - 0.5) * 10, vy: 10 + rnd() * 10, life: 3, max: 3, kind: 'confetti', c: CONFETTI[Math.floor(rnd() * CONFETTI.length)] });
     // nachts (oder bei Nacht-Festen): Feuerwerk
     if (this.night || f.def.night || f.def.special) {
@@ -568,7 +591,7 @@ export class VillageLife {
     if (this.fest?.gift === 1) drawFestGift(ctx, this.fest.x + FEST_SPOT.gift, this.giftY(), this.fest.def.color, t);
     if (this.flyaway) drawFestGift(ctx, this.flyaway.x, this.flyaway.y, this.flyaway.c, t);
     if (this.fest) {
-      const anchors = this.v.props.filter(p => p.w >= 26 && !p.kind.startsWith('tree') && !/plot|bench|fence|friedhof|tiergarten/.test(p.kind)).sort((a, b) => a.x - b.x);
+      const anchors = this.v.props.filter(p => p.w >= 26 && !p.kind.startsWith('tree') && !/plot|bench|fence|friedhof|tiergarten|werkhof/.test(p.kind)).sort((a, b) => a.x - b.x);
       const own = hasSheet('env') && hasAnim('env', 'bunting');
       for (let k = 0; k + 1 < anchors.length; k++) {
         const a = anchors[k], b = anchors[k + 1];

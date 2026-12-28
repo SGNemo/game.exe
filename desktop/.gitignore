@@ -1,3 +1,5 @@
 node_modules/
 app/
 release/
+release-steam/
+release-demo/

@@ -2,11 +2,14 @@
 // Hier stehen Upgrades, ausgerechnete Werte und die Walzen-Logik (ohne Grafik, damit testbar).
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
+import { stubeBonus } from './stubenkruemel';
 import type { UpgradeDef } from './upgrades';
 import { losChance, losCooldown } from './luck';
 import { autoDropEvery } from './autoshop';
 import { bellCount, bellPause, BELL_MULT, BELL_RING, chainCount, CHAIN_FULL, CHAIN_LEN, CHAIN_STEP, spinnerCount, SPIN_MULT } from './spezialnaegel';
 import { binEventEvery, blitzPegs, blitzTargets, BLITZ_CHARGE, BLITZ_MULT, GOLD_MULT, kometChance, schatzChance, starPegs, STAR_MULT } from './plinkofun';
+import { zielBurst, zielMult, zielNeed, ZIEL_MAX } from './zielfach';
+import { IGEL_MAX, igelEvery, igelWalk, LATERNE_MAX, laterneCap, laterneEvery, laterneStep } from './sonderkugeln';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -52,6 +55,14 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
     effect: l => `${spinnerCount(l)} ${spinnerCount(l) === 1 ? 'Drehkreuz wirbelt' : 'Drehkreuze wirbeln'} Kugeln zur Seite (einmal ${x(SPIN_MULT)})` },
   { id: 'glockpeg', name: 'Glocken-Nägel', group: 'Nagelbrett', baseCost: 1200000, growth: 2.8, max: 4, unlockOre: 600000,
     effect: l => `${bellCount(l)} ${bellCount(l) === 1 ? 'Glocke läutet' : 'Glocken läuten'} das Fach darunter golden (${x(BELL_MULT)}, ${BELL_RING} s, Pause ${fmt(bellPause(l))} s)` },
+  // Runde 39: Zielfach (Klick auf ein Fach), siehe data/zielfach.ts
+  { id: 'zielfach', name: 'Zielfach', group: 'Nagelbrett', baseCost: 40000, growth: 2.6, max: ZIEL_MAX, unlockOre: 20000,
+    effect: l => `Klick auf ein Fach = Ziel: Kugeln dort ${x(zielMult(l))}, alle ${zielNeed(l)} Treffer Volltreffer (${zielBurst(l)} Kugelwerte)` },
+  // Runde 48: seltene Sonderkugeln, siehe data/sonderkugeln.ts
+  { id: 'laternekugel', name: 'Laternen-Kugel', group: 'Nagelbrett', baseCost: 2500000, growth: 3, max: LATERNE_MAX, unlockOre: 1200000,
+    effect: l => `alle ${laterneEvery(l)} s schwebt eine Laterne durchs Brett: +${pct(laterneStep(l))} Wert je Nagel (bis ${x(1 + laterneCap(l))}), Klick = doppelt` },
+  { id: 'igelkugel', name: 'Igel-Kugel', group: 'Nagelbrett', baseCost: 6000000, growth: 3, max: IGEL_MAX, unlockOre: 3000000,
+    effect: l => `alle ${igelEvery(l)} s hüpft ein Igel ins Brett und läuft danach ${igelWalk(l)} Fächer weit, sammelt dort ein (Klick = 2 weiter)` },
   // Glücksspiel
   { id: 'binevent', name: 'Fächer-Überraschung', group: 'Glücksspiel', baseCost: 20000, growth: 2.5, max: 6, unlockOre: 10000,
     effect: l => `etwa alle ${fmt(binEventEvery(l))} s: Goldfach (×${GOLD_MULT}), ?-Fach, Glücks-Ballon oder Kugelschauer` },
@@ -101,13 +112,14 @@ export interface PlinkoStats {
 
 export function computePlinkoStats(s: GameState): PlinkoStats {
   const L = (id: string) => s.upgrades[id] || 0;
+  const kr = s.stubeKr ?? []; // Runde 26: Stuben-Krümel
   return {
     hotBins: hotBinCount(L('hotbin')), hotMult: hotBinMult(L('hotbin')), hotEvery: hotBinEvery(L('hotbin')),
     bumperPegs: 2 * L('bumperpeg'), luckyPegs: L('luckypeg'), luckyChance: luckyPegChance(L('luckypeg')),
     multiPegs: L('multipeg'), portalPegs: L('portalpeg'),
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
-    jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
-    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), slotBuild: L('slotbau'), losfach: L('losfach'),
+    jackpot: L('jackpot') > 0, tokenChance: Math.min(0.6, tokenChance(L('jackpot')) * stubeBonus(kr, 'muenze')), jackpotSpeed: 0.7,
+    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')) * stubeBonus(kr, 'fieber'), slotPay: Math.pow(1.3, L('slotpay')) * stubeBonus(kr, 'kasse'), slotBuild: L('slotbau'), losfach: L('losfach'),
     starPegs: starPegs(L('sternpeg')), blitzPegs: blitzPegs(L('blitzpeg')), blitzLvl: L('blitzpeg'),
     schatzBall: schatzChance(L('schatzball')), kometBall: kometChance(L('kometball')), binEvent: L('binevent'),
     chainPegs: chainCount(L('kettenpeg')), spinPegs: spinnerCount(L('drehpeg')), bellPegs: bellCount(L('glockpeg')), bellLvl: L('glockpeg'),
@@ -133,6 +145,28 @@ export const SPRING_STALL_BOOST = 4;
  * ergeben zusammen EINE Kugel mit ihrem gemeinsamen Wert. Weniger Kugeln, jede zählt mehr.
  */
 export const BALL_BUNDLE = 3;
+
+/**
+ * Runde 52 (Wunsch der Person: Brett im Late zu voll, „weniger Kugeln mit mehr Impact, viel langsamer hochskalieren“):
+ * höchstens so viele Kugeln je Sekunde rollen neu aufs Brett. Kommt mehr, trägt eine Kugel mehrere (Gewicht `wt`),
+ * der Wert bleibt gleich. Mid kommen ~3 je Sekunde (unverändert), spät waren es 25 und mehr.
+ */
+export const BALL_RATE_MAX = Number((globalThis as { SIM_BALLRATE?: number }).SIM_BALLRATE) || 5;
+/** Wie viele Kugel-Einheiten eine neue Kugel höchstens trägt: so viele, dass das Einwurf-Tempo erhalten bleibt. */
+export const ballLoad = (dropRate: number) => Math.max(1, Math.ceil(dropRate / BALL_RATE_MAX - 1e-9));
+/** Neue Kugeln je Sekunde beim Einwerfen. */
+export const ballRate = (dropRate: number) => Math.min(dropRate, BALL_RATE_MAX);
+/**
+ * Zufall je Kugel bei schweren Kugeln: zählt wie `wt` einzelne Würfe mit Chance `p` (gleicher Erwartungswert),
+ * mit nur einer Zufallszahl `r`. Gibt die Zahl der Treffer zurück.
+ */
+export function wroll(p: number, wt: number, r: number): number {
+  const e = Math.max(0, p) * Math.max(1, wt);
+  const n = Math.floor(e);
+  return n + (r < e - n ? 1 : 0);
+}
+/** Wie groß eine schwere Kugel aussieht (nur Bild, die Physik bleibt gleich). */
+export const ballLook = (wt = 1) => wt >= 6 ? 1.3 : wt >= 3 ? 1.15 : 1;
 
 /** Kugel-Trichter: Abstand zwischen zwei automatischen Einwürfen. */
 export { autoDropEvery };

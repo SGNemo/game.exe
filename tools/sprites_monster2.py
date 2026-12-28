@@ -58,6 +58,7 @@ def ramp(c0, c1, c2):
 
 class Z:
     """Pic im 20x18-Grundraster, mit Faktor S gemalt (Boden unten, mittig)."""
+    fein = False    # Runde 48: Bosse laufen über den Maler in sprites_monster48.py
 
     def __init__(self, S, w, h, seed):
         self.S = S
@@ -185,8 +186,8 @@ def wurm(z, mode, k, B, cols):
     n = 6 if B else 5
     pts = []
     for i in range(n):
-        x = 3 + i * 2.6
-        y = G - 2.4
+        x = 3.4 + i * 2.5
+        y = G - 2.9
         if mode == "idle":
             y -= max(0, osc(k, 6, -i * .9)) * .8
         if mode == "move":   # Raupengang: Buckel wandert nach vorn
@@ -199,14 +200,17 @@ def wurm(z, mode, k, B, cols):
             y -= up
             x += fw
         pts.append((x, y))
+    # Runde 31 (zweite Liste): Ringe abwechselnd hell/dunkel, Glanz oben, heller Bauch (vorher wie ein Holzscheit)
+    R2 = ramp(mix(cols[0], "#ffffff", .18), cols[1], cols[2])
     for i, (x, y) in enumerate(pts[:-1]):
-        r = 2.2 + i * .12
-        pid = z.add(z.circ(x, y, r), R, base=3 if i % 2 else 2, grad=.35, sep=True)
-        z.mark(z.rect(x - r, y + r * .35, x + r, y + r + 1), -1, pid)
+        r = 2.5 + i * .18
+        pid = z.add(z.circ(x, y, r), R2 if i % 2 else R, base=3, grad=.45, sep=True)
+        z.glow(z.rect(x - r * .6, y + r * .45, x + r * .6, y + r * .85), mix(cols[2], cols[0], .4), 200)
+        z.fpx(x - .6, y - r + .9, cols[2], 220)
         if B:  # Stacheln auf dem Rücken
             z.add(z.poly([(x - .8, y - r + .4), (x + .2, y - r - 1.8), (x + 1, y - r + .4)]), ramp("#e8d0b0", "#5a3a2a", "#ffffff"), base=3, grad=0)
     hx_, hy = pts[-1]
-    head = z.circ(hx_, hy - .4, 2.9 if not B else 3.1)
+    head = z.circ(hx_ + .3, hy - .9, 3.3 if not B else 3.5)
     z.add(head, R, base=3)
     # Bauch-Streifen
     ey = hy - 1.6
@@ -245,8 +249,8 @@ def fledermaus(z, mode, k, B, cols):
         pts = [(cx + side * 1.4, cy - 1.4), mid, tip, low, (cx + side * span * .45, cy + wy * .4 + 1.2), (cx + side * 1.4, cy + 2)]
         pid = z.add(z.poly(pts), W, base=3, grad=.2)
         # Finger-Knochen
-        z.mark(z.line([(cx + side * 1.4, cy - 1), mid, tip], .8), 1, pid)
-        z.mark(z.line([mid, low], .8), 1, pid)
+        z.mark(z.line([(cx + side * 1.4, cy - 1), mid, tip], .8), 2 if z.fein else 1, pid)
+        z.mark(z.line([mid, low], .8), 2 if z.fein else 1, pid)
         if B:  # zerfetzte Flügelkante
             z.cut(z.circ(low[0] - side * 1.2, low[1] + .4, .9))
             z.cut(z.circ(tip[0] - side * .6, tip[1] + 2.2, .7))
@@ -295,10 +299,13 @@ def krabbe(z, mode, k, B, cols):
     shine = (k % 6) / 6
     z.fpx(cx - .4, by - 4.6 - B, "#ffffff", 220 if mode != "idle" or k in (1, 2) else 120)
     # Augen auf Stielen
-    for j, ex in enumerate((cx + 3.2, cx + 4.9)):
+    for j, ex in enumerate((cx + 3.2, cx + 4.9) if not z.fein else (cx + 3.0, cx + 5.8)):
         eh = 2.6 + (osc(k, 6, j) * .5 if mode == "idle" else 0)
         z.add(z.rect(ex, by - 2.6 - eh + 1, ex + .9, by - 1.6), ramp("#3a8ab0", "#123a5a", "#7ae8ff"), base=3, grad=0)
         ey = by - 3.4 - eh + 1
+        if z.fein:
+            eye(z, ex - .1, ey + .4, closed=mode == "idle" and blink(k))
+            continue
         z.glow(z.rect(ex - .6, ey - .6, ex + 1.5, ey + 1.4), "#ffffff")
         if not (mode == "idle" and blink(k)):
             z.glow(z.rect(ex + .4, ey - .1, ex + 1.4, ey + 1), EYE_DK)
@@ -372,7 +379,7 @@ def schnecke(z, mode, k, B, cols):
     hy = by - 3.2 - (osc(k, 6) * .3 if mode == "idle" else 0) - (lunge * .3)
     z.add(z.taper([(hx_ - 1.6, by), (hx_ - .4, by - 1.6), (hx_, hy)], 2.6, 2.2, 20), body, base=3, grad=.2)
     # Fühler mit Leucht-Augen
-    for j, (dx, h) in enumerate(((-.6, 3.6), (1, 3.0))):
+    for j, (dx, h) in enumerate(((-.6, 3.6), (1, 3.0)) if not z.fein else ((-1.3, 3.7), (1.7, 3.1))):
         wob = osc(k, 6, j * 1.7) * .5
         tip = (hx_ + dx + wob + .6, hy - h)
         z.add(z.line([(hx_ + dx * .5, hy - .6), tip], .9), body, base=2, grad=0)
@@ -593,6 +600,8 @@ def pochling(z, mode, k, B, cols):
     if squash > 1:
         body = z.ell(cx, cy + 2.4, s * 1.1, s * .9) | heart(z, cx, cy + 1, s)
     pid = z.add(body, R, base=3, grad=.3)
+    # Runde 31: Kerbe oben, damit man das Herz auch klein erkennt (vorher wie ein Fünfeck)
+    z.cut(z.poly([(cx - s * .28, cy - s * .95), (cx, cy - s * .3), (cx + s * .28, cy - s * .95)]))
     if B:  # Naht/Flicken
         z.mark(z.line([(cx - 2.2, cy - 2.6), (cx - .6, cy - .8)], .9), -2, pid)
         for i in range(3):

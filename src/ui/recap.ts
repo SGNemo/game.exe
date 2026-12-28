@@ -9,10 +9,12 @@ import { displayName, FAME_REASONS, honoredInRun } from '../data/fame';
 import { fmtDur, fmtShort, RECORDS, type Recap, type RecordId } from '../data/recap';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
+import { SLIM } from '../data/schlank';
 import type { GameState } from '../state';
 import { KIND_NAME, type Game, type KKind } from '../world/game';
 import { esc, openModal } from './modal';
 import { loopCanvas } from './packs';
+import { zeichen } from './zeichen';
 
 const GLYPH: Record<string, [string, string]> = {
   depth: ['▼', '#8fd3ff'], time: ['◷', '#c8c0e0'], ore: ['◆', '#ffd166'], blocks: ['■', '#b08a6a'], layers: ['≡', '#9fe3a0'],
@@ -94,7 +96,7 @@ function animate(root: HTMLElement) {
  * Zeigt den Rückblick eines Laufs. after = was beim Schließen passiert (z. B. Kern-Menü öffnen).
  * fresh = direkt nach dem Kernbruch (mit Fanfare und "Das bleibt"-Liste).
  */
-export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => void) {
+export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => void, knopf = 'Weiter zum Kern-Baum') {
   const s = game.s;
   const recs = r.records.map(id => RECORDS[id].name);
   const p = openModal(`
@@ -109,7 +111,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
       </div>
       <div class="rc-honor-slot"></div>
       ${fresh ? '<div class="rc-keep"><h3>Das bleibt für immer</h3><div class="rc-chips"></div></div>' : ''}
-      <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? 'Weiter zum Kern-Baum' : 'Schließen'}</button></div>
+      <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? knopf : 'Schließen'}</button></div>
     </div>`, true, after);
   // Sprites vom Grafik-Thread: Samtband hinter der Überschrift, kreisender Kern-Splitter darüber (nur frisch)
   const tw = p.querySelector('.rc-titlewrap')!;
@@ -119,7 +121,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   // Runde 9: Vergleich mit dem Lauf davor (+/- je Zahl)
   const prevR = (s.kern.hist || []).find(h => h.n === r.n - 1);
   const prevTiles = prevR ? new Map(tiles(prevR).map(tl => [tl.id, tl.value])) : null;
-  if (prevR) p.querySelector('.rc-sub')!.insertAdjacentHTML('beforeend', ` · <span class="rc-dim">▲▼ = Vergleich mit Lauf #${prevR.n}</span>`);
+  if (prevR) p.querySelector('.rc-sub')!.insertAdjacentHTML('beforeend', ` · <span class="rc-dim">▲▼ = je Minute gegen Lauf #${prevR.n}</span>`);
   for (const tl of tiles(r)) {
     const el = document.createElement('div');
     const rec = tl.rec && r.records.includes(tl.rec);
@@ -129,7 +131,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     el.appendChild(recapIcon(tl.icon));
     el.insertAdjacentHTML('beforeend', `<b>0</b><small>${esc(tl.label)}</small>${rec ? '<i class="rc-stamp">REKORD!</i>' : ''}`);
     const pv = prevTiles?.get(tl.id);
-    if (pv !== undefined) el.insertAdjacentHTML('beforeend', deltaHtml(tl.id, tl.value, pv));
+    if (pv !== undefined && prevR) el.insertAdjacentHTML('beforeend', deltaHtml(tl.id, tl.value, pv, r.sec, prevR.sec));
     box.appendChild(el);
   }
   // Held des Laufs
@@ -140,14 +142,15 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     const card = document.createElement('div');
     card.className = 'rc-herocard';
     card.appendChild(krumelPic(r.hero.kind, 5));
-    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
+    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small>${SLIM ? '' : `<small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small>`}</div>`);
     hb.appendChild(card);
     if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
-      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep"> Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.querySelector('.rc-deep')!.prepend(recapIcon('depth')); // als Element: ein Canvas im HTML-Text wäre leer
     }
   } else hb.innerHTML = `<h3>Held des Laufs</h3><p class="rc-dim">Diesmal hat niemand besonders herausgeragt.</p>`;
   // Runde 9: Ehrungs-Szene – wer in diesem Lauf in die Ruhmeshalle kam, verbeugt sich (Konfetti)
-  honorScene(s, r.n, p.querySelector('.rc-honor-slot') as HTMLElement, fresh);
+  if (SLIM) p.querySelector('.rc-honor-slot')?.remove(); else honorScene(s, r.n, p.querySelector('.rc-honor-slot') as HTMLElement, fresh);
   // Momente
   const ol = p.querySelector('.rc-moments ol')!;
   if (!r.moments.length) ol.outerHTML = '<p class="rc-dim">Ein ruhiger Lauf: keine besonderen Momente.</p>';
@@ -162,7 +165,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   if (chips) {
     const ch: [string, string][] = [['shard', `+${oreTxt(r.shards, 'Kernsplitter')}`]];
     if (r.auto) ch.push(['record', `Neue Automatik: ${r.auto}`]);
-    if (r.chal) ch.push(['record', `Herausforderung: ${r.chal}`]);
+    if (r.chal) ch.push(['record', `Schweres Thema: ${r.chal}`]);
     ch.push(['pack', `${Object.values(s.cards).filter(v => v > 0).length} Karten${r.cards ? ` (+${r.cards} neu)` : ''}`]);
     ch.push(['level', `Spieler-Level ${s.xp.lvl}`]);
     ch.push(['hero', 'Krümel-Erfahrung und Namen']);
@@ -182,15 +185,21 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   animate(p);
 }
 
-/** Kleine Zeile unter einer Kachel: Vergleich mit dem Lauf davor. Bei der Laufzeit ist weniger besser. */
-function deltaHtml(id: string, v: number, prev: number): string {
+/**
+ * Kleine Zeile unter einer Kachel: Vergleich mit dem Lauf davor. Bei der Laufzeit ist weniger besser.
+ * Runde 46 (Kritiker: kurze Läufe zeigten fast nur rote Minuszahlen): Zähler (Erz, Blöcke, Monster …)
+ * je Minute vergleichen, Tiefe und Laufzeit wie bisher.
+ */
+function deltaHtml(id: string, v: number, prev: number, sec: number, prevSec: number): string {
+  const rate = id !== 'time' && id !== 'depth' && sec > 0 && prevSec > 0;
+  if (rate) { v = v / sec * 60; prev = prev / prevSec * 60; }
   const better = id === 'time' ? v < prev : v > prev;
-  if (Math.abs(v - prev) < 1e-9 || (prev > 0 && Math.abs(v - prev) / prev < 0.005)) return '<i class="rc-delta same">wie zuvor</i>';
+  if (Math.abs(v - prev) < 1e-9 || (prev > 0 && Math.abs(v - prev) / prev < 0.03)) return '<i class="rc-delta same">wie zuvor</i>';
   const pct = prev > 0 ? Math.round((v / prev - 1) * 100) : 0;
   const txt = id === 'time' ? `${v < prev ? '−' : '+'}${fmtShort(Math.abs(v - prev))}`
     : id === 'depth' ? `${v > prev ? '+' : '−'}${Math.round(Math.abs(v - prev))} m`
-    : prev > 0 && Math.abs(pct) < 1000 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %` : `${v > prev ? '+' : '−'}${fmt(Math.abs(v - prev))}`;
-  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="Vergleich mit dem Lauf davor">${better ? "▲" : "▼"} ${txt}</i>`;
+    : prev > 0 && Math.abs(pct) < 1000 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %` : prev > 0 && v > prev ? `×${fmt(Math.round(v / prev))}` : `${v > prev ? '+' : '−'}${fmt(Math.abs(v - prev))}`;
+  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="${rate ? 'je Minute, verglichen mit dem Lauf davor' : 'Vergleich mit dem Lauf davor'}">${better ? "▲" : "▼"} ${txt}</i>`;
 }
 
 /** Ehrung: neue Einträge der Ruhmeshalle aus diesem Lauf als Statuen/Porträts, die sich verbeugen. */
@@ -233,7 +242,7 @@ export function chronicleHtml(s: GameState): string {
   const h = s.kern.hist || [];
   if (!h.length) return '';
   const rows = h.slice().reverse().slice(0, 12).map(r => `<button class="rc-row" data-recap="${r.n}">
-    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${numHtml(r.shards)} ✧</span>${r.records.length ? '<span class="rc-mini">★ Rekord</span>' : '<span></span>'}</button>`).join('');
+    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${numHtml(r.shards)} ${zeichen('splitter')}</span>${r.records.length ? '<span class="rc-mini">' + zeichen('stern') + ' Rekord</span>' : '<span></span>'}</button>`).join('');
   const rec = s.kern.rec || {};
   const best = [
     rec.depth !== undefined ? `tiefster Lauf ${rec.depth} m` : '',

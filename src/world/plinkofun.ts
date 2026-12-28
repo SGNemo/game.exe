@@ -14,9 +14,11 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from './game';
 import { BIN_H } from './layout';
+import { drawPixelArc, drawPixelPath, pixelDisc, pixelFrame } from './marks';
 import type { Ball, Peg, PlinkoExtras } from './plinko';
 
 const rnd = Math.random;
+const ZAP_ALPHA = 0.55;
 const STAR_COL = '#fff3a0', BLITZ_COL = '#8fd8ff', GOLD_COL = '#ffd25a', GLUT_COL = '#ff6a2a', BALLOON_COLS = ['#ff6b8a', '#7dc8ff', '#ffe066', '#9dff8a', '#d08aff'];
 /** Sprite je Ballon-Farbe (Sheet 'balloon', gleiche Reihenfolge wie BALLOON_COLS). */
 const BALLOON_SPRITE = ['rot', 'blau', 'gelb', 'gruen', 'lila'];
@@ -62,7 +64,7 @@ export class PlinkoFun {
       const st = this.star(p);
       if (st.lit <= 0 || b.star || b.kind === 'mini') return;
       b.star = true;
-      b.value *= STAR_MULT;
+      b.value *= 1 + (STAR_MULT - 1) / (b.wt ?? 1); // Runde 52: der Stern kommt nach Zeit, eine schwere Kugel bekommt so viel dazu wie eine einzelne
       st.lit = 0;
       const [a, c] = starGap(g.s.upgrades.sternpeg || 0);
       st.gap = a + rnd() * (c - a);
@@ -75,7 +77,7 @@ export class PlinkoFun {
       sfx('epic', 1.3);
       if ((g.s.gamble.stars || 0) === 1) noteMoment(g.s, 'stern', 'Erster Sterntreffer', 12, STAR_COL);
     } else if (p.type === 8) {
-      const n = (this.charge.get(p) || 0) + 1;
+      const n = (this.charge.get(p) || 0) + (b.wt ?? 1); // Runde 52: schwere Kugel lädt wie mehrere
       if (n < BLITZ_CHARGE) { this.charge.set(p, n); return; }
       this.charge.set(p, 0);
       // Blitz springt auf die nächsten Kugeln (die treffende zuerst), jede nur einmal
@@ -83,7 +85,7 @@ export class PlinkoFun {
         .sort((u, v) => (u === b ? -1 : v === b ? 1 : Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y)))
         .slice(0, blitzTargets(this.ps.blitzLvl));
       const pts: [number, number][] = [[p.x, p.y]];
-      for (const o of targets) { o.zap = true; o.value *= BLITZ_MULT; pts.push([o.x, o.y]); g.sparkle(o.x, o.y, 4); }
+      for (const o of targets) { o.zap = true; o.value *= 1 + (BLITZ_MULT - 1) / (o.wt ?? 1); pts.push([o.x, o.y]); g.sparkle(o.x, o.y, 4); }
       if (g.headless) return;
       this.zaps.push({ pts, t: 0.45 });
       g.ring(p.x, p.y, BLITZ_COL, 16);
@@ -119,7 +121,7 @@ export class PlinkoFun {
     }
     if (b.kind === 'schatz') {
       const t = rollTreasure();
-      const label = this.payTreasure(t, x, y - 10, TREASURE_ORE_BALLS * Math.max(1, this.px.avgBall) * g.st.binMult);
+      const label = this.payTreasure(t, x, y - 10, TREASURE_ORE_BALLS * Math.max(1, this.px.avgBall) * g.st.binMult * (b.wt ?? 1)); // Runde 52: schwere Kugel = mehr Schatz
       g.s.gamble.treasures = (g.s.gamble.treasures || 0) + 1;
       g.float(x, y - 24, 'SCHATZ: ' + label, GOLD_COL, 8);
       g.confetti(x, y - 4, 16);
@@ -271,9 +273,9 @@ export class PlinkoFun {
           // Runde 11 Grafik: leuchtender Stern funkelt, verbrauchter Stern bleibt ruhig (Sprite 'peg/star')
           if (lit) {
             ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 8);
+            ctx.globalAlpha = 0.3 + 0.08 * Math.sin(t * 2);
             ctx.fillStyle = STAR_COL;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+            pixelDisc(ctx, p.x, p.y, 5); // Runde 53 (Stil): Pixel-Scheibe statt glatter Kreis
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = 1;
             drawSprite(ctx, 'sparkle', 'twinkle', t + p.x * 0.1, p.x, p.y);
@@ -281,41 +283,45 @@ export class PlinkoFun {
           continue;
         }
         ctx.fillStyle = lit ? STAR_COL : '#c8b45a';
-        const r = lit ? 4 + Math.sin(t * 12) : 3;
+        const r = lit ? 4 : 3;
         ctx.globalAlpha = lit ? 1 : 0.75;
         ctx.fillRect(Math.round(p.x - r), Math.round(p.y), Math.round(2 * r) + 1, 1);
         ctx.fillRect(Math.round(p.x), Math.round(p.y - r), 1, Math.round(2 * r) + 1);
         if (lit) {
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 8);
-          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 0.35 + 0.08 * Math.sin(t * 2);
+          pixelDisc(ctx, p.x, p.y, 4);
           ctx.globalCompositeOperation = 'source-over';
         }
         ctx.globalAlpha = 1;
       } else if (p.type === 8) {
         const c = (this.charge.get(p) || 0) / BLITZ_CHARGE;
-        ctx.strokeStyle = BLITZ_COL;
+        // Runde 53 (Stil): Lade-Bogen aus Pixeln
+        ctx.fillStyle = BLITZ_COL;
         ctx.globalAlpha = 0.35 + 0.65 * c;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, c));
-        ctx.stroke();
+        drawPixelArc(ctx, p.x, p.y, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, c));
         ctx.globalAlpha = 1;
       }
     }
     // Blitze: Zickzack-Linien vom Nagel zu den Kugeln
     if (this.zaps.length) {
-      ctx.strokeStyle = BLITZ_COL;
-      ctx.lineWidth = 1;
+      // Runde 53 (Stil): Zickzack aus Pixel-Linien; Knicke fest je Blitz (vorher je Bild neu = Flackern)
+      ctx.fillStyle = BLITZ_COL;
       for (const z of this.zaps) {
-        ctx.globalAlpha = Math.min(1, z.t * 3);
-        ctx.beginPath();
+        ctx.globalAlpha = Math.min(ZAP_ALPHA, z.t * 2);
+        const zug: [number, number][] = [z.pts[0]];
         for (let i = 1; i < z.pts.length; i++) {
           const [ax, ay] = z.pts[i - 1], [bx, by] = z.pts[i];
-          ctx.moveTo(ax, ay);
-          for (let k = 1; k <= 4; k++) ctx.lineTo(ax + (bx - ax) * k / 4 + (k < 4 ? (rnd() - 0.5) * 8 : 0), ay + (by - ay) * k / 4 + (k < 4 ? (rnd() - 0.5) * 8 : 0));
+          // Runde 29: mehr kleine Knicke je Länge, damit lange Blitze nicht als gerade Linie quer übers Brett laufen
+          const n = Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) / 10));
+          for (let k = 1; k <= n; k++) {
+            const h = Math.sin((ax * 12.9898 + by * 78.233 + k * 37.719 + i * 11.13) * 43758.5453);
+            const j = (h - Math.floor(h)) - 0.5, j2 = ((h * 7.31) - Math.floor(h * 7.31)) - 0.5;
+            const qx = ax + (bx - ax) * k / n + (k < n ? j * 6 : 0), qy = ay + (by - ay) * k / n + (k < n ? j2 * 6 : 0);
+            zug.push([qx, qy]);
+          }
         }
-        ctx.stroke();
+        drawPixelPath(ctx, zug);
       }
       ctx.globalAlpha = 1;
     }
@@ -323,7 +329,7 @@ export class PlinkoFun {
     if (this.glut.t > 0 && this.glut.bin < g.binCount) {
       const x = this.px.binX(this.glut.bin), a = Math.min(1, this.glut.t / 2);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = `rgba(255,90,30,${(0.25 + 0.15 * Math.sin(t * 7)) * a})`;
+      ctx.fillStyle = `rgba(255,90,30,${(0.25 + 0.08 * Math.sin(t * 2)) * a})`;
       ctx.fillRect(x - g.binW / 2 + 1, g.binTop, g.binW - 2, BIN_H);
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -341,9 +347,9 @@ export class PlinkoFun {
       ctx.fillStyle = gr;
       ctx.fillRect(x - w / 2, y - 22, w, BIN_H + 22);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1;
-      if (Math.floor(t * 4) % 2 === 0 || ev.t > 3) ctx.strokeRect(Math.round(x - w / 2) + 0.5, y + 0.5, w - 1, BIN_H - 1);
+      // Runde 53 (Stil): Pixel-Rahmen, ruhig statt Blinken
+      ctx.fillStyle = col;
+      pixelFrame(ctx, Math.round(x - w / 2), y, w, BIN_H);
       const by = Math.round(y - 12 + Math.sin(t * 4) * 1.5);
       if (hasAnim('bin_bonus', ev.kind)) {
         // Runde 11 Grafik: Münzstapel über dem Goldfach, Geschenk über dem ?-Fach

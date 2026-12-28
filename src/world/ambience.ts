@@ -2,14 +2,17 @@
 // Tageszeit, Lichtstrahlen in den Schacht mit Staub darin, Umgebungs-Geräusche, Übergang Dorf -> Untergrund
 // (Grasüberhang, Wurzeln, Steinchen), Tiefen-Schilder und kleine Rastplätze der Krümel im Stollen.
 // Reine Optik und Ton: ändert nichts am Spiel.
+import { FUNCTION_BUILDINGS } from '../data/places';
 import { StripCache } from './stripcache';
 import type { Game } from './game';
 import { BLOCK, GROUND_Y } from './field';
 import { dayPhase, daylight, twilight } from './sky';
-import { glow, glowCone, glowPx } from './glow';
+import { glow, glowCone, glowMany, glowPx, glowSink } from './glow';
 import { FX } from './fx';
 import { drawSprite, hasAnim } from '../assets';
 import type { AmbMix } from '../ambsound';
+import { traumLicht, traumSchein } from './traumwelt';
+import { weltArt } from '../data/weltfx';
 
 // Ton-Teil erst beim Spielen laden (braucht den Browser; Tests und Bot laufen ohne)
 let snd: typeof import('../ambsound') | null = null;
@@ -94,6 +97,42 @@ const CHIME_CAVES: Record<string, number> = {
 const WATER_CAVES: Record<string, number> = { see: 1, koralle: 0.8, stone: 0.45, moos: 0.35, tropf: 0.45 };
 const HOLLOW_CAVES: Record<string, number> = { halle: 1, geist: 0.9, leere: 0.8, jenseits: 0.6, obsidian: 0.4 };
 
+/** Runde 27: Umgebung der Spielstube (warm, Kamin, leises Gemurmel) und des Tiergarten-Gebiets (gemütliche Nacht). */
+export const HALL_MIX: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0.9, drip: 0.15, hum: 0.35, lava: 0, rain: 0, murmur: 1 };
+export const PARK_MIX: AmbMix = { wind: 0.35, crickets: 1, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0, water: 0.7, owl: 0.8, frogs: 0.8 };
+/**
+ * Runde 48: eigene Umgebung je Welt nach dem Weltenbruch (nur unter der Erde, weich dazugemischt mit WELT_AMB).
+ * Amethyst = Klangschalen und Kristall-Glöckchen, Gold = warme Schatzkammer, Türkis = Wasser, Rosen = Garten bei Nacht, Glut = Glimmen.
+ */
+export const WELT_MIX: Record<string, Partial<AmbMix>> = {
+  amethyst: { glass: 1, chime: 0.45, hollow: 0.35 },
+  gold: { glass: 0.45, chime: 0.3, fire: 0.35 },
+  tuerkis: { water: 0.8, drip: 0.7 },
+  rosen: { crickets: 0.45, water: 0.25, owl: 0.2 },
+  glut: { fire: 0.6, lava: 0.45, hollow: 0.3 },
+};
+/** So stark legt sich die Welt über den Ort (Rest bleibt die Höhle). */
+export const WELT_AMB = 0.55;
+/** Runde 48: Winterfest im Dorf: ganz leise Schellen in der Ferne. */
+export const WINTER_JINGLE = 0.7;
+/** Gleich wie `AMB_KEYS` in ambsound.ts (Test prüft das); hier eigene Liste, damit ambience.ts den Ton nicht lädt. */
+export const MIX_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs', 'glass', 'jingle'] as const;
+/** Überblend-Tempo (je Sekunde): ganz drin nach gut 1,5 s. */
+export const PLACE_FADE = 0.7;
+/** Zwei Mischungen weich mischen (k = 0: a, 1: b), auch die optionalen Klänge. */
+const AMB_ZERO: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0 };
+/** Runde 48: je Klang das Lautere von beiden (die Welt legt sich drüber, nimmt der Höhle aber nichts weg). */
+export function maxMix(a: AmbMix, b: AmbMix): AmbMix {
+  const out = {} as Record<string, number>;
+  for (const key of MIX_KEYS) out[key] = Math.max(a[key] ?? 0, b[key] ?? 0);
+  return out as unknown as AmbMix;
+}
+export function blendMix(a: AmbMix, b: AmbMix, k: number): AmbMix {
+  const out = {} as Record<string, number>;
+  for (const key of MIX_KEYS) out[key] = (a[key] ?? 0) * (1 - k) + (b[key] ?? 0) * k;
+  return out as unknown as AmbMix;
+}
+
 export class Ambience {
   /** aktuelle Farbe der Dunkelheit (weich überblendet) */
   private dark: RGB = [...DARK_BASE];
@@ -140,18 +179,24 @@ export class Ambience {
       target = mix(DARK_BASE, rgb(cave.tint), 0.16);
       ta = 0.42;
     } else { target = DARK_BASE; ta = 0.4; }
+    const tl = g.camY > GROUND_Y + 30 ? traumLicht(g) : undefined;
+    if (tl) target = mix(target, tl.dunkel, 0.8);
     const k = 1 - Math.exp(-dt * 0.8);
     this.dark = mix(this.dark, target, k);
     this.darkA += (ta - this.darkA) * k;
     this.soundT -= dt;
     if (this.soundT <= 0) {
       this.soundT = 0.25;
-      sound()?.setAmbience(this.soundMix(cave), 0.25);
+      sound()?.setAmbience(this.placeMix(this.soundMix(cave), 0.25), 0.25);
       const f = g.field, cy = Math.max(0, Math.min(f.rows - 1, Math.floor(g.camY / BLOCK)));
       music()?.setMusicMood({
         place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
-        night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
+        night: 1 - this.day, dusk: this.dusk, weather: g.winter.on && g.weather.id === 'klar' ? 'schnee' : g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
         fest: !!g.village?.life.fest,
+        hall: g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY),
+        park: g.parkOpen,
+        welt: weltArt(g.s)?.id,
+        winter: g.winter.on,
       });
     }
   }
@@ -166,7 +211,7 @@ export class Ambience {
     // Feuer: nächste Fackel/Lagerfeuer in Bildmitte
     let fire = 0;
     const cx = g.camX, cy = g.camY;
-    for (const [x, y] of g.torchSpots()) { const d = Math.hypot(x - cx, y - cy); if (d < 160) fire = Math.max(fire, 1 - d / 160); }
+    for (const [x, y] of g.shownTorches()) { const d = Math.hypot(x - cx, y - cy); if (d < 160) fire = Math.max(fire, 1 - d / 160); }
     for (const p of g.envProps) if (p.kind === 'campfire') { const d = Math.hypot(p.x - cx, GROUND_Y - cy); if (d < 220) fire = Math.max(fire, 1 - d / 220); }
     const deep = cave ? f.rowDepth(Math.max(0, Math.min(f.rows - 1, Math.floor(cy / BLOCK)))) : 0;
     const lava = cave && (cave.particle === 'ember' || cave.amb.includes('bubble') || cave.rock === 'magma') ? 1 : 0;
@@ -192,6 +237,38 @@ export class Ambience {
     };
   }
 
+  /** Runde 27: weicher Übergang 0..1 in die eigene Umgebung von Spielstube und Tiergarten-Gebiet. */
+  private hallK = 0;
+  private parkK = 0;
+  private weltK = 0;
+  private weltId = '';
+  private winterK = 0;
+  /** Eigene Klänge für Spielstube (Kaminknistern, Gemurmel) und Tiergarten-Gebiet (Nacht: Grillen, Wasser, Eule, Frösche), weich überblendet. */
+  private placeMix(base: AmbMix, dt: number): AmbMix {
+    const g = this.g;
+    const inHall = g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY) ? 1 : 0;
+    const inPark = g.parkOpen ? 1 : 0;
+    const step = (k: number, t: number) => k + Math.max(-1, Math.min(1, t - k)) * Math.min(1, Math.max(0, dt) * PLACE_FADE);
+    this.hallK = step(this.hallK, inHall); this.parkK = step(this.parkK, inPark);
+    let m: AmbMix = base;
+    // Runde 48: Welt-Klang unter der Erde, Winterfest-Schellen oben (beides weich ein- und ausgeblendet)
+    const welt = weltArt(g.s)?.id ?? '';
+    const under = g.camY >= 4 ? 1 : 0;
+    this.weltK = step(this.weltK, welt && WELT_MIX[welt] ? under : 0);
+    if (welt) this.weltId = welt;
+    const wm = WELT_MIX[this.weltId];
+    if (wm && this.weltK > 0.001) {
+      const add = { ...AMB_ZERO, ...wm } as AmbMix;
+      if (this.weltId === 'tuerkis') add.water = Math.min(1.4, (add.water ?? 0) + g.regel.flutQ * 0.9);
+      m = blendMix(m, maxMix(m, add), this.weltK * WELT_AMB);
+    }
+    this.winterK = step(this.winterK, g.winter.on && !under ? 1 : 0);
+    if (this.winterK > 0.001) m = { ...m, jingle: Math.max(m.jingle ?? 0, WINTER_JINGLE * this.winterK) };
+    if (this.hallK > 0.001) m = blendMix(m, HALL_MIX, this.hallK);
+    if (this.parkK > 0.001) m = blendMix(m, PARK_MIX, this.parkK);
+    return m;
+  }
+
   /** Runde 16: 1 = Kamera direkt am Gebäude, 0 = weiter weg als `range` oder nicht gebaut. */
   private nearProp(kind: string, range: number): number {
     const g = this.g;
@@ -207,7 +284,7 @@ export class Ambience {
     const g = this.g, f = g.field, v = g.view, t = g.time;
     if (v.y0 > 40 || v.y1 < GROUND_Y - 40) return;
     const S0 = f.shaftX0, S1 = f.shaftX1;
-    const gr = g.surface?.biome.grass ?? ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
+    const gr = g.surface ? g.weltOben.grass(g.surface.biome.grass) : ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
     // Runde 14 (Leistung): Gras, Wurzeln und Steinchen stehen still, darum in Kacheln zwischengespeichert
     this.edgeCache.draw(ctx, v.x0, v.x1, `${S0}|${S1}|${f.left}|${f.width}|${gr.join()}`, (c, xa, xb) => this.paintEdge(c, xa, xb, gr));
     // Lichterkette erst ab Oberwelt-Stufe 1 (Runde 10: die Lichtung startet schlicht)
@@ -260,18 +337,15 @@ export class Ambience {
     }
   }
 
-  /** Lichterkette über dem Schacht-Eingang: zwei Pfosten, durchhängende Schnur, warme Birnchen. */
-  private renderStringLights(ctx: CanvasRenderingContext2D, t: number) {
-    const f = this.g.field;
-    const a = f.shaftX0 - 10, b = f.shaftX1 + 10, top = GROUND_Y - 26;
-    // Pfosten
+  private slCanvas: HTMLCanvasElement | null = null;
+  private slKey = '';
+  private paintStringBase(ctx: CanvasRenderingContext2D, a: number, b: number, top: number) {
     for (const x of [a, b]) {
       ctx.fillStyle = '#3a2630'; ctx.fillRect(x - 1, top, 2, 26);
       ctx.fillStyle = '#5a3c40'; ctx.fillRect(x - 1, top, 1, 26);
       ctx.fillStyle = '#2a1a24'; ctx.fillRect(x - 2, top - 1, 4, 2);
     }
-    const n = 9, sag = 7;
-    const night = 1 - this.day * 0.7;
+    const sag = 7;
     ctx.fillStyle = 'rgba(40,26,40,0.9)';
     let px = a, py = top + 1;
     for (let i = 1; i <= 24; i++) {
@@ -280,6 +354,25 @@ export class Ambience {
       for (let s = 0; s < steps; s++) ctx.fillRect(Math.round(px + (x - px) * s / steps), Math.round(py + (y - py) * s / steps), 1, 1);
       px = x; py = y;
     }
+  }
+  /** Lichterkette über dem Schacht-Eingang: zwei Pfosten, durchhängende Schnur, warme Birnchen. */
+  private renderStringLights(ctx: CanvasRenderingContext2D, t: number) {
+    const f = this.g.field;
+    const a = f.shaftX0 - 10, b = f.shaftX1 + 10, top = GROUND_Y - 26;
+    // Pfosten und Schnur stehen still: einmal in eine kleine Leinwand malen
+    const key = `${a}|${b}`;
+    if (this.slKey !== key && typeof document !== 'undefined') {
+      const cv = document.createElement('canvas');
+      cv.width = b - a + 6; cv.height = 30;
+      const c2 = cv.getContext('2d')!;
+      c2.translate(2 - a, 2 - top);
+      this.paintStringBase(c2, a, b, top);
+      this.slCanvas = cv; this.slKey = key;
+    }
+    if (this.slCanvas && this.slKey === key) ctx.drawImage(this.slCanvas, a - 2, top - 2);
+    else this.paintStringBase(ctx, a, b, top);
+    const n = 9, sag = 7;
+    const night = 1 - this.day * 0.7;
     const cols = ['255,200,110', '255,150,90', '255,224,150', '255,170,200', '190,230,150'];
     for (let i = 1; i < n; i++) {
       const u = i / n, x = Math.round(a + (b - a) * u), y = Math.round(top + 2 + Math.sin(u * Math.PI) * sag);
@@ -315,7 +408,7 @@ export class Ambience {
       const depth = f.rowDepth(y) * 1000 + f.layer * 37;
       for (let x = c0; x <= c1; x++) {
         const kind = restAt(x, y, depth + y, free, f.rows);
-        if (!kind) continue;
+        if (!kind || this.g.rockscape?.sceneNear(x, y, 1)) continue;
         const def = REST_KINDS.find(k => k.id === kind)!;
         const L = f.left + x * BLOCK, T = y * BLOCK;
         const ox = 3 + Math.floor(h3(x, y, 3) * 10);
@@ -326,7 +419,7 @@ export class Ambience {
         if (def.light) {
           const ly = def.hang ? T + 9 : T + BLOCK - 5;
           this.rest.push({ x: L + ox, y: ly, kind, light: def.light });
-          this.lights.push([L + ox, ly, def.light * 1.6]);
+          this.lights.push([L + ox, ly, def.light * (g.calm ? 1.2 : 1.6)]);
           glowPx(ctx, L + ox, ly, def.light * 0.45, kind === 'firefly_jar' ? 'moss' : kind === 'mushroom_lamp' ? 'cool' : 'warm', 0.3); // Runde 12: kleine Lichtinsel
         }
       }
@@ -343,8 +436,20 @@ export class Ambience {
       ctx.fillStyle = '#8a5e3e'; ctx.fillRect(x, y, w, 1);
       ctx.fillStyle = '#4a2e22'; ctx.fillRect(x, y + 7, w, 1);
     }
+    const tx = x + Math.round((w - (s.length * 4 - 1)) / 2);
+    // Ziffern einmal je Text als kleines Bild (statt bis zu 40 Pixel je Schild und Bild)
+    let im = this.signText.get(s);
+    if (im === undefined && typeof document !== 'undefined') {
+      const cv = document.createElement('canvas');
+      cv.width = s.length * 4; cv.height = 8;
+      this.paintSignText(cv.getContext('2d')!, s, 0, 0);
+      this.signText.set(s, im = cv);
+    }
+    if (im) ctx.drawImage(im, tx, y); else this.paintSignText(ctx, s, tx, y);
+  }
+  private signText = new Map<string, HTMLCanvasElement>();
+  private paintSignText(ctx: CanvasRenderingContext2D, s: string, cx: number, y: number) {
     ctx.fillStyle = '#f3dcb0';
-    let cx = x + Math.round((w - (s.length * 4 - 1)) / 2);
     for (const ch of s) {
       if (ch === 'm') { ctx.fillRect(cx, y + 3, 3, 1); ctx.fillRect(cx, y + 4, 1, 2); ctx.fillRect(cx + 1, y + 4, 1, 1); ctx.fillRect(cx + 2, y + 4, 1, 2); }
       else {
@@ -430,11 +535,17 @@ export class Ambience {
     this.renderRays(d, t);
     // Runde 16: Lichter der fernen Kulisse und warmes Licht an der Kern-Naht
     g.deepVista.light(d);
+    g.klang.light(d); // Runde 49
+    g.geode.light(d);
+    g.ding.light(d);
+    g.gaeste.light(d);
+    g.klopf.light(d);
+    traumSchein(d, g);
     // Fackeln: warmer Schein, Kern flackert
-    for (const [x, y] of g.torchSpots()) {
-      if (!vis(x, y, 60)) continue;
+    for (const [x, y] of g.shownTorches()) {
+      if (!vis(x, y, 60) || g.intro?.hidesTorch(x, y)) continue;
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
-      glow(d, x, y - 4, 52 + fl * 4, WARM, 0.22);
+      glow(d, x, y - 4, (g.calm ? 40 : 52) + fl * 4, WARM, g.calm ? 0.17 : 0.22); // Runde 22: ruhige Tiefe, kleinerer Hof
       glow(d, x, y - 5, 14 + fl * 2, WARM_CORE, 0.35);
       // Runde 12: Lichtkegel nach unten mit Staub darin (Fackeln am Feldrand und an Gangwänden)
       if (y > GROUND_Y + 30) {
@@ -442,6 +553,7 @@ export class Ambience {
         if (!lean) this.coneDust(d, x, y - 2, 46, 64, 7, t);
       } else if (!lean) this.motes(d, x, y - 6, 22, 3, t);
     }
+    g.winter.light(d, night, vis); // Runde 45
     // Dorf: Lampen, Lagerfeuer, Schmiede, Fenster
     for (const p of g.envProps) {
       if (!vis(p.x, GROUND_Y, 90)) continue;
@@ -449,27 +561,48 @@ export class Ambience {
       if (p.kind === 'campfire') {
         glow(d, p.x, GROUND_Y - 6, 80 + fl * 6, WARM, 0.26);
         glow(d, p.x, GROUND_Y - 5, 22 + fl * 3, WARM_CORE, 0.4);
+        if (night > 0.2) this.groundPool(d, p.x, 46 + fl * 3, WARM, 0.22 * night); // Runde 28: Feuerschein auf dem Platz
         if (!lean) this.motes(d, p.x, GROUND_Y - 14, 30, 5, t);
-      } else if (p.kind === 'lamp') glow(d, p.x, GROUND_Y - 22, 40 + fl * 2, WARM, 0.12 + 0.18 * night);
+      } else if (p.kind === 'lamp') {
+        glow(d, p.x, GROUND_Y - 22, 40 + fl * 2, WARM, 0.12 + 0.18 * night);
+        // Runde 28: abends fällt ein weicher Lichtkegel auf den Weg und bildet eine warme Pfütze am Boden
+        if (night > 0.2) {
+          glowCone(d, p.x, GROUND_Y - 21, 26, 21, WARM, 0.16 * night);
+          this.groundPool(d, p.x, 22, WARM_CORE, 0.2 * night);
+        }
+      }
       else if (p.kind === 'smithy') glow(d, p.x + 8, GROUND_Y - 9, 30 + fl * 3, '255,120,60', 0.25);
+      // Runde 29: Gebäude mit Funktion werfen abends warmes Licht vor die Tür
+      if (night > 0.25 && FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten' && p.kind !== 'campfire') this.groundPool(d, p.x, Math.max(18, p.w * 0.55), WINDOW, 0.16 * night);
     }
     for (const h of g.houses) if (h.used > 0 && vis(h.x, GROUND_Y, 40)) glow(d, h.x - 6, GROUND_Y - 14, 20, WINDOW, (0.12 + 0.28 * night) * (0.9 + 0.1 * Math.sin(t * 2 + h.x)));
     for (const [x, y, r] of g.village.lights()) if (vis(x, GROUND_Y + y, r)) glow(d, x, GROUND_Y + y, r * 0.9, WARM, 0.08 + 0.14 * night);
     for (const [x, y, r] of this.lights) if (vis(x, y, r) && !g.fogAt(x, y)) glow(d, x, y, r * 0.7, WARM, 0.18);
     // Höhlen-Deko, Glühwürmchen, Lava: in ihrer eigenen Farbe
-    const cl = g.scenery.colLights, step = lean ? 3 : cl.length > 120 ? 2 : 1;
-    for (let i = 0; i < cl.length; i += step) { const [x, y, c, r] = cl[i]; if (vis(x, y, r * 3) && !g.fogAt(x, y)) glow(d, x, y, r * 3, c, 0.14); }
+    // Runde 49: immer alle Lichter. Vorher bei vielen nur jedes zweite oder dritte, beim Scrollen wechselte dann, welche an waren
+    const onGpu = glowSink.ctx === d && !!glowSink.list;
+    const near = g.scenery.colLights.filter(([x, y, , r]) => vis(x, y, r * 3) && !g.fogAt(x, y));
+    glowMany(d, near, 0.14, 3);
     // Laternen der Krümel unter Tage: kleine warme Kreise
     if (!lean) {
       let n = 0;
       for (const k of g.krumel) {
         if (k.y < 2 || !vis(k.x, k.y, 16)) continue;
-        if (n++ > 70) break;
+        if (n++ > (onGpu ? 240 : 70)) break;
         glow(d, k.x, k.y - 4, 16, WARM, 0.09);
       }
     }
     // Mond
     for (const [x, y, r, a] of g.sky.lights) if (vis(x, y, r)) glow(d, x, y, r * 0.8, night > 0.5 ? MOON : '255,220,160', 0.06 * a);
+  }
+
+  /** Runde 28: flache, weiche Lichtpfütze auf dem Dorfboden (Ellipse, 1/4 so hoch wie breit). */
+  private groundPool(d: CanvasRenderingContext2D, x: number, r: number, rgb: string, a: number) {
+    d.save();
+    d.translate(x, GROUND_Y);
+    d.scale(1, 0.25);
+    glow(d, 0, 0, r, rgb, a);
+    d.restore();
   }
 
   /** Runde 12: Staub im Lichtkegel einer Fackel, sinkt langsam und taumelt (feste Bahnen, keine Partikel-Objekte). */
@@ -502,6 +635,9 @@ export class Ambience {
     }
   }
 
+  private rayField: unknown = null;
+  private rayBot = 0;
+  private rayT = 0;
   /** Lichtstrahlen von oben durch den Schacht-Eingang ins Feld (Tag: golden, Nacht: kühl und schwach). */
   private renderRays(d: CanvasRenderingContext2D, t: number) {
     const g = this.g, f = g.field, v = g.view;
@@ -511,8 +647,16 @@ export class Ambience {
     if (str < 0.005) return;
     const col = mix(mix([150, 170, 255], [255, 226, 160], day), [255, 160, 120], dusk * 0.8);
     const c = `${Math.round(col[0])},${Math.round(col[1])},${Math.round(col[2])}`;
-    const S0 = f.shaftX0, S1 = f.shaftX1, top = GROUND_Y - 30, bot = Math.min(f.height, BLOCK * 14);
+    const S0 = f.shaftX0, S1 = f.shaftX1, top = GROUND_Y - 30;
     const slant = 0.22; // Strahlen fallen leicht schräg
+    // Runde 52: nur so tief, wie der Schacht aufgedeckt ist (sonst lagen schräge Bänder auf dem dunklen Nebel); wächst weich mit
+    const end = Math.min(f.height, BLOCK * 14);
+    let goal = BLOCK;
+    while (goal < end && !g.fogAt((S0 + S1) / 2 + (goal - top) * slant, goal)) goal += BLOCK;
+    goal = Math.min(goal, end);
+    if (this.rayField !== f) { this.rayField = f; this.rayBot = goal; } else this.rayBot += (goal - this.rayBot) * Math.min(1, Math.abs(t - this.rayT) * 1.5);
+    this.rayT = t;
+    const bot = this.rayBot;
     for (let k = 0; k < 3; k++) {
       const u0 = (k + 0.15) / 3, u1 = (k + 0.7) / 3;
       const a = str * (0.6 + 0.4 * Math.sin(t * 0.4 + k * 2.2));

@@ -15,8 +15,9 @@ export interface LookState {
   back: string;      // 0.10.x: Kartenrücken ('none' = normal)
   glow: string;      // 0.10.x: Krümel-Glanz ('none' = keiner)
   chests: number;    // 0.10.x: geöffnete Gem-Truhen (nur Statistik)
+  gifts?: number;    // Runde 49: genommene Erfolgs-Geschenke
 }
-export const newLook = (): LookState => ({ owned: [], skin: 'none', skinAll: false, theme: 'standard', title: '', trail: 'none', back: 'none', glow: 'none', chests: 0 });
+export const newLook = (): LookState => ({ owned: [], skin: 'none', skinAll: false, theme: 'standard', title: '', trail: 'none', back: 'none', glow: 'none', chests: 0, gifts: 0 });
 
 export interface SkinDef { id: string; name: string; cost: number; desc: string; tint?: string; tints?: string[] }
 export interface ThemeDef { id: string; name: string; cost: number; desc: string; vars: Record<string, string>; chest?: boolean }
@@ -117,11 +118,11 @@ export const GLOWS: GlowDef[] = [
   { id: 'irrlicht', name: 'Irrlicht', cost: Infinity, desc: 'Blaue Flämmchen, nur aus der Truhe', colors: ['#5ae0ff', '#a0f0ff', '#6a7aff'], rate: 0.6, rise: true, chest: true },
 ];
 
-/** Runde 8: Titel, die man nur verdienen kann (Lauf-Herausforderungen, Tagesaufgaben). Nicht im Gem-Laden kaufbar. */
+/** Runde 8: Titel, die man nur verdienen kann (schwere Lauf-Themen, Dorfkisten). Nicht im Gem-Laden kaufbar. */
 export const EARN_TITLES: TitleDef[] = [
-  { id: 'mutprobe', name: 'Mutprobe', cost: Infinity, color: '#7dffd0', earn: 'Schaffe die erste Stufe einer Lauf-Herausforderung' },
-  { id: 'regelbrecher', name: 'Regelbrecher', cost: Infinity, color: '#ff8a4a', earn: 'Schaffe alle Lauf-Herausforderungen bis Stufe 3' },
-  { id: 'fleissbiene', name: 'Fleißbiene', cost: Infinity, color: '#ffe066', earn: 'Schaffe an 7 Tagen alle Tagesaufgaben (keine Serie nötig)' },
+  { id: 'mutprobe', name: 'Mutprobe', cost: Infinity, color: '#7dffd0', earn: 'Schaffe die erste Stufe eines schweren Lauf-Themas' },
+  { id: 'regelbrecher', name: 'Regelbrecher', cost: Infinity, color: '#ff8a4a', earn: 'Schaffe alle schweren Lauf-Themen bis Stufe 3' },
+  { id: 'fleissbiene', name: 'Fleißbiene', cost: Infinity, color: '#ffe066', earn: 'Öffne an 7 Tagen eine Dorfkiste (keine Serie nötig)' },
   // Runde 14: Denkmäler (Meister-Rang, data/denkmal.ts)
   { id: 'denkmalbauer', name: 'Denkmalbauer', cost: Infinity, color: '#d08a50', earn: 'Erreiche 10 Denkmal-Stufen' },
   { id: 'hueter', name: 'Hüter der Tiefe', cost: Infinity, color: '#7af0e0', earn: 'Erreiche 26 Denkmal-Stufen' },
@@ -234,6 +235,7 @@ export function loadLook(raw: unknown): LookState {
     back: typeof r.back === 'string' && BACK_BY_ID[r.back] ? r.back : 'none',
     glow: typeof r.glow === 'string' && GLOW_BY_ID[r.glow] ? r.glow : 'none',
     chests: Math.max(0, Number(r.chests) || 0),
+    gifts: Math.max(0, Math.floor(Number(r.gifts) || 0)),
   };
   return look;
 }

@@ -52,7 +52,7 @@ def _runs(f, y):
 
 def _main_color(f):
     cnt = {}
-    for y in range(f.height):
+    for y in range(f.height // 2, f.height):  # Runde 30: nur unten zaehlen (5 Koerper-Toene, Hut/Kappe oben)
         for x in range(f.width):
             p = f.getpixel((x, y))
             if p[3] == 255 and p != rgba(K):
@@ -92,16 +92,17 @@ def add_feet(f, fill, step=0, mw=4):
             if e - s + 1 >= mw:
                 s0, e0 = min(s0, s), max(e0, e)
     cx = (s0 + e0) / 2
-    half = max(2, round((e0 - s0 + 1) * .24))
+    half = max(3 if e0 - s0 >= 8 else 2, round((e0 - s0 + 1) * .24))  # Runde 30: runde Körper sind unten schmaler, Füße nie zusammenkleben
     y0 = min(b + 1, H - 2)
     sole = _darken(fill, .55)
     for side, off in ((-1, -step), (1, step)):
         fx = round(cx + side * half) + off
         xs = [fx - 1, fx, fx + 1]
         # Schuh: Fuellung, Spitze nach rechts (Blickrichtung), Sohle darunter wenn Platz
+        shine = tuple(min(255, int(c + (255 - c) * .22)) for c in fill[:3]) + (255,)
         for x in xs:
             if 0 <= x < W:
-                out.putpixel((x, y0), fill)
+                out.putpixel((x, y0), shine if x == xs[0] else fill)  # Runde 30: Glanz oben an der Ferse
         if 0 <= xs[-1] + 1 < W and out.getpixel((xs[-1] + 1, y0))[3] == 0:
             out.putpixel((xs[-1] + 1, y0), rgba(K))
         if 0 <= xs[0] - 1 < W and out.getpixel((xs[0] - 1, y0))[3] == 0:
@@ -109,7 +110,7 @@ def add_feet(f, fill, step=0, mw=4):
         if y0 + 1 < H:
             for x in xs + [xs[-1] + 1]:
                 if 0 <= x < W:
-                    out.putpixel((x, y0 + 1), sole if x != xs[-1] + 1 else rgba(K))
+                    out.putpixel((x, y0 + 1), sole if xs[0] < x <= xs[-1] else rgba(K))  # runde Ferse
         else:
             # am Bildrand: Sohle dunkler einfaerben, damit der Schuh Form hat
             if 0 <= xs[0] < W:

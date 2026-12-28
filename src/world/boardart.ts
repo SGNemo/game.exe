@@ -14,7 +14,7 @@ export const FRAME_PAD = 12;
 /** Neon-Farben der Fächer nach Multiplikator: <1, ≥1, ≥3, ≥10. */
 export const BIN_NEON = ['#8c5ae6', '#ff5ad8', '#5adcff', '#ffd25a'] as const;
 export function binNeon(m: number): number { return m >= 10 ? 3 : m >= 3 ? 2 : m >= 1 ? 1 : 0; }
-const FLASH_HOT = 4, FLASH_WHITE = 5;
+const FLASH_HOT = 4; // 5 = Weiß-Blitz, seit Runde 27 nicht mehr benutzt
 const GRAD_COLORS = [...BIN_NEON, '#ffdc78', '#ffffff'];
 
 export class BoardArt {
@@ -256,7 +256,7 @@ export class BoardArt {
       const a = g.binFlash[k] || 0;
       if (a > (this.lastFlash[k] ?? 0) + 0.3 && FX.level !== 'low' && this.sparks.length < 160) {
         const x0 = L + k * bw, ni = binNeon(g.binMult(k));
-        const n = FX.level === 'high' ? 7 : 4;
+        const n = FX.level === 'high' ? 3 : 2; // Runde 27: wenige Funken
         for (let j = 0; j < n; j++) this.sparks.push({ x: x0 + 2 + Math.random() * (bw - 4), y: top + 2, vx: (Math.random() - 0.5) * 18, vy: -30 - Math.random() * 40, life: 0.6 + Math.random() * 0.5, col: j % 3 ? BIN_NEON[ni] : '#fff4b8' });
       }
       this.lastFlash[k] = a;
@@ -270,27 +270,23 @@ export class BoardArt {
       const a = g.binFlash[k] || 0;
       ctx.fillStyle = hot ? '#2c1a44' : '#140c22';
       ctx.fillRect(x0 + 1, top, bw - 2, BIN_H);
-      const pulse = Math.min(1, 0.55 + 0.25 * Math.sin(t * 2 + k * 0.7) + 0.4 * a);
+      const pulse = Math.min(1, 0.45 + 0.08 * Math.sin(t * 1.2 + k * 0.7) + 0.3 * a); // Runde 27: ruhiger
       // Boden-Leiste und Glimmen von unten
       ctx.fillStyle = neon;
       ctx.globalAlpha = pulse;
       ctx.fillRect(x0 + 2, top + BIN_H - 2, bw - 4, 2);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.4 * pulse;
+      ctx.globalAlpha = 0.3 * pulse;
       ctx.drawImage(this.grad(ni), x0 + 1, top, bw - 2, BIN_H);
       if (a > 0) {
         // Treffer: Fach füllt sich mit seiner Farbe, Lichtsäule nach oben, heller Rand
-        ctx.globalAlpha = 0.5 * a;
+        // Runde 27 (keine grellen Blitze): Fach glimmt in seiner Farbe auf, kurze weiche Säule, Rand in Fach-Farbe
+        ctx.globalAlpha = 0.22 * a;
         ctx.fillRect(x0 + 1, top, bw - 2, BIN_H);
-        const beam = 44 * a;
-        ctx.globalAlpha = 0.85 * a;
+        const beam = 22 * a;
+        ctx.globalAlpha = 0.35 * a;
         ctx.drawImage(this.grad(hot ? FLASH_HOT : ni), x0 + 1, top - beam, bw - 2, beam);
-        if (a > 0.5) {
-          ctx.globalAlpha = (a - 0.5) * 1.6;
-          ctx.drawImage(this.grad(FLASH_WHITE), x0 + 1, top, bw - 2, BIN_H);
-        }
-        ctx.globalAlpha = a;
-        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.45 * a;
         ctx.fillRect(x0 + 1, top, bw - 2, 1);
         ctx.fillRect(x0 + 1, top, 1, BIN_H);
         ctx.fillRect(x0 + bw - 2, top, 1, BIN_H);
@@ -299,12 +295,16 @@ export class BoardArt {
       ctx.globalAlpha = 1;
       // Runde 13: Messing-Kante oben am Fach und dunkles Schildchen hinter der Zahl
       ctx.fillStyle = '#6e4420'; ctx.fillRect(x0 + 1, top, bw - 2, 2);
-      ctx.fillStyle = a > 0.4 ? '#fff3a8' : '#d08a2a'; ctx.fillRect(x0 + 1, top, bw - 2, 1);
+      ctx.fillStyle = a > 0.4 ? '#e8b050' : '#d08a2a'; ctx.fillRect(x0 + 1, top, bw - 2, 1);
       const up = Math.round(3 * a);
-      ctx.fillStyle = 'rgba(10,6,18,0.55)';
-      ctx.fillRect(x0 + 3, top + (star ? 8 : 13) - up - 4, bw - 6, 8);
-      ctx.fillStyle = a > 0.5 ? '#ffffff' : g.px.isHot(k) ? '#ffb36a' : hot ? '#ffe08a' : m >= 1 ? neon : '#9c94b2';
-      ctx.fillText('×' + fmt(m), x0 + bw / 2, top + (star ? 8 : 13) - up);
+      // Runde 31 (Bewertung: Fach-Zahlen winzig): kurze Zahl, so groß wie das Fach erlaubt, dunkles Schild
+      const label = binLabel(m), ly = top + (star ? 8 : 13) - up;
+      const fs = binFont(ctx, label, bw - 5);
+      ctx.font = `${fs}px Silkscreen, monospace`;
+      ctx.fillStyle = 'rgba(10,6,18,0.7)';
+      ctx.fillRect(x0 + 2, ly - Math.ceil(fs / 2) - 1, bw - 4, fs + 2);
+      ctx.fillStyle = a > 0.5 ? '#ffe9b8' : g.px.isHot(k) ? '#ffb36a' : hot ? '#ffe08a' : m >= 1 ? neon : '#9c94b2';
+      ctx.fillText(label, x0 + bw / 2, ly);
       if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + bw / 2, top + 19);
     }
     // Trennwände (eine mehr als Fächer)
@@ -346,6 +346,33 @@ export class BoardArt {
   private shadowBatch = new RectBatch();
 
   /** Trichter über dem Brett. Wird nach den Kugeln gezeichnet: sie fallen unten aus dem Auslauf. */
+  /** Einwurf-Schiene mit Schlitten (nur Optik; Lage aus `g.railX()`). */
+  renderRail(ctx: CanvasRenderingContext2D, t: number) {
+    const g = this.g;
+    const y = g.boardTop + 1;
+    const x0 = Math.round(g.boardLeft + 8), x1 = Math.round(g.boardRight - 8);
+    // Schiene: dunkle Eisenstange mit hellem Grat, Halter alle 32 px
+    ctx.fillStyle = '#1a1424'; ctx.fillRect(x0, y + 2, x1 - x0, 1);
+    ctx.fillStyle = '#5a5470'; ctx.fillRect(x0, y, x1 - x0, 2);
+    ctx.fillStyle = '#9c96b8'; ctx.fillRect(x0, y, x1 - x0, 1);
+    ctx.fillStyle = '#3a3050';
+    for (let x = x0; x <= x1; x += 32) ctx.fillRect(x, y - 4, 2, 4);
+    // Schlitten: Holzkasten mit Messingkante, Rädern und leuchtendem Auslauf
+    const cx = Math.round(g.railX());
+    ctx.fillStyle = '#24180e'; ctx.fillRect(cx - 10, y - 10, 20, 9);
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 9, y - 9, 18, 7);
+    ctx.fillStyle = '#e0a84a'; ctx.fillRect(cx - 9, y - 9, 18, 1);
+    ctx.fillStyle = '#5e3c1c'; ctx.fillRect(cx - 1, y - 8, 2, 6);
+    ctx.fillStyle = '#16121e'; ctx.fillRect(cx - 7, y - 2, 4, 4); ctx.fillRect(cx + 3, y - 2, 4, 4);
+    ctx.fillStyle = '#8e88a8'; ctx.fillRect(cx - 6, y - 1, 2, 2); ctx.fillRect(cx + 4, y - 1, 2, 2);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#ffd25a';
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 3);
+    ctx.fillRect(cx - 3, y + 3, 6, 3);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   renderFunnel(ctx: CanvasRenderingContext2D, t: number) {
     const g = this.g;
     const drop = g.dropping > 0;
@@ -372,4 +399,27 @@ export class BoardArt {
     ctx.fillStyle = drop ? '#ffe08a' : '#5c4f78';
     ctx.fillRect(-20, ty + 5, 40, 2);
   }
+}
+
+/** Runde 31: kurze Fach-Zahl („×16K“ statt „×16,2K“, „×1,1M“). */
+const BIN_SUF = ['', 'K', 'M', 'B', 'T', 'Q'];
+export function binLabel(m: number): string {
+  if (!isFinite(m)) return '×∞';
+  if (m < 1000) return '×' + fmt(m);
+  const tier = Math.min(BIN_SUF.length - 1, Math.floor(Math.log10(m) / 3));
+  const v = m / Math.pow(1000, tier), d = v < 10 ? 1 : 0, f = Math.pow(10, d);
+  return '×' + (Math.floor(v * f + 1e-9) / f).toString().replace('.', ',') + BIN_SUF[tier];
+}
+const binFontCache = new Map<string, number>();
+/** Größte Schrift (9 … 6 px), in der die Zahl ins Fach passt. */
+function binFont(ctx: CanvasRenderingContext2D, label: string, maxW: number): number {
+  const key = label + '|' + Math.round(maxW);
+  let fs = binFontCache.get(key);
+  if (fs === undefined) {
+    fs = 6;
+    for (const s of [9, 8, 7]) { ctx.font = `${s}px Silkscreen, monospace`; if (ctx.measureText(label).width <= maxW) { fs = s; break; } }
+    if (binFontCache.size > 500) binFontCache.clear();
+    binFontCache.set(key, fs);
+  }
+  return fs;
 }

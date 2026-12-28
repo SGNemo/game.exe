@@ -341,3 +341,53 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 | Sheet | Größe | Inhalt |
 |---|---|---|
 | `gluecksrad` | 56×56 | `stand` (4, 3 fps): Stand mit goldenem Lämpchen-Ring (reihum sanft heller), Wimpel-Kette, Pult, Zirkus-Bühne. Das Rad (Radius 15, Mitte x 28 / y 22) und den Zeiger malt das Spiel Pixel für Pixel (`src/world/wheel.ts`) |
+
+## Runde 45 Winterfest (`tools/sprites_winterfest.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `winter` | 16×16 | Varianten (fps 0, Boden unten): `orn_0`–`orn_11` Anhänger, `gift_0`–`3`, Mützen `hat_0`–`3` (Krümel) und `cap_0`–`3` (Bewohner), `wreath`, `bow`, `star`/`star_dim`, `drift_0`–`2`, `cane` |
+| `winter_moment` | 28×28 | Runde 49: `sack`, `kiste` (Raketen), `lok`, `wagen_0/1`, `schwein` |
+| `winter_tree` | 64×80 | `tree`: Winterfest-Baum mit Goldketten |
+| `winter_stand` | 44×32 | `stand`: Punsch-Bude |
+
+## Runde 47 (`tools/sprites_statue47.py`, `sprites_halle47.py`, `sprites_automat47.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `kstatue` | 48×56 | Krümel-Denkmal mit Sockel: `stone`, `bronze`, `gold` (Boden unten) |
+| `slot_gross` | 64×80 | großer Automat: `idle`, `spin`, `frei`, `win` |
+| `slot_hebel` | 12×56 | Hebel dazu: `oben`, `unten` |
+
+Neu gemalt mit gleichen Namen: `fame_statue`, `ruhmeshalle`, `fame_wing`, `slot_machine`, `slot_reel4`.
+
+`stube` (Runde 47, `tools/sprites_stube47.py`): Bude, Lampe, Pflanze, Regal und Plakate mit gleichen Namen neu gemalt.
+
+`los_papier`, `los_treffer`, `scratch_cover` (Runde 47, `tools/sprites_los47.py`): Rubbellos neu gemalt.
+
+## Runde 48 (`tools/sprites_tiergarten48.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `park` | 72×60 | Tiergarten-Gebiet: `barn` (Stall), `gate` (Torbogen, Schrift setzt das Spiel) |
+| `park_small` | 28×16 | `fence` (24 breit, kachelbar), `bed_0..2`, `bowls`, `sack` |
+
+Neu gemalt mit gleichen Namen: `zoo_deco`, `cage`.
+
+Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein Wurm/Krabbe) und `tools/sprites_mine48.py` (`cave_tree`, `rescue`, `expedition2`, `grave`, `grave_fresh`, `friedhof_props` Laterne, `monster_nest`, `trap`): gleiche Namen und Größen, neu gemalt.
+
+`wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
+
+`ortding` (Runde 51, `tools/sprites_ortding51.py`, 32×32): das eigene Ding jeder Gegend der Stollenkarte: Goldkäfer (sitzend, fliegend), Gelege, Sporenpilz, Runenstein, Pulverfass, Kristallblume, Teekessel (leer, voll), Runen-Truhe.
+
+`klangstein`, `klang_icon` (Runde 49, `tools/sprites_mitte49.py`): vier Klangsteine 16×24 (`idle0..3`, `ring0..3` beim Herzschlag, Boden unten) und das Bild für den Knopf.
+
+`geode` (Runde 49, `tools/sprites_geode49.py`): Riesen-Geode 144×112 (9×7 Blöcke), je Art `zu_<art>` (3 Bilder: heile, rissig, fast offen) und `auf_<art>`. `geode_kristall`: Kristalle 22×30 (`<art>0..2`, `<art>_herz`, Boden unten). Arten citrin, tuerkis, amethyst, rosen.
+
+Runde 49: `tools/sprites_mine49.py` (`camp` ganz, `expedition` lift_cabin/lift_wheel, `build` trampoline, `block_kind` tresor, `story_chest`): gleiche Namen und Größen, neu gemalt.
+
+Runde 49: `tools/sprites_forscher49.py`: `forscher` (Forscherhaus, 104×60), `forscher_ding` (Kiste, goldene Kiste, Rucksack, 16×16), `reisekiste` (36×32, zu/auf), `reiseziel` (72×44, ein Bild je Ziel). `tools/sprites_skins49.py`: Körperfarben der Sheets `krumel_skin_*`.
+
+Runde 53: `tools/sprites_kleinkram53.py` (`cage` 18×18, `kwings` 28×14, `powerup` 18×18, `rope` 5×16, `bin_fire` 18×18, `animal` 32×36 aus `tier_<id>`): gleiche Namen, dunkler Rand, mehr Licht und Schatten.
+
+Runde 54: `tools/sprites_gaeste54.py`: `gast54` (32×32: Schatzkreuz, Fundkiste zu/auf, Knackkugel in 4 Stufen), `gast_icon` (26×26: Bilder für das Kernbruch-Fenster).

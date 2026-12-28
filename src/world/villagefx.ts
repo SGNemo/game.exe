@@ -8,10 +8,37 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { daylight, dayPhase } from './sky';
-import type { EnvProp } from './village';
+import { hash01, type EnvProp } from './village';
 
 const rnd = Math.random;
 const hash = (n: number) => { const x = Math.sin(n * 53.13 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+/** Runde 53b: Rauch als kleine Pixel-Wolken mit Licht oben links, Schatten unten rechts und dunklerem Rand (vorher flache Kästchen). */
+const PUFF_R = 6;
+const puffs = new Map<string, HTMLCanvasElement>();
+/** Ein Wölkchen mit Radius r. Höchstens 2 × 2 × PUFF_R Bilder, einmal gemalt und gemerkt. */
+function puffSprite(r: number, day: boolean, flip: boolean): HTMLCanvasElement {
+  const key = `${r}${day}${flip}`;
+  const old = puffs.get(key);
+  if (old) return old;
+  const c = document.createElement('canvas'), n = PUFF_R * 2 + 2;
+  c.width = c.height = n;
+  const x = c.getContext('2d')!;
+  const [rim, dark, mid, light] = day ? ['#6c6484', '#928aa8', '#b4adc4', '#d2ccda'] : ['#3a3150', '#544a6c', '#71668a', '#8d82a4'];
+  // drei Bäusche: ein großer und zwei kleine
+  const s = flip ? -1 : 1, B = [[0, 0, r * 0.78], [-s * r * 0.45, r * 0.25, r * 0.55], [s * r * 0.45, -r * 0.3, r * 0.52]];
+  const inside = (px: number, py: number) => B.some(([bx, by, br]) => (px - bx) ** 2 + (py - by) ** 2 <= br * br + 0.3);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const px = i - PUFF_R - 0.5, py = j - PUFF_R - 0.5;
+    if (!inside(px, py)) continue;
+    const edge = !inside(px + 1, py) || !inside(px, py + 1) || !inside(px - 1, py) || !inside(px, py - 1);
+    const l = -(px + py) / Math.max(1, r);
+    x.fillStyle = edge && r > 1 ? (l > 0.4 ? mid : rim) : l > 0.35 ? light : l > -0.35 ? mid : dark;
+    x.fillRect(i, j, 1, 1);
+  }
+  puffs.set(key, c);
+  return c;
+}
 
 type PK = 'smoke' | 'ember' | 'leaf' | 'petal';
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; k: PK; v: number; rest: number }
@@ -28,7 +55,7 @@ const BFLY = ['#ffd36a', '#ff9ad0', '#9fe8ff', '#ffffff'];
 
 /** Oberkante je Pixel-Spalte eines Sprites (für Schnee auf Dächern), einmal ausgemessen. */
 const profiles = new Map<string, number[] | null>();
-function topProfile(sheet: string, anim: string): number[] | null {
+export function topProfile(sheet: string, anim: string): number[] | null {
   const key = sheet + '/' + anim;
   if (profiles.has(key)) return profiles.get(key)!;
   let out: number[] | null = null;
@@ -50,6 +77,18 @@ function topProfile(sheet: string, anim: string): number[] | null {
   } catch { out = null; }
   profiles.set(key, out);
   return out;
+}
+
+/** Schneedecke entlang der Oberkante eines Bilds (linke obere Bild-Ecke = 0): nur dort, wo die Kante flach genug ist. */
+function capPath(prof: number[], thick: number): Path2D {
+  const p = new Path2D();
+  for (let i = 0; i < prof.length; i++) {
+    if (prof[i] < 0) continue;
+    const l = prof[i - 1] ?? prof[i], r = prof[i + 1] ?? prof[i];
+    if (Math.abs(l - prof[i]) > 2 && Math.abs(r - prof[i]) > 2) continue;
+    p.rect(i, prof[i], 1, thick);
+  }
+  return p;
 }
 
 export class VillageFx {
@@ -189,11 +228,11 @@ export class VillageFx {
     for (const p of this.parts) {
       if (p.k !== 'smoke' || p.x < v.x0 - 20 || p.x > v.x1 + 20) continue;
       const q = 1 - p.life / p.max, r = Math.round(1 + q * 4 + p.v);
-      const a = Math.min(1, (p.max - p.life) * 2) * (1 - q) * 0.4;
-      const c = day > 0.5 ? '200,196,214' : '120,110,140';
-      ctx.fillStyle = `rgba(${c},${a.toFixed(3)})`;
-      ctx.fillRect(Math.round(p.x - r), Math.round(p.y - r + 1), r * 2, r * 2 - 2);
-      ctx.fillRect(Math.round(p.x - r + 1), Math.round(p.y - r), r * 2 - 2, r * 2);
+      const a = Math.min(1, (p.max - p.life) * 2) * (1 - q) * 0.75;
+      const im = puffSprite(Math.min(PUFF_R, r), day > 0.5, p.v > 0.5);
+      ctx.globalAlpha = a;
+      ctx.drawImage(im, Math.round(p.x) - PUFF_R - 1, Math.round(p.y) - PUFF_R - 1);
+      ctx.globalAlpha = 1;
     }
     // Blätter und Blüten
     const leafSprite = hasAnim('weather', 'leaf_green');
@@ -264,40 +303,43 @@ export class VillageFx {
     }
   }
 
+  private capPaths = new Map<string, Path2D>();
   /** Schnee bleibt auf Dächern, Bäumen und Gebäuden liegen (an der echten Kante des Sprites ausgemessen). */
   private renderSnowCaps(ctx: CanvasRenderingContext2D) {
     const g = this.g, s = g.weather.snowCover;
     if (s < 0.05) return;
     const v = g.view;
     const thick = s > 0.6 ? 2 : 1;
-    ctx.fillStyle = `rgba(242,246,255,${Math.min(1, s * 1.3).toFixed(3)})`;
-    const cap = (prof: number[] | null, cx: number, top: number, w: number) => {
+    ctx.fillStyle = `rgba(214,222,246,${Math.min(1, s * 1.3).toFixed(3)})`;
+    // je Dach-Bild ein gemerkter Pfad (vorher ein Zeichen-Aufruf je Pixel-Spalte, rund 1.500 je Bild)
+    const cap = (id: string, prof: number[] | null, cx: number, top: number, w: number) => {
       if (!prof) return;
-      const left = Math.round(cx - w / 2);
-      for (let i = 0; i < prof.length; i++) {
-        if (prof[i] < 0) continue;
-        // nur dort, wo die Kante flach genug ist, damit Schnee liegen bleibt
-        const l = prof[i - 1] ?? prof[i], r = prof[i + 1] ?? prof[i];
-        if (Math.abs(l - prof[i]) > 2 && Math.abs(r - prof[i]) > 2) continue;
-        ctx.fillRect(left + i, top + prof[i], 1, thick);
-      }
+      const left = Math.round(cx - w / 2), key = id + thick;
+      let path = this.capPaths.get(key);
+      if (!path) this.capPaths.set(key, path = capPath(prof, thick));
+      ctx.translate(left, top); ctx.fill(path); ctx.translate(-left, -top);
     };
     for (const p of g.envProps) {
       if (p.x < v.x0 - 30 || p.x > v.x1 + 30) continue;
-      if (p.kind.startsWith('house_') && hasSheet('house_parts')) {
-        const st = p.kind.slice(-1), anim = 'house_roof_' + st;
-        if (!hasAnim('house_parts', anim)) continue;
-        const fl = p.floors ?? 0, sh = sheets.house_parts;
-        cap(topProfile('house_parts', anim), p.x, GROUND_Y - 24 - 16 * fl - sh.frameH / 2, sh.frameW);
-      } else if (SNOWY_ENV.has(p.kind) && hasSheet('env') && hasAnim('env', p.kind)) {
-        const sh = sheets.env;
-        cap(topProfile('env', p.kind), p.x, GROUND_Y - 16 - sh.frameH / 2, sh.frameW);
+      // Runde 45: Profil des Sheets, das village.drawProp wirklich zeichnet (sonst schwebt der Schnee neben dem Dach)
+      if (p.kind.startsWith('house_')) {
+        const st = p.kind.slice(-1), anim = 'house_roof_' + st, sheet = hasAnim('house_parts2', anim) ? 'house_parts2' : 'house_parts';
+        if (!hasAnim(sheet, anim)) continue;
+        cap(`${sheet}/${anim}`, topProfile(sheet, anim), p.x, GROUND_Y - 24 - 16 * (p.floors ?? 0) - sheets[sheet].frameH / 2, sheets[sheet].frameW);
+      } else if (SNOWY_ENV.has(p.kind)) {
+        const tree = TREE.test(p.kind) ? `${p.kind}_${Math.floor(hash01(p.x * 0.73 + 3) * 3)}` : '';
+        const [sheet, anim, mid] = tree && hasAnim('env_tree', tree) ? ['env_tree', tree, 24]
+          : g.village.bauBild(p) ? ((b) => [b[0], b[1], -b[2]] as const)(g.village.bauBild(p)!) : hasAnim('env_grand', p.kind) ? ['env_grand', p.kind, 28] : hasAnim('env_detail', p.kind) ? ['env_detail', p.kind, 20] : ['env', p.kind, 16];
+        if (!hasAnim(sheet, anim)) continue;
+        const sh = sheets[sheet], flip = !!tree && hash01(p.x * 1.7 + 11) < 0.5, prof = topProfile(sheet, anim);
+        cap(`${sheet}/${anim}${flip ? '<' : ''}`, prof && flip ? [...prof].reverse() : prof, p.x, GROUND_Y - mid - sh.frameH / 2, sh.frameW);
       }
     }
   }
 
   /** Fähnchen auf dem rechten Pfosten der Lichterkette am Schacht: flattert je nach Wind. */
   private renderFlag(ctx: CanvasRenderingContext2D) {
+    if ((this.g.intro?.propVis('shaft') ?? 1) < 1) return; // im Intro erst mit dem fertigen Förderturm
     const g = this.g, f = g.field, t = g.time, wind = g.weather.wind;
     const px = f.shaftX1 + 10, top = GROUND_Y - 42;
     ctx.fillStyle = '#3a2630'; ctx.fillRect(px - 1, top, 1, 17);

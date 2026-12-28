@@ -4,7 +4,7 @@
 import { drawSprite, hasAnim } from '../assets';
 import { oreTxt } from '../coins';
 import { TOWN_SPEED } from '../data/village';
-import { doublePrize, radCap, radMin, segAngle, segAt, SPIN_SECS, wheelPrize, wheelSegments, type WheelPrize, type WheelSeg } from '../data/wheel';
+import { doublePrize, radCap, radMin, segAngle, segAt, QUICK_SECS, SPIN_SECS, wheelPrize, wheelSegments, type WheelPrize, type WheelSeg } from '../data/wheel';
 import { isUnlocked } from '../data/unlocks';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -20,7 +20,7 @@ const HUB_Y = -34;
 /** Gemalte Räder je Drehwinkel (nur die kleinen im Dorf). */
 const ROT_STEPS = 120;
 
-export interface WheelSpin { from: number; to: number; t: number; seg: number; manual: boolean; lastSeg: number }
+export interface WheelSpin { secs: number; from: number; to: number; t: number; seg: number; manual: boolean; lastSeg: number }
 export interface WheelResult { seg: WheelSeg; text: string; doubled: boolean; big: boolean }
 
 /** Malt das Rad als Pixel-Bild (2R × 2R). rot = Drehung im Uhrzeigersinn (Bogenmaß). */
@@ -28,8 +28,8 @@ export function paintWheel(ctx: CanvasRenderingContext2D, R: number, rot: number
   const n = segs.length, step = TAU / n, size = R * 2;
   const img = ctx.createImageData(size, size);
   const rgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const cols = segs.map(s => [rgb(s.color), rgb(s.dark)]);
-  const cream = rgb('#fff3c8'), gold = rgb('#ffd166'), goldDk = rgb('#a8742a'), ink = rgb('#2a1a30'), white = rgb('#ffffff');
+  const cols = segs.map(s => [rgb(s.face), rgb(s.dark)]);
+  const cream = rgb('#fff3c8'), gold = rgb('#ffd166'), goldDk = rgb('#a8742a'), ink = rgb('#2a1a30'), white = rgb('#fff2c8'); // Runde 53: hellster Ton warmes Creme, kein Weiß
   const big = R >= 30;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const dx = px + 0.5 - R, dy = py + 0.5 - R, d = Math.hypot(dx, dy);
@@ -47,6 +47,11 @@ export function paintWheel(ctx: CanvasRenderingContext2D, R: number, rot: number
       else if (d > R - (big ? 3 : 1.6)) c = lo; // dunkler Rand: wirkt wie eine Scheibe
       else {
         c = hi;
+        // Runde 53: Licht oben links als heller Saum innen am Rand, Schatten unten rechts, feine Körnung
+        const lit = -(dx + dy) / (d * 1.4142);
+        const k = big && d > R - 6 && lit > 0.25 ? 1.14 : big && d > R - 6 && lit < -0.45 ? 0.88 : 1;
+        const grain = big && ((px * 13 + py * 7) % 17 === 0) ? 0.92 : 1;
+        if (k !== 1 || grain !== 1) c = [Math.min(255, Math.round(hi[0] * k * grain)), Math.min(255, Math.round(hi[1] * k * grain)), Math.min(255, Math.round(hi[2] * k * grain))];
         // Jackpot glitzert (ein paar wandernde helle Pünktchen, sanft)
         if (segs[i].kind === 'jackpot' && ((px * 7 + py * 3 + Math.floor(t * 3)) % 11 === 0)) c = white;
         // leichte Schattierung: Felder werden zur Mitte hin etwas dunkler
@@ -117,7 +122,7 @@ export class Wheel {
     const sp = this.spin;
     if (!sp) return;
     sp.t += dt;
-    const k = Math.min(1, sp.t / SPIN_SECS);
+    const k = Math.min(1, sp.t / sp.secs);
     // langsam auslaufen: am Ende tickt es immer zögerlicher (Spannung)
     const e = 1 - Math.pow(1 - k, 3.2);
     this.rot = sp.from + (sp.to - sp.from) * e;
@@ -126,11 +131,11 @@ export class Wheel {
       sp.lastSeg = now;
       if (sp.manual && !this.g.headless) sfx('tick', 0.8 + 0.4 * (1 - k));
     }
-    if (k >= 1) this.finish();
+    if (k >= 1) this.g.runde.zaehl(() => this.finish());
   }
 
   /** Startet eine Drehung (verbraucht eine gespeicherte). false = keine da oder dreht schon. */
-  start(manual: boolean): boolean {
+  start(manual: boolean, quick = false): boolean {
     const T = this.g.s.village;
     if (!this.built() || this.spin || (T.radN || 0) <= 0) return false;
     T.radN = (T.radN || 0) - 1;
@@ -141,7 +146,7 @@ export class Wheel {
     const base = segAngle(seg, n) + jitter;
     let to = this.rot + TAU * (4 + Math.floor(rnd() * 3));
     to += ((base - to) % TAU + TAU) % TAU;
-    this.spin = { from: this.rot, to, t: 0, seg, manual, lastSeg: segAt(this.rot, n) };
+    this.spin = { secs: quick ? QUICK_SECS : SPIN_SECS, from: this.rot, to, t: 0, seg, manual, lastSeg: segAt(this.rot, n) };
     // ohne Grafik (Bot) gleich auswerten
     if (this.g.headless) { this.rot = to % TAU; this.finish(); }
     else if (manual) sfx('riser', 0.8);
@@ -188,7 +193,7 @@ export class Wheel {
     g.village.burst(x, HUB_Y, big ? 26 : 12);
     g.float(x, y - WORLD_R - 6, seg.kind === 'jackpot' ? 'JACKPOT!' : seg.name, seg.color, seg.kind === 'jackpot' ? 10 : 8);
     if (sp.manual) sfx(seg.kind === 'jackpot' ? 'legendary' : big ? 'chime' : 'win');
-    else g.rewards?.toast({ text: `Glücksrad: ${seg.name}`, sub: `${text} · ein Bewohner hat gedreht`, color: seg.color, life: 3.5 });
+    else g.rewards?.toast({ text: `Glücksrad: ${seg.name}`, sub: `${text} · ein Bewohner hat gedreht`, color: seg.color, life: 3.5, quiet: !big, keep: big });
     this.onResult?.(this.last);
   }
 

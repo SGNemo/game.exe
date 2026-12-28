@@ -1,15 +1,15 @@
 /* Runde 13: Musik-Box. Keine runden Ecken (Pixel-Look), kein Blinken. Das Fenster (#panel) skaliert mit --ui. */
 .jbhead { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; margin: 6px 0 12px; }
 .jbpic { width: 128px; height: 160px; image-rendering: pixelated; background: radial-gradient(circle at 50% 60%, #3a1f5e, #120c1c 70%); outline: 1px solid #3a2a55; }
-.jbnow small { display: block; color: var(--dim); font: 13px Silkscreen, monospace; }
-.jbnow .jbname { display: block; font: 18px Silkscreen, monospace; color: #ffc6ec; margin: 4px 0 10px; text-shadow: 2px 2px 0 #000; }
+.jbnow small { display: block; color: var(--dim); font: 12px Silkscreen, monospace; }
+.jbnow .jbname { display: block; font: 16px Silkscreen, monospace; color: #ffc6ec; margin: 4px 0 10px; text-shadow: 2px 2px 0 #000; }
 .jbrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .jbcount { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .jbcount b { color: var(--ore); white-space: nowrap; }
 .jbcount .bar { flex: 1; height: 10px; background: #120c1c; outline: 1px solid #3a2a55; }
-.jbcount .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff4fb4, #ffd04d, #3ff0dc); }
+.jbcount .bar i { display: block; height: 100%; background: var(--stripe) var(--c-full); }
 .jbmodes { display: flex; gap: 6px; flex-wrap: wrap; }
-.jbmodes button.on { border-color: #ffd04d; color: #ffe9a8; background: #2a1748; box-shadow: 0 0 10px rgba(255,208,77,.35); }
+.jbmodes button.on { border-color: var(--neon); background: var(--sel); color: #fff; box-shadow: var(--sel-shadow); }
 #panel p.jbsub { margin: 8px 0 10px; }
 #panel p.jbsub b { color: #ffe9a8; }
 .jblist { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px; }
@@ -23,7 +23,7 @@
 .jbt.locked { background: #140c22; }
 .jbt.locked .jbtn { color: var(--dim); flex: 0 0 auto; }
 .jbt.locked .jbdisc { filter: grayscale(1) brightness(.6); }
-.jbt.playing { border-color: #ff9ad0; box-shadow: 0 0 10px rgba(255,79,180,.3); }
+.jbt.playing { border-color: var(--neon); background: var(--sel); }
 .jbt.playing .jbdisc { animation: jbspin 2.4s linear infinite; }
 .jbt.fav .jbfav { color: #ffd04d; border-color: #ffd04d; }
 .jbt.banned { opacity: .55; }

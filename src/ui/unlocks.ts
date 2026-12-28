@@ -8,7 +8,7 @@ import type { Game } from '../world/game';
 import { isModalOpen } from './modal';
 import { openOnePack } from './packs';
 
-const RANK: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const RANK: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 /** Wie oft der Pack-Bote ein Pack öffnet (Sekunden). */
 
 let botT = 0;
@@ -60,7 +60,7 @@ export function updateUnlockHud(game: Game, dt: number) {
         const r = RARITY[best.def.rarity];
         const up = best.after > best.before ? (best.before ? ` · Lv ${best.after}` : ' · NEU!') : '';
         game.float(0, -40, `Pack-Bote: ${best.def.name}${up}`, r.color, 7);
-        if (RANK[best.def.rarity] >= 2) { game.banner = { text: 'Pack-Bote: ' + r.name + '!', sub: best.def.name + up, life: 2.4, color: r.color }; sfx('relic'); }
+        if (RANK[best.def.rarity] >= 2) { game.banner = { text: 'Pack-Bote: ' + r.name + '!', sub: best.def.name + up, life: 2.4, color: r.color, keep: RANK[best.def.rarity] >= 3 }; sfx('relic'); }
       }
     }
   } else botT = 0;

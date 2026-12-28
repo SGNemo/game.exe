@@ -61,9 +61,14 @@ export const setCinema = (v: number) => write(CINEMA_KEY, v);
  * UI-Faktor in halben Schritten (Pixel-Schrift bleibt so gleichmäßig):
  * 1 bis etwa 1600x900, 1.5 bei 1920x1080, 2 bei 2560x1440, 3 bei 4K.
  */
+/** Breite in UI-Pixeln, die Leiste + Knopfreihe + HUD zusammen brauchen. */
+const UI_FIT_W = 1100;
 export function uiScaleFor(w: number, h: number, size: UiSize): number {
   if (w <= 820) return 1;
-  const base = Math.max(1, Math.round(Math.min(w / 1280, h / 720) * 2) / 2);
+  // Automatisch höchstens so groß, dass Upgrade-Leiste, Knopfreihe und HUD nebeneinander passen
+  // (bei 1600×900 überdeckte sonst der Leisten-Knopf das Erz-Symbol im HUD)
+  const fit = Math.floor((w / UI_FIT_W) * 4) / 4;
+  const base = Math.max(1, Math.min(fit, Math.round(Math.min(w / 1280, h / 720) * 2) / 2));
   // Nicht größer als der Bildschirm sinnvoll zulässt (sonst passt die Upgrade-Leiste nicht mehr hin)
   const most = Math.max(1, Math.min(w / 700, h / 420));
   return Math.min(most, Math.max(0.75, base + size * 0.5));
@@ -107,3 +112,53 @@ export class AutoRes {
     return false;
   }
 }
+
+/** Leistung (Dauerthema „flüssig“): höchste Bildrate. 0 = so schnell wie der Bildschirm (z. B. 144 Hz). */
+const FPS_KEY = 'kb-fps';
+export const FPS_CAPS: { v: number; label: string; hint: string }[] = [
+  { v: 30, label: '30', hint: '30 Bilder je Sekunde: am sparsamsten' },
+  { v: 60, label: '60', hint: '60 Bilder je Sekunde: flüssig und sparsam (empfohlen)' },
+  { v: 0, label: 'Max', hint: 'so viele Bilder, wie der Bildschirm kann (z. B. 144): braucht am meisten Leistung' },
+];
+export const getFpsCap = () => read<number>(FPS_KEY, v => FPS_CAPS.some(s => s.v === v), 60);
+export const setFpsCap = (v: number) => write(FPS_KEY, v);
+
+/** Runde 43: kleine Anzeige „Bilder je Sekunde · ms Rechenzeit“ (zum Prüfen, wie flüssig es läuft). */
+const SHOWFPS_KEY = 'kb-show-fps';
+export const getShowFps = () => read<boolean>(SHOWFPS_KEY, v => typeof v === 'boolean', false);
+export const setShowFps = (v: boolean) => write(SHOWFPS_KEY, v);
+/** Runde 43: Leistungs-Modus = halbe Auflösung, wenig Effekte und kleine Deko (Moos am Fels, Tiefen-Motive, Dorf-Rauch) weglassen. */
+const LITE_KEY = 'kb-lite';
+export const getLite = () => read<boolean>(LITE_KEY, v => typeof v === 'boolean', false);
+export const setLite = (v: boolean) => write(LITE_KEY, v);
+
+/** Sparen, wenn das Spiel-Fenster nicht aktiv ist (man schaut woanders hin): keine Schwebe-Zahlen, höchstens 30 Bilder/s. */
+const AWAY_KEY = 'kb-away-save';
+export const AWAY_FPS = 30;
+export const getAwaySave = () => read<boolean>(AWAY_KEY, v => typeof v === 'boolean', true);
+export const setAwaySave = (v: boolean) => write(AWAY_KEY, v);
+
+/**
+ * Bildraten-Bremse: entscheidet je Bildschirm-Bild (requestAnimationFrame), ob gezeichnet wird.
+ * Mit Rest-Zeit, damit z. B. auf 144 Hz im Schnitt genau 60 Bilder herauskommen (abwechselnd jedes 2. und 3.).
+ */
+export class FrameGate {
+  private acc = 0;
+  private prev = -1;
+  /** t = Zeitstempel von requestAnimationFrame (ms), cap = Bilder je Sekunde (0 = jedes Bild). */
+  pass(t: number, cap: number): boolean {
+    const d = this.prev < 0 ? 1e9 : t - this.prev;
+    this.prev = t;
+    if (!cap) { this.acc = 0; return true; }
+    const iv = 1000 / cap;
+    this.acc += d;
+    if (this.acc < iv - 1) return false; // 1 ms Spielraum: rAF-Zeiten schwanken leicht
+    this.acc = Math.min(iv, Math.max(0, this.acc - iv));
+    return true;
+  }
+}
+
+/** Runde 43c: Licht über die Grafikkarte (schön) oder der alte Weg (einfach). Leistungs-Modus stellt auf einfach. */
+const LIGHT_KEY = 'kb-light';
+export const getGpuLight = () => read<boolean>(LIGHT_KEY, v => typeof v === 'boolean', true);
+export const setGpuLight = (v: boolean) => write(LIGHT_KEY, v);

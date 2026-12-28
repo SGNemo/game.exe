@@ -9,6 +9,9 @@ const KEY_VOL_AMB = 'kb-vol-amb';
 export const AMB_DEF = 0.5;
 /** Umgebung liegt deutlich unter der Musik (Wunsch der Person: Effekte leiser als Musik). */
 const AMB_MIX = 0.32;
+/** Runde 27: Obergrenze der Umgebungs-Höhen (Hz) und Stärke des Berg-Brummens (war 0,7: tiefe Höhlen waren ~11 dB lauter als das Dorf). */
+export const AMB_LOWPASS = 5000;
+export const HUM_GAIN = 0.26;
 const readVol = () => { if (typeof localStorage === 'undefined') return AMB_DEF; const v = Number(localStorage.getItem(KEY_VOL_AMB)); return localStorage.getItem(KEY_VOL_AMB) !== null && isFinite(v) ? Math.max(0, Math.min(1, v)) : AMB_DEF; };
 let volAmb = readVol();
 
@@ -17,10 +20,14 @@ export interface AmbMix {
   wind: number; crickets: number; birds: number; fire: number; drip: number; hum: number; lava: number; rain: number;
   /** Runde 16 (alle optional, fehlt = still): Kristall-Klingeln, Plätschern, hohler Atem, Uhrwerk, Eule, Schmiede, Mühle, Glocke */
   chime?: number; water?: number; hollow?: number; tick?: number; owl?: number; smith?: number; mill?: number; bell?: number;
+  /** Runde 27: leises Gemurmel mit Tassen-Klirren (Spielstube), Frösche (Tiergarten-Gebiet bei Nacht) */
+  murmur?: number; frogs?: number;
+  /** Runde 48: Klangschalen (Welten nach dem Weltenbruch), Winter-Schellen (Winterfest) */
+  glass?: number; jingle?: number;
 }
 export const AMB_SILENT: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0 };
 /** Runde 16: alle Geräusch-Namen (für Tests und Messung). */
-export const AMB_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell'] as const;
+export const AMB_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs', 'glass', 'jingle'] as const;
 
 export function getAmbVolume() { return volAmb; }
 export function setAmbVolume(v: number) {
@@ -33,6 +40,8 @@ interface Nodes {
   ac: BaseAudioContext; bus: GainNode; echoIn: GainNode;
   wind: GainNode; windLp: BiquadFilterNode; hum: GainNode; fire: GainNode; rain: GainNode;
   noise: AudioBuffer;
+  /** Runde 50: hängt die Geräusche an den Ausgang bzw. nimmt sie ganz weg (dann rechnet der Browser sie nicht mehr). */
+  plug: (on: boolean) => void;
 }
 let nodes: Nodes | null = null;
 let fadeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -66,7 +75,9 @@ function build(): Nodes | null {
 function makeNodes(ac: BaseAudioContext, out: AudioNode, vol: number): Nodes {
   const bus = ac.createGain();
   bus.gain.value = vol;
-  bus.connect(out);
+  // Runde 27: sanfter Tiefpass über allem, damit Grillen, Knistern und Ticken nie spitz klingen
+  const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = AMB_LOWPASS; soft.Q.value = 0.5;
+  bus.connect(soft).connect(out);
   // kurzes Höhlen-Echo für Tropfen
   const echoIn = ac.createGain(), del = ac.createDelay(1), fb = ac.createGain(), elp = ac.createBiquadFilter();
   del.delayTime.value = 0.23; fb.gain.value = 0.42; elp.type = 'lowpass'; elp.frequency.value = 2200;
@@ -90,7 +101,13 @@ function makeNodes(ac: BaseAudioContext, out: AudioNode, vol: number): Nodes {
   const rainLp = ac.createBiquadFilter(); rainLp.type = 'lowpass'; rainLp.frequency.value = 1100; rainLp.Q.value = 0.5;
   const rain = ac.createGain(); rain.gain.value = 0;
   rainHp.connect(rainLp).connect(rain).connect(bus); loop(ac, brown, rainHp);
-  return { ac, bus, echoIn, wind, windLp, hum, fire, rain, noise: white };
+  let plugged = true;
+  const plug = (on: boolean) => {
+    if (on === plugged) return;
+    plugged = on;
+    if (on) soft.connect(out); else soft.disconnect();
+  };
+  return { ac, bus, echoIn, wind, windLp, hum, fire, rain, noise: white, plug };
 }
 
 /** Ein kurzer Ton mit Hüllkurve (Tropfen, Grille, Vogel, Blubbern). */
@@ -150,11 +167,14 @@ export function setAmbience(m: AmbMix, win = 0.25) {
   const n = build();
   if (!n) return;
   const ac = n.ac;
+  n.plug(true);
   plan(n, m, win, ac.currentTime);
   if (fadeTimer) clearTimeout(fadeTimer);
   fadeTimer = setTimeout(() => {
     const t = ac.currentTime;
     for (const g of [n.wind, n.hum, n.fire, n.rain]) g.gain.setTargetAtTime(0, t, 0.6);
+    // ausgeblendet: ganz abhängen, sonst rechnet der Browser das stille Rauschen stundenlang weiter
+    fadeTimer = setTimeout(() => n.plug(false), 5000);
   }, 1200);
 }
 
@@ -176,13 +196,13 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
   const gust = 0.6 + 0.4 * Math.sin(now * 0.31) * Math.sin(now * 0.17 + 1);
   n.wind.gain.setTargetAtTime(m.wind * 0.55 * gust, now, 0.8);
   n.windLp.frequency.setTargetAtTime(300 + 500 * gust, now, 1);
-  n.hum.gain.setTargetAtTime(m.hum * 0.7, now, 1.2);
+  n.hum.gain.setTargetAtTime(m.hum * HUM_GAIN, now, 1.2);
   n.fire.gain.setTargetAtTime(m.fire * 0.05, now, 0.5);
   n.rain.gain.setTargetAtTime(m.rain * 0.22, now, 1.5);
   // Einzel-Geräusche: Erwartungswert je Sekunde × Fenster
   const ev = (perSec: number) => r() < perSec * win;
   const at = () => now + 0.05 + r() * win;
-  if (m.fire > 0.02) for (let k = 0; k < 3; k++) if (ev(m.fire * 5)) crack(n, at(), 0.25 * m.fire * (0.4 + r()));
+  if (m.fire > 0.02) for (let k = 0; k < 3; k++) if (ev(m.fire * 5)) crack(n, at(), 0.16 * m.fire * (0.4 + r()));
   if (m.rain > 0.02) {
     // Tropfen: bei Regen etwa 18 je Sekunde, bei Gewitter mehr
     const k = m.rain * 18 * win;
@@ -190,12 +210,12 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     for (let i = 0; i < cnt; i++) raindrop(n, at(), 0.035 * Math.min(1.2, m.rain) * (0.4 + r() * 0.8));
   }
   if (m.drip > 0.02 && ev(m.drip * 0.9)) {
-    const f = 900 + r() * 900;
-    blip(n, at(), f, f * 2.2, 0.09, 0.22 * m.drip, 'sine', n.echoIn);
+    const f = 700 + r() * 800;
+    blip(n, at(), f, f * (1.8 + r() * 0.6), 0.08 + r() * 0.04, 0.15 * m.drip * (0.6 + r() * 0.5), 'sine', n.echoIn);
   }
   if (m.crickets > 0.02 && ev(m.crickets * 1.1)) {
     // Grille: drei schnelle hohe Pulse
-    const t0 = at(), f = 4200 + r() * 600;
+    const t0 = at(), f = 3600 + r() * 500;
     for (let k = 0; k < 3; k++) blip(n, t0 + k * 0.055, f, f * 0.98, 0.035, 0.05 * m.crickets, 'triangle');
   }
   if (m.birds > 0.02 && ev(m.birds * 0.25)) {
@@ -205,7 +225,7 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
   }
   if (m.lava > 0.02 && ev(m.lava * 1.4)) {
     const f = 70 + r() * 60;
-    blip(n, at(), f, f * 1.8, 0.16, 0.35 * m.lava);
+    blip(n, at(), f, f * 1.8, 0.16, 0.22 * m.lava);
   }
   // ---- Runde 16: eigene Klänge je Ort ----
   const chime = m.chime ?? 0, water = m.water ?? 0, hollow = m.hollow ?? 0, tick = m.tick ?? 0;
@@ -236,7 +256,7 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     // Uhrwerk: tick … tack, leise und gleichmäßig
     for (let k = Math.ceil(now / TICK_EVERY); k * TICK_EVERY < now + win; k++) {
       const hi = k % 2 === 0;
-      blip(n, k * TICK_EVERY + 0.05, hi ? 2600 : 2100, hi ? 2400 : 1900, 0.018, 0.06 * tick, 'triangle');
+      blip(n, k * TICK_EVERY + 0.05, hi ? 1900 : 1500, hi ? 1750 : 1380, 0.018, 0.04 * tick, 'triangle');
     }
   }
   if (owl > 0.02 && ev(owl * 0.05)) {
@@ -259,6 +279,38 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     const t0 = at(), f = 150 + r() * 50;
     blip(n, t0, f, f * 0.78, 0.45 + r() * 0.25, 0.04 * mill, 'triangle');
   }
+  const murmur = m.murmur ?? 0, frogs = m.frogs ?? 0;
+  if (murmur > 0.02 && ev(murmur * 1.6)) {
+    // Gemurmel: zwei, drei tiefe, weiche Silben (wie Stimmen hinter einer Tür), kein Rauschen
+    const t0 = at(), k = 2 + Math.floor(r() * 2), f = 150 + r() * 110;
+    for (let i = 0; i < k; i++) {
+      const ff = f * (0.9 + r() * 0.25);
+      blip(n, t0 + i * (0.14 + r() * 0.08), ff, ff * (0.85 + r() * 0.3), 0.12 + r() * 0.08, 0.05 * murmur * (0.5 + r() * 0.5), 'triangle', n.echoIn);
+    }
+  }
+  if (murmur > 0.02 && ev(murmur * 0.12)) {
+    // Tasse oder Münze klirrt leise auf dem Tisch
+    const f = 1175 + r() * 400;
+    bell1(n, at(), f, 0.5, 0.012 * murmur, n.bus);
+  }
+  if (frogs > 0.02 && ev(frogs * 0.35)) {
+    // Frosch am Teich: zwei, drei kurze, tiefe „Quaks“
+    const t0 = at(), k = 2 + Math.floor(r() * 2), f = 190 + r() * 80;
+    for (let i = 0; i < k; i++) blip(n, t0 + i * 0.16, f * 1.15, f * 0.85, 0.09, 0.07 * frogs, 'triangle');
+  }
+  // ---- Runde 48: Welten und Winterfest ----
+  const glass = m.glass ?? 0, jingle = m.jingle ?? 0;
+  if (glass > 0.02 && ev(glass * 0.09)) {
+    // Klangschale: ein tiefer, langer Ton aus der Pentatonik schwillt an und klingt aus, darüber ein leiser Oberton
+    const t0 = at(), f = BOWL[Math.floor(r() * BOWL.length)], dur = 4 + r() * 2.5;
+    for (const d of [-3, 3]) swellTone(n, t0, f, f * 0.998, dur, 0.022 * glass, d);
+    swellTone(n, t0 + 0.3, f * 2.01, f * 2.0, dur * 0.7, 0.006 * glass, 0);
+  }
+  if (jingle > 0.02 && ev(jingle * 0.06)) {
+    // Schlitten in der Ferne: vier, fünf winzige Schellen, gedämpft, nie im Takt
+    const t0 = at(), k = 4 + Math.floor(r() * 2), f = 1568 + r() * 200;
+    for (let i = 0; i < k; i++) bell1(n, t0 + i * (0.07 + r() * 0.05), f * (i % 2 ? 1.125 : 1), 0.35, 0.007 * jingle * (1 - i * 0.12), n.echoIn);
+  }
   if (bell > 0.02 && ev(bell * 0.012)) {
     // Glockenturm in der Ferne: drei ruhige Schläge
     const t0 = at(), f = 392 + r() * 40;
@@ -267,7 +319,9 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
 }
 
 /** Runde 16: Kristall-Töne (pentatonisch, damit es zur Musik passt) und Sprünge für die Folge-Glöckchen. */
-const CHIME = [2093, 2349, 2637, 3136, 3520];
+const CHIME = [1047, 1175, 1319, 1568, 1760];
+/** Runde 48: Klangschalen tief und ruhig (C-Pentatonik). */
+const BOWL = [196, 220, 262, 294, 330];
 const CHIME_STEP = [1.125, 1.25, 1.5, 0.75];
 
 /** Glocke/Glöckchen: Grundton + leiser, leicht unharmonischer Oberton, lange ausklingend. */
@@ -319,13 +373,13 @@ export function thunder(near: number, delay = 0) {
   s.buffer = n.noise; s.loop = true;
   lp.type = 'lowpass'; lp.frequency.setValueAtTime(240 + near * 200, at); lp.frequency.exponentialRampToValueAtTime(70, at + dur);
   lp.Q.value = 0.8;
-  const v = 0.55 * (0.35 + 0.65 * near);
+  const v = 0.38 * (0.35 + 0.65 * near);
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(v, at + 0.08 + (1 - near) * 0.3);
+  g.gain.exponentialRampToValueAtTime(v, at + 0.25 + (1 - near) * 0.3); // weich anrollen statt Knall
   let tt = at + 0.3;
   for (let k = 0; k < 3; k++) { tt += 0.25 + r() * 0.4; g.gain.exponentialRampToValueAtTime(v * (0.35 + r() * 0.5), tt); }
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   s.connect(lp).connect(g).connect(n.bus);
   s.start(at, r() * 2); s.stop(at + dur + 0.1);
-  if (near > 0.6) crack(n, at, 0.5 * near);
+  if (near > 0.6) crack(n, at, 0.18 * near);
 }

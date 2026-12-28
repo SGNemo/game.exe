@@ -70,7 +70,7 @@
 .packhead .luckstrip.big { flex-direction: column; align-items: stretch; font-size: 13px; margin: 0; justify-self: end; }
 .packhead .luckbar { min-width: 13em; }
 .packinfo { margin: 8px 0; color: var(--dim); font-size: 14px; }
-.packinfo summary { cursor: pointer; font: 13px Silkscreen, monospace; color: var(--ink); padding: 4px 0; }
+.packinfo summary { cursor: pointer; font: 12px Silkscreen, monospace; color: var(--ink); padding: 4px 0; }
 .packinfo summary:hover { color: var(--ore); }
 .packinfo p, .packinfo .packodds { margin: 6px 0; }
 
@@ -78,10 +78,10 @@
 .albumtop { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .albumtop h3 { margin: 0; }
 .colbar { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 170px; height: 22px; background: #120c1c; box-shadow: inset 0 0 0 2px var(--line2); }
-.colbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #8f4fd0, #ffd166); }
-.colbar > b { position: relative; font: 13px Silkscreen, monospace; color: #fff; text-shadow: 1px 1px 0 #120c1c; }
-.rarchip { display: inline-flex; align-items: center; gap: 5px; font: 13px Silkscreen, monospace; color: rgb(var(--rc)); }
-.rarchip i { width: 10px; height: 10px; background: rgb(var(--rc)); box-shadow: 0 0 6px rgba(var(--rc), .7); }
+.colbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--stripe) var(--c-full); }
+.colbar > b { position: relative; font: 12px Silkscreen, monospace; color: #fff; text-shadow: 1px 1px 0 #120c1c; }
+.rarchip { display: inline-flex; align-items: center; gap: 5px; font: 12px Silkscreen, monospace; color: rgb(var(--rc)); }
+.rarchip i { width: 10px; height: 10px; background: rgb(var(--rc)); }
 .colstat { color: var(--dim); font-size: 13px; margin-left: auto; }
 .albumtools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
 .albumnav h3 { font-size: 15px; }
@@ -92,16 +92,16 @@
 .setchip b { font: 12px Silkscreen, monospace; white-space: nowrap; }
 .setchip em { font-style: normal; font-size: 12px; color: var(--dim); }
 .setchip .mbar { grid-column: 1 / -1; grid-row: 2; display: block; height: 4px; background: #120c1c; }
-.setchip .mbar i { display: block; height: 100%; background: var(--neon); }
-.setchip.full .mbar i { background: #8fe3a8; }
+.setchip .mbar i { display: block; height: 100%; background: var(--stripe) var(--c-prog); }
+.setchip.full .mbar i { background: var(--stripe) var(--c-goal); }
 .setchip.done { box-shadow: inset 0 0 0 2px var(--ore); }
 .setchip.done em { color: var(--ore); }
-.setchip.done .mbar i { background: var(--ore); }
+.setchip.done .mbar i { background: var(--stripe) var(--c-full); }
 .setchip:hover { background: #2a1a48; }
 
 .setrow header .setbar { display: inline-block; width: 90px; height: 8px; background: #120c1c; box-shadow: inset 0 0 0 1px var(--line2); align-self: center; }
-.setrow header .setbar i { display: block; height: 100%; background: var(--neon); }
-.setrow.done header .setbar i { background: var(--ore); }
+.setrow header .setbar i { display: block; height: 100%; background: var(--stripe) var(--c-prog); }
+.setrow.done header .setbar i { background: var(--stripe) var(--c-full); }
 .setrow.empty { opacity: .8; }
 .setrow.jump { animation: setjump 1.4s ease-out; }
 @keyframes setjump { 0% { box-shadow: 0 0 0 0 rgba(255,209,102,.9); } 100% { box-shadow: 0 0 0 14px rgba(255,209,102,0); } }
@@ -120,3 +120,106 @@
 .fusionbox .fzinfo { margin: 4px 0; font-size: 14px; color: var(--dim); }
 .fusionbox .fzinfo summary { cursor: pointer; font: 12px Silkscreen, monospace; color: var(--ink); }
 .fusionbox .fzinfo p { margin: 4px 0; }
+
+/* Runde 33 (Wunsch der Person): fehlende Karten = schwarzer Schattenriss mit „?“, neue Karten mit „NEU“ */
+.acard.unknown .pi { background: radial-gradient(circle at 50% 55%, #3b2a5e, #1a1030 75%); }
+.acard.unknown .pi canvas { filter: brightness(0) drop-shadow(0 0 calc(.5 * var(--u)) #8a6ac8) !important; opacity: 1; }
+.acard.unknown .pi .qmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+  font: normal calc(9 * var(--u)) / 1 Silkscreen, monospace; color: #e8dcff; text-shadow: calc(.5 * var(--u)) calc(.5 * var(--u)) 0 #000, 0 0 calc(2 * var(--u)) #000; }
+.pcard .newtag, .newtag { position: absolute; left: calc(-1 * var(--u, 4px)); top: calc(-1 * var(--u, 4px)); z-index: 5; pointer-events: none;
+  font: 12px/1 Silkscreen, monospace; color: #120c1c; background: #ffd04d; padding: 3px 5px 2px; box-shadow: 1px 1px 0 #000; }
+.newtag.inline { position: static; display: inline-block; margin: 0 4px; }
+.acard.fresh { outline: 2px solid #ffd04d; outline-offset: 1px; }
+#btn-packs.cardnew::before { content: ''; position: absolute; left: -2px; top: -2px; width: 10px; height: 10px; background: #ffd04d; box-shadow: 0 0 0 1px #000; z-index: 2; }
+
+/* ---------- Runde 34: einzeln aufdecken, Vorankündigung, Glanz-Balken (Doppelte verschmelzen von selbst) ---------- */
+/* Vorankündigung: Stärke statt Farbe (die echte Farbe steigt erst beim Aufdecken auf) */
+.cardwrap[data-tease="2"] .cardback { box-shadow: 0 0 18px rgba(var(--rc), .7); }
+.cardwrap[data-tease="3"] .cardback { box-shadow: 0 0 26px rgba(var(--rc), .85), 0 0 60px rgba(var(--rc), .35); }
+.cardwrap.starup .cardback { box-shadow: 0 0 16px rgba(255,154,216,.7), 0 0 40px rgba(63,240,220,.25); }
+/* wartet auf Antippen: hebt sich, atmet, bei jedem Herzschlag ein Ruck (je seltener, desto stärker) */
+.packstage .reveal .cardwrap.await { z-index: 3; transform: translateY(-14px) scale(1.08); cursor: pointer; }
+.packstage .reveal .cardwrap.await .cardback { filter: brightness(1.25); }
+.packstage .reveal .cardwrap.await.nudge { animation: nudge1 .5s ease-out; }
+.packstage .reveal .cardwrap.await[data-tease="2"].nudge { animation: nudge2 .6s ease-out; }
+.packstage .reveal .cardwrap.await[data-tease="3"].nudge { animation: nudge3 .7s ease-out; }
+@keyframes nudge1 { 0%, 100% { transform: translateY(-14px) scale(1.08); } 40% { transform: translateY(-18px) scale(1.1); } }
+@keyframes nudge2 { 0%, 100% { transform: translateY(-14px) scale(1.08) rotate(0); } 25% { transform: translateY(-18px) scale(1.11) rotate(-3deg); } 60% { transform: translateY(-16px) scale(1.1) rotate(2.5deg); } }
+@keyframes nudge3 { 0%, 100% { transform: translateY(-14px) scale(1.08) rotate(0); } 20% { transform: translateY(-22px) scale(1.13) rotate(-4deg); } 45% { transform: translateY(-19px) scale(1.12) rotate(4deg); } 70% { transform: translateY(-17px) scale(1.1) rotate(-2deg); } }
+.packstage .reveal .cardwrap.await::after { content: 'Tippen!'; position: absolute; left: 50%; top: -1.6em; transform: translateX(-50%);
+  font: max(14px, calc(2.6 * var(--u))) Silkscreen, monospace; color: #fff2c8; text-shadow: 0 2px 0 #120c1c; white-space: nowrap; pointer-events: none;
+  animation: tapin .4s ease-out; }
+@keyframes tapin { from { opacity: 0; transform: translate(-50%, 6px); } }
+/* Glanz-Balken unter der Karte */
+.cardwrap .glanz { position: relative; margin: calc(.6 * var(--u)) auto 0; width: 70%; height: calc(3.2 * var(--u)); min-height: 18px; background: #120c1c;
+  outline: 2px solid #3a2a55; opacity: 0; transition: opacity .3s; }
+.cardwrap .glanz.on { opacity: 1; }
+.cardwrap .glanz i { display: block; height: 100%; width: 0; background: var(--stripe) #d85aa8; transition: width .45s ease-out; }
+.cardwrap .glanz b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: max(12px, calc(2 * var(--u))) Silkscreen, monospace;
+  color: #fff; text-shadow: 1px 1px 0 #120c1c, -1px 1px 0 #120c1c; font-weight: normal; }
+.cardwrap .glanz.pop { animation: glanzpop .5s ease-out; }
+@keyframes glanzpop { 40% { transform: scale(1.15); } }
+/* neuer Shiny-Stern: Karte hüpft weich, die Folie blendet herein */
+.pcard.shinyup { animation: shinyup .9s cubic-bezier(.3,1.5,.5,1); }
+@keyframes shinyup { 0% { transform: scale(1); } 35% { transform: scale(1.14) rotate(-2deg); } 70% { transform: scale(.98) rotate(1deg); } 100% { transform: scale(1); } }
+.pcard.shinyup .sfoil, .pcard.shinyup .shinyfoil { animation-name: foilin; animation-duration: 1.2s; }
+@keyframes foilin { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .packstage .reveal .cardwrap.await.nudge, .pcard.shinyup { animation: none; }
+}
+
+/* ---------- Runde 33: Mythisch (rosa-lila, ruhig leuchtend, nie grell) ---------- */
+.card.r-mythic { border-color: #ff6fae; }
+.pcard.r-mythic { --rc0: 255,111,174; }
+.cardwrap.r-mythic .cardrays { background: repeating-conic-gradient(rgba(255,111,174,.45) 0 8deg, transparent 8deg 18deg); inset: -90px; }
+.packstage .cardwrap.r-mythic .cardrays { inset: calc(var(--cw) * -.7); }
+.cardwrap.r-mythic .pcard.in { animation: pshimmer 4.2s ease-in-out infinite, legendin 1.1s ease-out; }
+.cardwrap.tease.r-mythic .cardback { animation: tease 1.1s ease-in-out infinite; }
+.pslot.r-mythic .pcard { filter: drop-shadow(0 0 calc(1.8 * var(--u)) rgba(255,111,174,.85)); }
+.acard.r-mythic { filter: drop-shadow(0 0 6px rgba(255,111,174,.7)); }
+.pcard.r-mythic .pi .pibg { inset: -60%; background:
+  radial-gradient(circle at 50% 50%, rgba(255,194,222,.55), transparent 40%),
+  repeating-conic-gradient(from 0deg, rgba(255,111,174,.26) 0 7deg, rgba(184,154,255,.18) 7deg 12deg, transparent 12deg 24deg);
+  animation: spin 22s linear infinite; }
+.pcard.r-mythic .psheen::before { background: linear-gradient(90deg, transparent, rgba(255,214,236,.3), transparent); animation-duration: 6.5s; }
+.pcard.r-mythic .pi .tw { background: #ffd6ec; }
+@media (prefers-reduced-motion: reduce) { .pcard.r-mythic .pi .pibg { animation: none; } }
+
+/* ---------- Runde 37: Full-Art-Karten (großes Bild über die ganze Karte, ruhiger türkiser Schimmer, kein Blitz) ---------- */
+.pcard.fullart { overflow: hidden; }
+.pcard.fullart .faart { z-index: 0; }
+.pcard.fullart .pl { left: calc(3 * var(--u)); top: calc(3 * var(--u)); height: auto; z-index: 2; color: #f4ecff;
+  text-shadow: calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #0c0812; }
+.pcard.fullart .fatag { right: calc(3 * var(--u)); top: calc(3 * var(--u)); z-index: 2; font: calc(2.2 * var(--u))/1 Silkscreen, monospace;
+  color: #0c0812; background: #7fe8d8; padding: calc(.4 * var(--u)) calc(.7 * var(--u)) calc(.2 * var(--u)); box-shadow: calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #0c0812; }
+.pcard.fullart .faname { left: calc(2 * var(--u)); right: calc(2 * var(--u)); bottom: calc(2 * var(--u)); height: calc(7 * var(--u)); z-index: 2;
+  display: grid; place-items: center; font-family: Silkscreen, monospace; line-height: 1; white-space: nowrap; overflow: hidden; color: #fff;
+  background: linear-gradient(rgba(12,8,18,0), rgba(12,8,18,.82) 35%); text-shadow: calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #0c0812; }
+/* Glanzstreifen zieht langsam schräg über das Bild (sanft, keine Weiß-Fläche) */
+.pcard.fullart .fashine { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.pcard.fullart .fashine::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 35%; left: -60%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(127,232,216,.16), rgba(255,226,170,.14), transparent); animation: fasheen 7s ease-in-out infinite; }
+@keyframes fasheen { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.cardwrap.isfull .pcard.in, .pslot .pcard.fullart, .acard.fullart:not(.unknown) { filter: drop-shadow(0 0 calc(1.4 * var(--u)) rgba(127,232,216,.55)); }
+.cardwrap.isfull { --rc: 127,232,216; }
+/* Nach dem Aufdecken wiegt sich die Karte sanft (Schaukasten) */
+.pcard.fullart.fashow { animation: fasway 4.5s ease-in-out infinite; }
+@keyframes fasway { 0%, 100% { transform: rotate(-1.2deg) translateY(0); } 50% { transform: rotate(1.2deg) translateY(calc(-1 * var(--u))); } }
+.tag.fa { background: #7fe8d8; color: #0c0812; }
+/* Album-Seite */
+.albumfilter .fabtn { color: #7fe8d8; }
+.albumfilter .fabtn.on { border-color: var(--neon); background: var(--sel); color: #fff; box-shadow: var(--sel-shadow); }
+.farow .cards .pcard { margin-bottom: calc(3 * var(--u)); }
+.acard.fullart.unknown .faart { filter: brightness(.12) saturate(0); }
+.acard.fullart.unknown .fashine, .acard.fullart.unknown .fatag { display: none; }
+.acard.fullart .qmark { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+  font: normal calc(9 * var(--u)) / 1 Silkscreen, monospace; color: #bff3ea; text-shadow: calc(.5 * var(--u)) calc(.5 * var(--u)) 0 #000; }
+.acard.fullart .facount { position: absolute; right: calc(2 * var(--u)); top: calc(7.5 * var(--u)); z-index: 3; font: 12px/1 Silkscreen, monospace;
+  color: #0c0812; background: #ffd27a; padding: 2px 4px; box-shadow: 1px 1px 0 #000; }
+@media (prefers-reduced-motion: reduce) { .pcard.fullart.fashow, .pcard.fullart .fashine::before { animation: none; } }
+
+/* Runde 48: Weltkarten. Strahlen in der Farbe ihrer Welt (--rc0 kommt aus packs.ts), weicher Schein ringsum */
+.pslot .pcard.wk, .acard.wk:not(.unknown) { filter: drop-shadow(0 0 calc(1.4 * var(--u)) rgba(var(--rc0), .6)); }
+.pcard.wk .pi .pibg { background:
+  radial-gradient(circle at 50% 50%, rgba(var(--rc0), .5), transparent 42%),
+  repeating-conic-gradient(from 0deg, rgba(var(--rc0), .24) 0 8deg, rgba(200,110,255,.12) 8deg 12deg, transparent 12deg 26deg); }

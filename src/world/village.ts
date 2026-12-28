@@ -1,5 +1,11 @@
+import { glowPx } from './glow';
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { fixMischungen, fixTraeume, MISCHUNGEN, SLIM, TRAEUME, traeumeVon, traumName, WECKEN } from '../data/schlank';
+import { drawBubbleBox } from './bubble';
+import { THEMES_ON } from './scenery';
+import { DORF_RANG, PLATZ_RANK, RANK_DECO, decoShown, dorfRang, FLOWER_SHARE, henCount, lampEvery, pathKind } from '../data/dorfrang';
+import { PLATZ_OUTLINE, PLATZ_W, withOutline, platzArt, platzColor, platzFor, type PlatzId } from './dorfplatz';
 import { StripCache } from './stripcache';
 import { RectBatch } from './batch';
 /** Runde 14: weicher Schein eines Birnchens (Radius 4 um die Mitte 1 unter der Birne), einmal je Farbe gemalt */
@@ -31,7 +37,8 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, NO_SLOT, SLOTS, wishRoll } from '../data/village';
+import { BAU_STUFEN, bauStufe, naechsteBauStufe, STUFE_NAME } from '../data/baustufe';
+import { BUILD_REQ, BUILDINGS, VILLAGE_UPGRADES, buildUnlocked, erstSpaeter, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
@@ -43,14 +50,25 @@ import { VillageLife } from './villagelife';
 import { PlaceLife } from './placelife';
 import { FESTS, MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
+import { BULB_COLS, bulbBreath, pathFlies } from './dorfabend';
+import { bldLight, windowGlow } from './bldlight';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
-import { goldArrow, hoverFrame } from './marks';
+import { goldArrow, hoverFrame, selectFrame } from './marks';
 import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
+import { holzRate, steinRate, werkOn, werkRates } from '../data/werkhof';
+import { holzWidth, steinWidth } from '../data/werkplatz';
+import { Werkplatz } from './werkplatz';
+import { BUILD_HELP } from '../data/buildhelp';
+import { zooBonusText } from '../data/zoo';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
 import { Wheel } from './wheel';
+import { ausgestellt } from '../data/ausstellung';
+import { curioCount } from '../data/curios';
+import { isGold } from '../data/reisen';
+import { WishWell } from './wishwell';
 import { denkmal, glanzTotal, MON_TIERS, MON_STAGES, MONUMENTS, monKernMult, rankOfStages, stagesDone } from '../data/denkmal';
 
 const rnd = Math.random;
@@ -58,6 +76,12 @@ export interface EnvProp {
   kind: string; x: number; light: boolean; w: number; tier?: number;
   /** Häuser: Stockwerke über dem Erdgeschoss und Nummer (für Zufalls-Deko) */
   floors?: number; n?: number;
+  /** Runde 32: echte Stockwerke (floors = sichtbare, höchstens `showCap`). */
+  realFloors?: number;
+  /** Runde 36: Szene eines Dorf-Platzes (dorfplatz.ts). */
+  scene?: string;
+  /** Runde 39: Deko, die vor dem Platz steht, solange das Dorf noch klein ist. */
+  deco?: string;
   /** Gesperrter Bauplatz: Name und Bedingung */
   lockName?: string; lockText?: string;
 }
@@ -84,24 +108,36 @@ const DENKMAL_W = DENKMAL_GAP * 8 + 22;
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, signpost: 20,
+  statue: 34, jukebox: 30, forscher: 108, winterbaum: 58, winterstand: 46, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, steinbruch: 62, saegewerk: 62, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26, hausgarten: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
 const YARD = 9;
+/** Runde 52: Werke mit eigenem Werkplatz am Dorfrand (Prop `werkhof_stein`/`werkhof_holz`). */
+const WERKE = new Set(['steinbruch', 'saegewerk']);
+const WERKHOF: Record<string, string> = { werkhof_stein: 'steinbruch', werkhof_holz: 'saegewerk' };
 /**
  * Runde 12: größere Fassungen der Gebäude mit Funktion (Sheet env_grand, 64x56, Boden unten), sobald die Grafik sie liefert.
  * Bis dahin die normalen 48x40-Sprites.
  */
 const GRAND_W = 62;
+const STUFEN = new Set<string>(BAU_STUFEN);
 const grand = (kind: string) => hasSheet('env_grand') && hasAnim('env_grand', kind);
 /** Farbe des Schilds je Gebäude (Runde 12). */
 const SIGN_COLOR: Record<string, string> = {
   campfire: '#ff8a3c', tavern: '#e0a040', well: '#6ab8ff', bakery: '#ffcf8a', smithy: '#c8c8e0', stall: '#ff7aa8',
   storehouse: '#c8a070', belltower: '#ffd166', library: '#9a8aff', windmill: '#f0f0d0', bank: '#ffd166', cardshop: '#ff9ad0',
-  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
+  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', steinbruch: '#b8b0c8', saegewerk: '#d89a5a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
-const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad/;
+/** Runde 49: linke obere Ecke der drei Regal-Fächer im Bild `forscher` */
+const REGAL_FACH: [number, number][] = [[15, 9], [4, 34], [25, 34]];
+const LIT = /jukebox|forscher|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad|steinbruch|saegewerk/;
+/** Runde 39: Huhn (Blick nach rechts), Umriss kommt automatisch. w Körper, d Flügel, r Kamm, b Schnabel, e Auge, y Beine. */
+const HEN_ART: Record<string, string[]> = {
+  walk: ['.....r.', '....web', 'ww.www.', 'wwddww.', '.wwww..', '..y.y..'],
+  peck: ['.......', 'w......', 'wwwww..', 'wwddwwr', '.wwwweb', '..y.y..'],
+  sit: ['.......', '.....r.', '....web', 'ww.www.', 'wwddww.', '.wwww..'],
+};
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
 const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
 /** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
@@ -120,7 +156,7 @@ export class Village {
   parts: VPart[] = [];
   /** Runde 6: Jobs, Tag/Nacht-Alltag, Dorffeste */
   life = new VillageLife(this);
-  private rushT = 0;
+  rushT = 0;
   private bellT = 0;
   private bellRing = 0;
   /** Stockwerke je Haus beim letzten Layout (für die Bau-Animation) */
@@ -131,7 +167,14 @@ export class Village {
   places: PlaceLife;
   /** Runde 15: Glücksrad */
   wheel: Wheel;
-  constructor(private g: Game) { this.places = new PlaceLife(g); this.wheel = new Wheel(g); }
+  well: WishWell;
+  constructor(private g: Game) {
+    this.places = new PlaceLife(g); this.wheel = new Wheel(g); this.well = new WishWell(g);
+    const L = (id: string) => this.L(id);
+    this.werkplatz = new Werkplatz({ get time() { return g.time; }, level: L, get state() { return g.s; }, pal: part => g.surface?.pal(part) });
+  }
+  /** Runde 52: Werkplätze von Steinbruch und Sägewerk (nur Optik) */
+  private werkplatz: Werkplatz;
   /** Aufbau der Ruhmeshalle (für das Orts-Leben). */
   hallInfo() { return hallParts(this.g.s); }
   get game() { return this.g; }
@@ -139,13 +182,25 @@ export class Village {
   get oreBoost() { return this.life.ore; }
 
   private L(id: string) { return this.g.s.upgrades[id] || 0; }
+  /** Runde 39: Dorf-Rang 0-5 (nur Optik, siehe data/dorfrang.ts). */
+  rang = 0;
+  private seenRang = -1;
+  private calcRang(): number {
+    const s = this.g.s;
+    if (!isUnlocked(s, 'dorf')) return 0;
+    const force = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dorfrang') : null;
+    if (force !== null && force !== '') return Math.max(0, Math.min(DORF_RANG.length - 1, Number(force) | 0));
+    return dorfRang({ houses: this.L('house'), buildings: BUILDINGS.filter(b => this.L(b) > 0).length, kern: s.kern.count | 0, depth: s.run.maxDepth || 0 });
+  }
   private find(kind: string) { return this.props.find(p => p.kind === kind); }
 
   /** Gebäude abwechselnd links und rechts vom Schacht; nur Gebautes rückt zusammen, außen je ein Baufeld. */
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}`;
+    const winter = this.g.winter.on && isUnlocked(s, 'dorf');
+    const ur = SLIM && s.kern.count >= WECKEN; // schlanke Fassung: der wache Ur-Krümel wohnt neben der Statue
+    const key = `${winter ? 'w|' : ''}${ur ? 'u|' : ''}${ur && s.kern.ende ? 'a|' : ''}${this.hatForscher() ? 'f|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -154,20 +209,28 @@ export class Village {
     const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
     // Runde 12: Krümel-Statue gleich neben dem Schacht (von Anfang an da): hier gibt es die Arbeiter-Upgrades
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
+    if (ur) { const w = this.g.headless ? 80 : 126; this.props.push({ kind: 'urkruemel', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
+    if (ur && s.kern.ende && !this.g.headless) { const w = 78; this.props.push({ kind: 'urandenken', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
     if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
+    // Runde 49: Forscherhaus daneben, sobald es Reisen oder den ersten kuriosen Fund gibt
+    if (this.hatForscher()) { const w = WIDTH.forscher; this.props.push({ kind: 'forscher', x: Math.round(cur[0] - w / 2), light: true, w }); cur[0] -= w; }
+    // Runde 45: Winterfest-Baum und Punsch-Bude links neben dem Schacht
+    if (winter) for (const kind of ['winterbaum', ...(L('house') > 0 ? ['winterstand'] : [])]) { const w = WIDTH[kind]; this.props.push({ kind, x: Math.round(cur[0] - w / 2), light: true, w }); cur[0] -= w; }
     let d = 0, n = 0, houseN = 0;
     const tier = L('houselvl');
     const floors = houseFloors(L('house'), floorsBuilt(L));
     let locked: string | null = null;
+    let lastPlatz = -99, nPlatz = 0;
     const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
-      const si = side < 0 ? 0 : 1, w = kind === 'ruhmeshalle' ? hallParts(s).w : grand(kind) ? GRAND_W : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
+      const si = side < 0 ? 0 : 1, w = extra.w ?? (kind === 'ruhmeshalle' ? hallParts(s).w : grand(kind) ? GRAND_W : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26);
       const x = cur[si] + side * w / 2;
       cur[si] += side * w;
       this.props.push({ kind, x, light: LIT.test(kind), w, ...extra });
       return x;
     };
     const next: string[] = [];
+    const edge = typeof document !== 'undefined' && !this.g.headless; // Bot (ohne Seite): altes Dorf, siehe unten
     for (const b of SLOTS) {
       if (NO_SLOT.has(b)) continue;
       const built = b === 'house' ? houseN < L('house') : L(b) > 0;
@@ -176,21 +239,32 @@ export class Village {
         const def = UPGRADE_BY_ID[b];
         const seen = b === 'house' ? houseN === L('house') && houseN < (def?.max ?? 99) : def && s.totals.ore >= def.unlockOre;
         // Baupläne: noch gesperrte Gebäude zeigen einen Bauplatz mit Schloss (nur das nächste)
-        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked) locked = b; continue; }
+        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked || (erstSpaeter(locked, s) && !erstSpaeter(b, s))) locked = b; continue; }
         if (seen && next.length < 2 && !next.includes(b)) next.push(b);
         if (b === 'house') houseN++;
         continue;
       }
+      // Runde 52 (Wunsch der Person): Steinbruch und Sägewerk stehen ganz außen (siehe unten); Seite und Deko der
+      // anderen Gebäude bleiben, wie sie waren, damit alte Dörfer nicht durcheinandergeraten. Nur mit Grafik: ohne
+      // Grafik (Bot) bleibt das alte Dorf, sonst ändern sich die Wege der Dorf-Jobs und das Bot-Ergebnis
+      if (edge && WERKE.has(b)) { n++; d++; continue; }
       const side = n++ % 2 ? 1 : -1;
       // Runde 20: vor manchen Häusern ein kleiner Hausgarten statt Deko (gleiche Breite, nichts verschiebt sich)
       const deco = DECOR[d++ % DECOR.length];
-      place(side, b === 'house' && houseN >= 2 && WIDTH[deco] === 26 && hashN(houseN * 11 + 1) % 3 === 0 ? 'hausgarten' : deco);
+      const garden = b === 'house' && houseN >= 2 && WIDTH[deco] === 26 && hashN(houseN * 11 + 1) % 3 === 0;
+      // Runde 36: selten ein kleiner Szenen-Platz je Biom (Brunnen, Marktstand, Holzstapel …), gleiche Breite wie die Deko
+      const platz = !garden && b === 'house' && WIDTH[deco] === PLATZ_W && THEMES_ON.on ? platzFor(houseN, this.g.surface?.biome?.id, hashN, lastPlatz, nPlatz) : null;
+      if (platz) { place(side, 'dorfplatz', { scene: platz, deco }); lastPlatz = houseN; nPlatz++; }
+      else place(side, garden ? 'hausgarten' : deco);
       if (b === 'house') {
         const kind = 'house_' + HOUSE_STYLES[this.styleOf(houseN)];
         const fl = floors[houseN] ?? 0;
-        const x = place(side, kind, { tier, floors: fl, n: houseN });
+        // Runde 32 (Wunsch der Person: keine schmalen Hochhaus-Türme): höchstens 1-3 Stockwerke sichtbar (fest je Haus),
+        // die übrigen zeigt der Dachaufbau (Gaube, Türmchen, Doppel-Schornstein)
+        const cap = showCap(houseN, kind);
+        const x = place(side, kind, { tier, floors: Math.min(fl, cap), realFloors: fl, n: houseN });
         const before = this.floorMem.get(houseN);
-        if (before !== undefined && fl > before) this.buildFx.push({ x, top: -this.houseTop(kind, fl), t: 1.4 });
+        if (before !== undefined && fl > before) this.buildFx.push({ x, top: -this.houseTop(kind, Math.min(fl, cap)), t: 1.4 });
         this.floorMem.set(houseN, fl);
         this.g.houses.push({ x, used: used[this.g.houses.length] ?? 0 });
         houseN++;
@@ -222,6 +296,15 @@ export class Village {
     }
     // Runde 10: Wegweiser nach dem ersten Kernbruch – hier wählt man, wohin das Dorf zieht
     if (dorf && s.kern.count > 0) place(1, 'signpost');
+    // Runde 52: Steinbruch ganz links, Sägewerk ganz rechts, je mit einem Werkplatz nach außen, der mit der Stufe wächst
+    if (edge && L('steinbruch') > 0) {
+      cur[0] -= YARD; place(-1, 'steinbruch'); cur[0] -= 2;
+      place(-1, 'werkhof_stein', { w: steinWidth(L('steinbruch')), light: false });
+    }
+    if (edge && L('saegewerk') > 0) {
+      cur[1] += YARD; place(1, 'saegewerk'); cur[1] += 2;
+      place(1, 'werkhof_holz', { w: holzWidth(L('saegewerk')), light: false });
+    }
     place(-1, 'tree'); place(1, 'tree_round');
     place(-1, 'tree_blossom'); place(1, 'tree');
     this.half = Math.max(-cur[0], cur[1]) + 10;
@@ -246,7 +329,7 @@ export class Village {
   }
 
   private randomSpot(): number {
-    const doors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26);
+    const doors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !(p.kind in WERKHOF));
     if (!doors.length) return (rnd() - 0.5) * 100;
     return doors[Math.floor(rnd() * doors.length)].x + (rnd() - 0.5) * 8;
   }
@@ -256,6 +339,16 @@ export class Village {
     const g = this.g, vs = g.st.village, T = g.s.village;
     this.checkPlans();
     this.layout();
+    // Runde 39: Dorf-Rang (nur Optik, darum nicht im Bot)
+    if (!g.headless) {
+      this.rang = this.calcRang();
+      if (this.seenRang >= 0 && this.rang > this.seenRang) {
+        const R = DORF_RANG[this.rang];
+        g.rewards?.toast({ text: `Das Dorf wird schöner: ${R.name}`, sub: R.text, color: '#ffd36a', life: 6, quiet: SLIM && g.s.kern.count > 0 }); // jeder Lauf baut das Dorf neu auf, ab Lauf 2 nur in den Verlauf
+      }
+      this.seenRang = this.rang;
+      this.checkBauStufen();
+    }
     for (const b of this.buildFx) {
       b.t -= dt;
       if (rnd() < dt * 20) this.parts.push({ x: b.x + (rnd() - 0.5) * 24, y: b.top + rnd() * 6, vx: (rnd() - 0.5) * 20, vy: -10 - rnd() * 10, life: 0.8, max: 0.8, kind: 'dust' });
@@ -288,12 +381,9 @@ export class Village {
       T.bank = (T.bank || 0) + dt;
       if (T.bank >= vs.bankEvery) { T.bank = Math.min(T.bank - vs.bankEvery, vs.bankEvery); this.interest(); }
     }
-    // Runde 10: Wunschbrunnen – ab und zu wirft ein Bewohner eine Münze hinein
-    if (vs.wishEveryMin > 0) {
-      T.wish = (T.wish || 0) + dt;
-      const every = vs.wishEveryMin * 60;
-      if (T.wish >= every) { T.wish = Math.min(T.wish - every, every); this.wish(); }
-    }
+    // Runde 34: Steinbruch und Sägewerk machen von selbst Baumaterial (Rest wird mitgenommen, stimmt auch bei dt = 0,2 s)
+    this.werke(dt);
+    this.well.update(dt); // Runde 47: Wunschbrunnen
     // Kartenladen: ab und zu ein Gratis-Pack
     if (vs.packEveryMin > 0) {
       T.pack = (T.pack || 0) + dt;
@@ -320,7 +410,7 @@ export class Village {
     }
     if (!fresh) return;
     const name = UPGRADE_BY_ID[fresh]?.name ?? fresh;
-    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0' };
+    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0', keep: true, quiet: SLIM && s.kern.count > 0 }; // ab Lauf 2 kennt man sie: nur in den Verlauf
     g.emit('stats');
   }
 
@@ -334,13 +424,20 @@ export class Village {
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
+    if (p.kind === 'urkruemel' || p.kind === 'urandenken') return -72;
+    if (p.kind === 'winterbaum') return -82;
+    if (p.kind === 'forscher') return -64;
+    if (p.kind === 'tiergarten') return -54; // Runde 53: Sterne und Pfeil über Bläschen und Bonus-Zeile
     if (p.kind === 'gluecksrad') return -56;
+    const bb = this.bauBild(p);
+    if (bb) return bb[2] * 2;
     if (grand(p.kind)) return -56;
     return -40 - (p.tier ? 14 : 0);
   }
   /** Runde 11: Schornstein der detailreichen Gebäude (env_detail), versetzt zur Mitte und y relativ zum Boden. */
   chimney(p: EnvProp): [number, number] {
-    const c = hasSheet('env_detail') && hasAnim('env_detail', p.kind) ? DETAIL_CHIMNEY[p.kind] : undefined;
+    const bb = this.bauBild(p), detail = bb ? bb[0] === 'env_detail' : hasSheet('env_detail') && hasAnim('env_detail', p.kind);
+    const c = detail ? DETAIL_CHIMNEY[p.kind] : undefined;
     return c ?? [6, this.topY(p) + 6];
   }
   topAt(x: number): number {
@@ -349,9 +446,9 @@ export class Village {
   }
 
   /** Sekunden bis zum nächsten Ereignis eines Gebäudes (für Anzeigen), sonst -1. */
-  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack' | 'wish'): number {
+  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack'): number {
     const vs = this.g.st.village, T = this.g.s.village;
-    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? vs.bankEvery : 0) : kind === 'wish' ? vs.wishEveryMin * 60 : vs.packEveryMin * 60;
+    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? vs.bankEvery : 0) : vs.packEveryMin * 60;
     return every > 0 ? Math.max(0, every - (T[kind] || 0)) : -1;
   }
 
@@ -405,7 +502,7 @@ export class Village {
   /** Runde 10: Stil eines Hauses – selbst gewählt (bleibt über den Kernbruch) oder der feste Zufall. */
   styleOf(i: number): number {
     const v = this.g.s.home?.styles?.[i];
-    return typeof v === 'number' && v >= 0 && v < HOUSE_STYLES.length ? v : houseStyle(i);
+    return typeof v === 'number' && v >= 0 && v < HOUSE_STYLES.length ? v : THEMES_ON.on ? houseStyleIn(i, this.g.surface?.biome?.id) : houseStyle(i);
   }
   setStyle(i: number, st: number | null) {
     const s = this.g.s;
@@ -416,24 +513,6 @@ export class Village {
     this.layout();
     const p = this.props.find(q => q.n === i && q.kind.startsWith('house_'));
     if (p) this.buildFx.push({ x: p.x, top: -this.houseTop(p.kind, p.floors ?? 0), t: 0.8 });
-  }
-
-  /** Wunschbrunnen: Münze fliegt hinein, dann ein Zufalls-Geschenk (alles klein, kein Multiplikator). */
-  private wish() {
-    const g = this.g, w = this.find('wishwell');
-    const x = w ? w.x : 0;
-    const r = wishRoll(rnd(), this.L('wishwell'));
-    const rate = Math.max(1, g.s.oreRate);
-    for (let k = 0; k < fxN(18); k++) this.parts.push({ x, y: -14, vx: (rnd() - 0.5) * 50, vy: -50 - rnd() * 50, life: 1.2, max: 1.2, kind: k % 3 ? 'star' : 'coin' });
-    g.s.village.wishes = (g.s.village.wishes || 0) + 1;
-    let text = '';
-    if (r.kind === 'pack') { g.s.packs++; g.emit('pack'); text = 'ein Pack!'; }
-    else if (r.kind === 'shards' && isUnlocked(g.s, 'packs')) { g.addShards(r.n, x, GROUND_Y - 20); text = `${r.n} Splitter`; }
-    else if (r.kind === 'rain') { g.rainBalls(r.balls, rate * r.sec); text = `Kugel-Regen (${r.balls} Kugeln)`; }
-    else { const v = rate * (r.kind === 'ore' ? r.sec : 40); g.addOre(v, x, GROUND_Y - 20, true); text = `+${oreTxt(v)}`; }
-    if (g.headless) return;
-    g.float(x, GROUND_Y - 40, 'Wunsch erfüllt!', '#9fe8ff', 8);
-    g.rewards?.toast({ text: `Wunschbrunnen: ${text}`, sub: 'ein Bewohner hat eine Münze geworfen', color: '#9fe8ff', life: 3.5 });
   }
 
   private freePack() {
@@ -507,13 +586,64 @@ export class Village {
   /** Zeichnet ein Gebäude mit Sprite oder Platzhalter. false = nicht zuständig (Game zeichnet es). ctx steht auf Bodenhöhe. */
   drawProp(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
     // Runde 12: Gebäude mit Funktion heben sich ab (eigener gepflasterter Platz, Schild), Statue für die Arbeiter
+    // Runde 39: kleines Dorf = weniger Kleinkram; dafür Gras und Steinchen am Platz
+    if (RANK_DECO.has(p.kind) && isUnlocked(this.g.s, 'dorf') && !decoShown(this.rang, hash01(p.x * 0.77 + 3))) { this.drawTuft(ctx, p.x); return true; }
+    if (p.kind === 'dorfplatz' && this.rang < PLATZ_RANK) return this.drawPlatzDeco(ctx, p);
+    if (p.kind in WERKHOF) { this.drawWerkhof(ctx, p); return true; }
     const fn = FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten';
     if (fn) this.drawYard(ctx, p);
     if (p.kind === 'statue') this.drawStatue(ctx, p);
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
-    const done = p.kind === 'statue' || p.kind === 'jukebox' || this.drawPropInner(ctx, p, dark);
+    if (p.kind === 'forscher') this.drawForscher(ctx, p);
+    if (p.kind === 'urandenken') { drawSprite(ctx, 'urfest', this.g.urfest.on ? 'torte' : 'andenken', this.g.time, Math.round(p.x), -41); return true; }
+    if (p.kind === 'urkruemel') { // sein Bett: Kopfteil, er selbst, Fußteil mit Kuchentisch (Sheet `urplatz`)
+      const x = Math.round(p.x), pose = dark && !this.g.urfest.on ? 'schlaf' : this.g.time % 17 < 0.4 ? 'blinzel' : 'wach';
+      drawSprite(ctx, 'urplatz', 'hinten', 0, x, -41);
+      drawSprite(ctx, 'urkruemel', pose, this.g.time, x, -35);
+      drawSprite(ctx, 'urplatz', 'vorn', 0, x, -41);
+      const na = 1 - daylight(dayPhase(this.g.time));
+      if (na > 0.1) for (const s of [-1, 1]) { glowPx(ctx, x + s * 53, -37, 26, 'warm', 0.5 * na); this.g.ambience.lights.push([x + s * 45, -36, 62 * na]); }
+      this.g.ambience.lights.push([x, -40, 60]);
+      return true;
+    }
+    const done = p.kind === 'statue' || p.kind === 'jukebox' || p.kind === 'forscher' || this.drawPropInner(ctx, p, dark);
     if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;
+  }
+
+  /**
+   * Runde 52b (Wunsch der Person: Gebäude sollen sich beim Aufwerten richtig verändern): Bild-Stufe I–III aus der
+   * Ausbau-Stufe (`data/baustufe.ts`). Gibt Sheet, Animation und y der Mitte (über dem Boden) zurück, oder null,
+   * wenn das Gebäude keine Stufen hat. I = schlichte 48x40-Fassung, II = große, III = Pracht (64x72).
+   */
+  bauBild(p: EnvProp, anim = p.kind): [string, string, number] | null {
+    if (!STUFEN.has(p.kind) || !grand(p.kind)) return null;
+    const st = this.bauStufeOf(p.kind);
+    if (st === 3 && hasAnim('env_pracht', anim)) return ['env_pracht', anim, -36];
+    if (st === 1) {
+      for (const sh of ['env_detail', 'env_wide']) if (hasAnim(sh, anim)) return [sh, anim, -20];
+    }
+    return hasAnim('env_grand', anim) ? ['env_grand', anim, -28] : null;
+  }
+  bauStufeOf(kind: string): 1 | 2 | 3 {
+    const lvl = this.g.s.upgrades[kind] || 0;
+    const max = VILLAGE_UPGRADES.find(u => u.id === kind)?.max ?? 10;
+    return bauStufe(lvl, max);
+  }
+  /** Bild-Stufe gestiegen: Konfetti am Gebäude und eine Meldung (nur mit Grafik, nur nach einem Kauf). */
+  private bauSeen = new Map<string, number>();
+  private checkBauStufen() {
+    for (const kind of BAU_STUFEN) {
+      const lvl = this.g.s.upgrades[kind] || 0;
+      if (!lvl) { this.bauSeen.delete(kind); continue; }
+      const st = this.bauStufeOf(kind), was = this.bauSeen.get(kind);
+      this.bauSeen.set(kind, st);
+      if (was !== undefined && st > was && this.find(kind)) {
+        this.placeParty(kind, '#ffd166', st === 3);
+        const name = VILLAGE_UPGRADES.find(u => u.id === kind)?.name ?? kind;
+        this.g.rewards?.toast({ text: st === 3 ? `${name}: Prachtbau!` : `${name} ausgebaut!`, sub: st === 3 ? 'Stufe III, mit Türmchen' : 'Stufe II, jetzt groß', color: '#ffd166' });
+      }
+    }
   }
 
   /** Runde 15: welches Gebäude zu einem Ort-Schlüssel der Upgrade-Leiste gehört (statue, homes, Gebäude-Art). */
@@ -530,6 +660,9 @@ export class Village {
       ? this.props.filter(q => q.kind.startsWith('house_')).reduce<EnvProp | undefined>((a, q) => (!a || (q.n ?? 0) > (a.n ?? 0) ? q : a), undefined)
       : this.propFor(key);
     if (!p) return null;
+    // Runde 52: bei den Werken gehört der Werkplatz dazu (dort sieht man, was die Stufe gebracht hat)
+    const yard = WERKE.has(key) ? this.find(key === 'steinbruch' ? 'werkhof_stein' : 'werkhof_holz') : undefined;
+    if (yard) { const a = Math.min(p.x - p.w / 2, yard.x - yard.w / 2), b = Math.max(p.x + p.w / 2, yard.x + yard.w / 2); return [a - 20, GROUND_Y - 70, b + 20, GROUND_Y + 14]; }
     const w = Math.max(p.w ?? 30, 40);
     return [p.x - w * 1.6, GROUND_Y + this.topY(p) - 24, p.x + w * 1.6, GROUND_Y + 14];
   }
@@ -571,11 +704,7 @@ export class Village {
       const sx = x0 + i * 6;
       // sanftes Wippen nacheinander, kein Aufblitzen
       const sy = y + Math.round(Math.sin(this.g.time * 1.6 + i * 0.7) * 0.6);
-      ctx.fillStyle = '#1a0f2c';
-      ctx.fillRect(sx + 1, sy - 1, 3, 5); ctx.fillRect(sx - 1, sy + 1, 7, 2);
-      ctx.fillStyle = col;
-      ctx.fillRect(sx + 2, sy - 1, 1, 5); ctx.fillRect(sx, sy + 1, 5, 1); ctx.fillRect(sx + 1, sy + 2, 3, 1);
-      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.7; ctx.fillRect(sx + 2, sy, 1, 1); ctx.globalAlpha = 1;
+      drawGlanzStar(ctx, sx, sy, col);
     }
     if (gl > 0) {
       ctx.globalAlpha = Math.min(0.5, gl * 0.25);
@@ -587,6 +716,12 @@ export class Village {
   }
 
   /** Runde 12: Pflaster-Platz und Schild mit Farbe des Gebäudes. Nur Optik. */
+  /** Runde 52: Werkplatz neben Steinbruch (links) bzw. Sägewerk (rechts); Kante am Gebäude = innere Seite des Props. */
+  private drawWerkhof(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    if (!this.werkplatz.ready()) return;
+    if (p.kind === 'werkhof_stein') this.werkplatz.drawStein(ctx, Math.round(p.x + p.w / 2));
+    else this.werkplatz.drawHolz(ctx, Math.round(p.x - p.w / 2));
+  }
   private drawYard(ctx: CanvasRenderingContext2D, p: EnvProp) {
     // Runde 14 (Leistung): Platz und Schild sind fest, darum einmal je Art und Breite als Bild gemalt
     const half = Math.round(p.w / 2) + YARD - 2;
@@ -610,7 +745,10 @@ export class Village {
   private drawStatue(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const x = Math.round(p.x), n = this.g.crewSize();
     const mat = n >= 15 ? 'gold' : n >= 5 ? 'bronze' : 'stone';
-    // Stufen und Sockel
+    // Runde 47: Statue und Sockel aus einem Bild (vorher das kleine Figürchen doppelt so groß gezogen)
+    const art = hasAnim('kstatue', mat);
+    if (art) drawSprite(ctx, 'kstatue', mat, 0, x, -28);
+    else {
     ctx.fillStyle = '#3a3450'; ctx.fillRect(x - 15, -3, 30, 3);
     ctx.fillStyle = '#5a5478'; ctx.fillRect(x - 15, -3, 30, 1);
     ctx.fillStyle = '#4a4466'; ctx.fillRect(x - 11, -13, 22, 10);
@@ -620,26 +758,51 @@ export class Village {
     ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, -9, 10, 2);
     if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, this.g.time, x, -13 - 22, { scale: 2 });
     else { ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0'; ctx.fillRect(x - 8, -33, 16, 20); }
+    }
     // Runde 15: Arbeiter-Meilensteine sieht man an der Statue: Lorbeer am Schild (ab 3 Glanz-Sternen), Krone (ab 4)
     const gl = this.g.placeGlanz?.get('statue') ?? 0;
+    const ly = art ? -2 : 0; // das Schild sitzt am neuen Sockel etwas höher
     if (gl >= 3) {
-      ctx.fillStyle = '#2f6a3a'; ctx.fillRect(x - 9, -11, 2, 6); ctx.fillRect(x + 7, -11, 2, 6);
-      ctx.fillStyle = '#5fbf5a'; ctx.fillRect(x - 10, -10, 2, 1); ctx.fillRect(x - 9, -8, 2, 1); ctx.fillRect(x + 8, -10, 2, 1); ctx.fillRect(x + 7, -8, 2, 1);
-      ctx.fillStyle = '#9fe38a'; ctx.fillRect(x - 10, -10, 1, 1); ctx.fillRect(x + 9, -10, 1, 1);
+      ctx.fillStyle = '#2f6a3a'; ctx.fillRect(x - 9, ly - 11, 2, 6); ctx.fillRect(x + 7, ly - 11, 2, 6);
+      ctx.fillStyle = '#5fbf5a'; ctx.fillRect(x - 10, ly - 10, 2, 1); ctx.fillRect(x - 9, ly - 8, 2, 1); ctx.fillRect(x + 8, ly - 10, 2, 1); ctx.fillRect(x + 7, ly - 8, 2, 1);
+      ctx.fillStyle = '#9fe38a'; ctx.fillRect(x - 10, ly - 10, 1, 1); ctx.fillRect(x + 9, ly - 10, 1, 1);
     }
     if (gl >= 4) {
-      const cy = -42, c = gl >= 5 ? '#7ef0ff' : '#ffd166';
-      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x - 5, cy - 3, 11, 5);
-      ctx.fillStyle = c; ctx.fillRect(x - 4, cy - 1, 9, 2); ctx.fillRect(x - 4, cy - 2, 1, 1); ctx.fillRect(x, cy - 2, 1, 1); ctx.fillRect(x + 4, cy - 2, 1, 1);
-      ctx.fillStyle = '#ff6fb4'; ctx.fillRect(x, cy - 1, 1, 1);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 4, cy - 1, 1, 1);
+      const cx = art ? x - 2 : x, cy = art ? -39 : -42, c = gl >= 5 ? '#7ef0ff' : '#ffd166';
+      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(cx - 5, cy - 3, 11, 5);
+      ctx.fillStyle = c; ctx.fillRect(cx - 4, cy - 1, 9, 2); ctx.fillRect(cx - 4, cy - 2, 1, 1); ctx.fillRect(cx, cy - 2, 1, 1); ctx.fillRect(cx + 4, cy - 2, 1, 1);
+      ctx.fillStyle = '#ff6fb4'; ctx.fillRect(cx, cy - 1, 1, 1);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 4, cy - 1, 1, 1);
     }
     // sanfter Glanz (wird langsam hell und wieder dunkel, kein Aufblitzen)
     const sh = mat === 'gold' ? Math.pow(Math.max(0, Math.sin(this.g.time * 0.8)), 6) : 0;
-    if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); ctx.globalAlpha = 1; }
+    if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; const gx = art ? x - 8 : x + 5, gy = art ? -36 : -33; ctx.fillRect(gx, gy - 1, 1, 1); ctx.fillRect(gx - 1, gy, 3, 1); ctx.fillRect(gx, gy + 1, 1, 1); ctx.globalAlpha = 1; }
   }
 
   /** Runde 13: Musik-Box (Platte dreht sich, solange Musik läuft; sonst gedimmt). */
+  /** Runde 49: steht das Forscherhaus schon? */
+  hatForscher() { const s = this.g.s; return isUnlocked(s, 'dorf') && (SLIM ? s.kern.count > 0 && (curioCount(s) > 0 || !!s.helden?.length) : isUnlocked(s, 'expedition') || curioCount(s) > 0); }
+  forscherX(): number | null { return this.props.find(p => p.kind === 'forscher')?.x ?? null; }
+  /** Forscherhaus: Regal mit den ausgestellten Kuriositäten links, Haus rechts, wartende Kisten vor der Tür. */
+  private drawForscher(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const x = Math.round(p.x), s = this.g.s, t = this.g.time;
+    if (!hasSheet('forscher')) return;
+    drawSprite(ctx, 'forscher', 'idle', t, x, -30);
+    ausgestellt(s.curio).forEach((id, i) => {
+      const [fx, fy] = REGAL_FACH[i];
+      if (hasAnim('curio', id)) drawSprite(ctx, 'curio', id, t, x - 52 + fx + 8, -59 + fy + 8);
+    });
+    // wartende Kisten: höchstens vier sichtbar, dahinter die Zahl
+    const k = s.reise.kisten, n = Math.min(4, k.length);
+    for (let i = 0; i < n; i++) drawSprite(ctx, 'forscher_ding', isGold(k[i]) ? 'kiste_gold' : 'kiste', 0, x + [34, 46, 2, 40][i], i === 3 ? -19 : -8, { frame: 0 });
+    if (n) {
+      const gold = k.some(isGold), a = 0.16 + 0.08 * Math.sin(t * 1.6);
+      ctx.globalAlpha = a; ctx.fillStyle = gold ? '#ffd166' : '#ffb870';
+      ctx.fillRect(x + 27, -4, 27, 4); ctx.fillRect(x + 24, -2, 33, 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   private drawJukebox(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const x = Math.round(p.x), on = isMusicOn() && !!currentTrack();
     if (hasAnim('jukebox', 'play')) { drawSprite(ctx, 'jukebox', on ? 'play' : 'off', this.g.time, x, -20); return; }
@@ -648,9 +811,61 @@ export class Village {
     ctx.fillStyle = '#ff4fb4'; ctx.fillRect(x - 1, -23, 2, 2);
   }
 
-  /** Runde 15: goldene Ecken um den Ort unter der Maus (nach allen Props gezeichnet). */
+  /** Runde 29: angeklicktes Gebäude (solange die Info-Blase offen ist): Art und Nummer, Häuser nur über die Nummer. */
+  picked: { kind: string; n?: number } | null = null;
+  private pickedProp(): EnvProp | null {
+    const k = this.picked;
+    if (!k) return null;
+    if (k.kind.startsWith('house_')) return this.props.find(q => q.kind.startsWith('house_') && q.n === k.n) ?? null;
+    return this.props.find(q => q.kind === k.kind && q.n === k.n) ?? this.props.find(q => q.kind === k.kind) ?? null;
+  }
+
+  /** Runde 29: aus welchem Sheet ein Gebäude gezeichnet wird (Sheet, Anim, Mitte-y relativ zum Boden). */
+  lightSrc(p: EnvProp): [string, string, number] | null {
+    const bb = this.bauBild(p);
+    if (bb) return bb;
+    if (grand(p.kind)) return ['env_grand', p.kind, -28];
+    if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) return ['env_detail', p.kind, -20];
+    return null;
+  }
+  /** Runde 29: Laternchen am Schild-Pfosten (siehe paintYard), Welt-x und y relativ zum Boden. */
+  signLamp(p: EnvProp): [number, number] {
+    const half = Math.round(p.w / 2) + YARD - 2;
+    return [Math.round(p.x) - half + 8, -9];
+  }
+  /** Runde 29: Fenster der Gebäude glühen abends sanft nach, Laternchen am Schild (jedes Bild, über den festen Teilen). */
+  drawBuildingGlow(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const t = this.g.time, wg = windowGlow(daylight(dayPhase(t)));
+    for (const p of this.props) {
+      if (!FUNCTION_BUILDINGS.includes(p.kind) || p.kind === 'tiergarten' || p.x < x0 - 40 || p.x > x1 + 40) continue;
+      const src = this.lightSrc(p), L = src && bldLight(src[0], src[1]);
+      if (L) {
+        const op = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.38 * wg * (0.94 + 0.06 * Math.sin(t * 0.8 + p.x));
+        ctx.drawImage(L.mask, Math.round(p.x - L.fw / 2), Math.round(src![2] - L.fh / 2));
+        ctx.globalCompositeOperation = op;
+        ctx.globalAlpha = 1;
+      }
+      // Laternchen: Bügel, Gehäuse, warmes Licht (abends heller)
+      const [lx, ly] = this.signLamp(p);
+      ctx.fillStyle = '#2a1a10'; ctx.fillRect(lx - 2, ly - 3, 1, 1); ctx.fillRect(lx - 1, ly - 2, 3, 4);
+      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(lx - 1, ly + 2, 3, 1);
+      ctx.globalAlpha = 0.55 + 0.45 * wg;
+      ctx.fillStyle = '#ffd38a'; ctx.fillRect(lx, ly - 1, 1, 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Runde 15: goldene Ecken um den Ort unter der Maus (nach allen Props gezeichnet). Runde 29: Rahmen ums gewählte Gebäude. */
   drawHover(ctx: CanvasRenderingContext2D) {
+    const sel = this.pickedProp();
+    if (sel) {
+      const half = Math.max(8, Math.round(sel.w / 2) + 1);
+      selectFrame(ctx, sel.x - half, this.topY(sel) - 4, sel.x + half, 2, this.g.time);
+    }
     const p = this.g.hover;
+    if (p === sel) return;
     if (!p || p === 'board' || !this.props.includes(p)) return;
     const half = Math.max(8, Math.round(p.w / 2) - 1);
     hoverFrame(ctx, p.x - half, this.topY(p) - 3, p.x + half, 2, this.g.time);
@@ -668,6 +883,21 @@ export class Village {
 
   private drawPropInner(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
     const t = this.g.time;
+    // Runde 34: Steinbruch und Sägewerk sind nur animiert, wenn sie laufen
+    if ((p.kind === 'steinbruch' || p.kind === 'saegewerk') && grand(p.kind)) {
+      const on = werkOn(this.g.s, p.kind);
+      drawSprite(ctx, 'env_grand', on ? p.kind : p.kind + '_still', t + p.x * 0.01, p.x, -28, { pal: this.g.surface?.pal('building') });
+      return true;
+    }
+    const bb = this.bauBild(p);
+    if (bb) {
+      const ring = p.kind === 'belltower' && this.bellRing > 0;
+      const bloom = p.kind === 'greenhouse' && this.life.fest;
+      const alt = ring ? this.bauBild(p, 'belltower_ring') : bloom ? this.bauBild(p, 'greenhouse_bloom') : null;
+      const [sh, anim, y] = alt ?? bb;
+      drawSprite(ctx, sh, anim, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, y, { pal: this.g.surface?.pal('building') });
+      return true;
+    }
     if (grand(p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_grand', 'belltower_ring');
       drawSprite(ctx, 'env_grand', ring ? 'belltower_ring' : p.kind, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, -28, { pal: this.g.surface?.pal('building') });
@@ -682,6 +912,7 @@ export class Village {
       if (hv) { drawWindows(ctx, hv); drawYardLife(ctx, hv); }
       return true;
     }
+    if (p.kind === 'winterbaum' || p.kind === 'winterstand') { this.g.winter.drawProp(ctx, p); return true; }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
     if (p.kind === 'gluecksrad') { this.wheel.draw(ctx, p, this.g.surface?.pal('building')); return true; }
     // Runde 11 (Polish): großer Förderturm über dem Schacht, Seilscheiben drehen sich
@@ -692,6 +923,7 @@ export class Village {
     if (p.kind === 'denkmal') { this.drawDenkmal(ctx, p, dark); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
     if (p.kind === 'hausgarten') { this.drawHomeGarden(ctx, p); return true; }
+    if (p.kind === 'dorfplatz') { this.drawPlatz(ctx, p); return true; }
     // Runde 11 (Polish): detailreiche Fassungen der Gebäude, 48x40, Boden unten
     if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_detail', 'belltower_ring');
@@ -759,8 +991,7 @@ export class Village {
 
   private drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, icon: number, a: number) {
     ctx.globalAlpha = a;
-    ctx.fillStyle = '#1d1530'; ctx.fillRect(x - 5, y - 1, 11, 8); ctx.fillRect(x - 1, y + 7, 3, 1); ctx.fillRect(x, y + 8, 1, 1);
-    ctx.fillStyle = '#f6ecff'; ctx.fillRect(x - 4, y, 9, 6); ctx.fillRect(x, y + 6, 1, 1);
+    drawBubbleBox(ctx, x - 4, y, 9, 6);
     const P = (dx: number, dy: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + dy, 1, 1); };
     if (icon === 0) { for (const [dx, dy] of [[-2, 1], [-1, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [-1, 3], [0, 3], [1, 3], [0, 4]]) P(dx, dy, '#ff4fb4'); }
     else if (icon === 1) { for (const [dx, dy] of [[1, 1], [1, 2], [1, 3], [2, 1], [-1, 3], [0, 3], [-1, 4], [0, 4]]) P(dx, dy, '#7d3cd0'); }
@@ -788,7 +1019,7 @@ export class Village {
     if (!isUnlocked(this.g.s, 'dorf')) return;
     let a = Infinity, b = -Infinity;
     for (const p of this.props) {
-      if (p.kind === 'shaft' || p.kind.startsWith('tree') || p.kind === 'friedhof' || p.kind === 'tiergarten') continue;
+      if (p.kind === 'shaft' || p.kind.startsWith('tree') || p.kind === 'friedhof' || p.kind === 'tiergarten' || p.kind in WERKHOF) continue;
       a = Math.min(a, p.x - p.w / 2); b = Math.max(b, p.x + p.w / 2);
     }
     if (!(b > a)) return;
@@ -798,12 +1029,17 @@ export class Village {
     const h0 = hall ? hall.x - hall.w / 2 + 4 : 0, h1 = hall ? hall.x + hall.w / 2 - 4 : 0;
     const hx = hall ? Math.round(hall.x + hallParts(this.g.s).off) : 0;
     // Runde 14 (Leistung): der Weg steht still, darum einmal in Kacheln malen statt jedes Bild ~2500 Rechtecke
-    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}`,
-      (c, xa, xb) => this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb));
+    const pk = pathKind(this.rang), fl = FLOWER_SHARE[this.rang] ?? 0, bio = this.g.surface?.biome?.id ?? 'tal';
+    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}|${pk}|${fl}|${bio}|${this.rang >= 5}`,
+      (c, xa, xb) => {
+        if (pk <= 1) this.paintTrail(c, a, b, s0, s1, pk, xa, xb);
+        else this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb, pk === 3 ? (this.rang >= 5 ? 0.13 : 0.07) : 0);
+        if (fl > 0) this.paintFlowers(c, a, b, s0, s1, fl, bio, xa, xb);
+      });
   }
-  private pathCache = new StripCache(0, 4);
+  private pathCache = new StripCache(-3, 7);
   /** Malt die Wegsteine von a bis b; gezeichnet wird nur, was zwischen xa und xb liegt (die Steinfolge bleibt gleich). */
-  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number) {
+  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number, mosaic = 0) {
     const [h0, h1, hx] = hall ?? [0, 0, 0];
     const to = Math.ceil(b);
     let x = Math.floor(a);
@@ -821,6 +1057,12 @@ export class Village {
       }
       const w = 3 + Math.floor(hash01(Math.floor(x) * 0.91 + 4) * 4);
       if (x + w > s0 && x < s1) { x = s1; continue; }
+      // Runde 39: ab Rang 4 liegt ab und zu ein Mosaik-Stein (Sonne) im Pflaster
+      if (mosaic > 0 && Math.min(x - a, b - x) > 20 && hash01(Math.floor(x / 7) * 3.7 + 1) < mosaic && x + 7 >= xa) {
+        this.paintMosaic(ctx, x);
+        x += 7;
+        continue;
+      }
       // zu den Enden hin lückenhafter (Weg läuft aus)
       const edge = Math.min(x - a, b - x);
       const r = hash01(x * 1.31 + 9);
@@ -842,6 +1084,185 @@ export class Village {
     }
   }
 
+  // ---------------- Runde 39: Dorf wächst mit dem Spielstand (nur Optik) ----------------
+  /** Rang 0-1: Trampelpfad (Erde) bzw. Kiesweg (Kies mit einzelnen Steinen). */
+  private paintTrail(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, kind: number, xa: number, xb: number) {
+    const x0 = Math.max(Math.floor(a), Math.floor(xa)), x1 = Math.min(Math.ceil(b), Math.ceil(xb));
+    for (let x = x0; x < x1; x++) {
+      if (x >= s0 && x < s1) continue;
+      const edge = Math.min(x - a, b - x), r = hash01(x * 1.73 + 5);
+      if (edge < 14 && r > edge / 14) continue; // läuft zu den Enden aus
+      if (kind === 0) {
+        // Erde, mal schmaler, mal breiter; ab und zu ein Grasbüschel mitten im Pfad
+        // Runde 39b: heller, staubiger Lehm mit dunkler Unterkante, damit der Pfad auf dem dunklen Boden zu sehen ist
+        const w = r < 0.2 ? 2 : 3;
+        ctx.fillStyle = '#3a2c30'; ctx.fillRect(x, w - 1, 1, 1);                    // Schatten unten
+        ctx.fillStyle = r < 0.5 ? '#8a7060' : '#967a68'; ctx.fillRect(x, 0, 1, w - 1);
+        if (r > 0.7) { ctx.fillStyle = '#b0967e'; ctx.fillRect(x, 0, 1, 1); }       // Staub im Licht
+        if (r > 0.95) { ctx.fillStyle = '#4f7a5a'; ctx.fillRect(x, -1, 1, 1); }     // Grasbüschel im Pfad
+        else if (r < 0.05) { ctx.fillStyle = '#5a4a48'; ctx.fillRect(x, 1, 1, 1); } // Fußtapfe
+      } else {
+        // Kies: graue Körnchen, dazwischen kleine flache Steine
+        ctx.fillStyle = r < 0.5 ? '#5a5064' : '#655a70'; ctx.fillRect(x, 0, 1, 3);
+        if (r > 0.6) { ctx.fillStyle = '#8c8198'; ctx.fillRect(x, (r * 7 | 0) % 3, 1, 1); }
+        if (hash01(Math.floor(x / 9) * 2.3 + 7) < 0.35 && x % 9 < 4) {
+          ctx.fillStyle = '#3e3448'; ctx.fillRect(x, 0, 1, 3);
+          ctx.fillStyle = '#8c8198'; ctx.fillRect(x, 0, 1, 2);
+          if (x % 9 < 3) { ctx.fillStyle = '#b4a8bc'; ctx.fillRect(x, 0, 1, 1); }
+        }
+      }
+    }
+  }
+
+  /** Rang 4+: kleiner Mosaik-Stein (Sonne) im Pflaster, 7 px breit. */
+  private paintMosaic(ctx: CanvasRenderingContext2D, x: number) {
+    ctx.fillStyle = '#3e3448'; ctx.fillRect(x, 0, 7, 4);
+    ctx.fillStyle = '#9a8ea4'; ctx.fillRect(x, 0, 6, 3);
+    ctx.fillStyle = '#c8a050'; ctx.fillRect(x + 2, 0, 2, 3); ctx.fillRect(x + 1, 1, 4, 1);
+    ctx.fillStyle = '#e8c878'; ctx.fillRect(x + 2, 1, 2, 1);
+    ctx.fillStyle = '#b4a8bc'; ctx.fillRect(x, 0, 1, 1); ctx.fillRect(x + 5, 0, 1, 1);
+  }
+
+  /** Rang 2+: Blumentupfer am Wegrand (über dem Weg, zwischen den Häusern sichtbar). */
+  private paintFlowers(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, share: number, biome: string, xa: number, xb: number) {
+    const cols = biome === 'winter' ? ['#dfe8f5', '#a8c8e8', '#f0d0e0'] : biome === 'wueste' ? ['#e8a050', '#d06a5a', '#f0d070'] : biome === 'kristall' ? ['#8af0ff', '#c8a0ff', '#ff9ad8'] : biome === 'herbst' ? ['#e8a040', '#d0603a', '#f0d070'] : ['#ff9ad8', '#ffd36a', '#a8d8ff', '#f0f0e0'];
+    const stem = biome === 'winter' ? '#6a8a8a' : biome === 'wueste' ? '#7a7a3a' : '#3f6a4a';
+    for (let x = Math.max(Math.floor(a) + 4, Math.floor(xa)); x < Math.min(b - 4, xb); x += 3) {
+      if (x >= s0 - 2 && x < s1 + 2) continue;
+      const r = hash01(x * 2.17 + 31);
+      if (r >= share) continue;
+      const tall = r < share * 0.4;
+      ctx.fillStyle = stem; ctx.fillRect(x, tall ? -2 : -1, 1, tall ? 2 : 1);
+      if (r < share * 0.5) ctx.fillRect(x + 1, -1, 1, 1);
+      ctx.fillStyle = cols[Math.floor(hash01(x * 0.61 + 3) * cols.length)];
+      ctx.fillRect(x, tall ? -3 : -2, 1, 1);
+    }
+  }
+
+  /** Statt Kleinkram: ein Büschel Gras und ein Steinchen (kleines Dorf). */
+  private drawTuft(ctx: CanvasRenderingContext2D, px: number) {
+    const x = Math.round(px), h = hashN(x * 5 + 2), bio = this.g.surface?.biome?.id ?? 'tal';
+    const g1 = bio === 'winter' ? '#c8d4e4' : bio === 'wueste' ? '#8a6a3a' : bio === 'herbst' ? '#7a6a32' : bio === 'kristall' ? '#4a6a7a' : '#3f6a4a';
+    const g2 = bio === 'winter' ? '#eef4fa' : bio === 'wueste' ? '#a8844a' : bio === 'herbst' ? '#a08a3a' : bio === 'kristall' ? '#6a9aaa' : '#5a8a5a';
+    const dx = (h % 7) - 3;
+    ctx.fillStyle = '#1a1226';
+    ctx.fillRect(x + dx - 3, -3, 1, 3); ctx.fillRect(x + dx - 1, -5, 1, 5); ctx.fillRect(x + dx + 1, -4, 1, 4);
+    ctx.fillStyle = g1; ctx.fillRect(x + dx - 2, -2, 1, 2); ctx.fillRect(x + dx, -4, 1, 4);
+    ctx.fillStyle = g2; ctx.fillRect(x + dx, -4, 1, 1); ctx.fillRect(x + dx - 2, -2, 1, 1);
+    if (h & 8) { // Steinchen daneben
+      const sx = x + dx + ((h & 16) ? 4 : -7);
+      ctx.fillStyle = '#1a1226'; ctx.fillRect(sx - 1, -2, 5, 2); ctx.fillRect(sx, -3, 3, 1);
+      ctx.fillStyle = '#7a6f88'; ctx.fillRect(sx, -2, 3, 2);
+      ctx.fillStyle = '#9a8ea4'; ctx.fillRect(sx, -2, 2, 1);
+    }
+  }
+
+  /** Dorf-Platz, solange das Dorf noch klein ist: die Deko, die vorher dort stand. */
+  private drawPlatzDeco(ctx: CanvasRenderingContext2D, p: EnvProp): boolean {
+    const d = p.deco ?? 'tree';
+    if (d.startsWith('tree')) return this.drawTree(ctx, { ...p, kind: d });
+    if (RANK_DECO.has(d) && !decoShown(this.rang, hash01(p.x * 0.77 + 3))) { this.drawTuft(ctx, p.x); return true; }
+    if (hasSheet('env_small') && hasAnim('env_small', d)) { drawSprite(ctx, 'env_small', d, this.g.time + p.x * 0.01, p.x, -16); return true; }
+    this.drawTuft(ctx, p.x);
+    return true;
+  }
+
+  /** Rang 3+: Plätze der Wegleuchten an den Grenzen zwischen Häusern/Gebäuden (Welt-x). */
+  private wayLamps(): number[] {
+    const every = lampEvery(this.rang);
+    if (!every || !isUnlocked(this.g.s, 'dorf')) return [];
+    const key = `${this.props.length}|${every}|${this.props[0]?.x ?? 0}|${this.props[this.props.length - 1]?.x ?? 0}`;
+    if (key === this.lampKey) return this.lampXs;
+    const f = this.g.field, s0 = f.shaftX0 - 12, s1 = f.shaftX1 + 12;
+    const big = this.props.filter(q => q.kind !== 'shaft' && !q.kind.startsWith('tree') && q.w >= 26 && !(q.kind in WERKHOF)).sort((u, v) => u.x - v.x);
+    const out: number[] = [];
+    for (let i = 0; i + 1 < big.length; i++) {
+      const x = Math.round((big[i].x + big[i].w / 2 + big[i + 1].x - big[i + 1].w / 2) / 2);
+      if (x > s0 && x < s1) continue;
+      if (big[i + 1].x - big[i + 1].w / 2 - (big[i].x + big[i].w / 2) > 40) continue; // keine Leuchte mitten im Nichts
+      if (hashN(x * 7 + 3) % every === 0) out.push(x);
+    }
+    this.lampKey = key; this.lampXs = out;
+    return out;
+  }
+  private lampKey = '';
+  private lampXs: number[] = [];
+
+  /** Kleine Wegleuchte (Steinpfosten mit warmem Licht), vor den Häusern. */
+  private drawWayLamps(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const xs = this.wayLamps();
+    if (!xs.length) return;
+    const night = 1 - daylight(dayPhase(this.g.time));
+    for (const x of xs) {
+      if (x < x0 - 6 || x > x1 + 6) continue;
+      if (this.rang >= 5) { this.drawFlowerLamp(ctx, x, night); continue; }
+      stamp(ctx, 'waylamp2', x - 2, -9, 5, 9, c => {
+        c.fillStyle = '#1a1226'; c.fillRect(1, 0, 3, 1); c.fillRect(0, 1, 5, 4); c.fillRect(1, 5, 3, 2); c.fillRect(0, 7, 5, 2);
+        c.fillStyle = '#7a3a3a'; c.fillRect(1, 1, 3, 1);                       // Dächlein
+        c.fillStyle = '#4a3e52'; c.fillRect(2, 5, 1, 2); c.fillRect(1, 7, 3, 1); // Pfosten und Fuß
+        c.fillStyle = '#6a5a72'; c.fillRect(1, 7, 1, 1);
+      });
+      // Glas: am Tag gedämpft, abends warm (kein Blinken)
+      ctx.fillStyle = night > 0.3 ? '#ffd98a' : '#8a7458'; ctx.fillRect(x - 1, -7, 3, 2);
+      ctx.fillStyle = night > 0.3 ? '#fff0c0' : '#a88a5a'; ctx.fillRect(x - 1, -7, 1, 1);
+    }
+  }
+
+  /** Rang 5: Blumenlaterne – schlanker Eisenmast mit Laterne und hängendem Blumenkorb (17 px hoch). */
+  private drawFlowerLamp(ctx: CanvasRenderingContext2D, x: number, night: number) {
+    const bio = this.g.surface?.biome?.id ?? 'tal';
+    const fl = bio === 'winter' ? '#dfe8f5' : bio === 'wueste' ? '#e8a050' : bio === 'kristall' ? '#8af0ff' : bio === 'herbst' ? '#e8a040' : '#ff9ad8';
+    const leaf = bio === 'winter' ? '#6a8a8a' : bio === 'wueste' ? '#7a7a3a' : '#3f6a4a';
+    stamp(ctx, `flowerlamp|${bio}`, x - 5, -17, 10, 17, c => {
+      const O = '#1a1226';
+      c.fillStyle = O;
+      c.fillRect(3, 0, 3, 1); c.fillRect(2, 1, 5, 5);           // Laterne
+      c.fillRect(3, 6, 3, 9); c.fillRect(2, 15, 5, 2);          // Mast und Fuß
+      c.fillRect(0, 7, 4, 1); c.fillRect(0, 8, 1, 2);           // Arm zum Korb
+      c.fillRect(0, 9, 5, 1); c.fillRect(0, 10, 5, 3); c.fillRect(1, 13, 3, 1); // Korb mit Umriss (links)
+      c.fillStyle = '#7a3a3a'; c.fillRect(3, 1, 3, 1);          // Dach
+      c.fillStyle = '#3a3448'; c.fillRect(4, 6, 1, 9); c.fillRect(3, 15, 3, 1); c.fillRect(1, 7, 2, 1);
+      c.fillStyle = '#5a4e66'; c.fillRect(4, 7, 1, 3);          // Licht am Mast
+      c.fillStyle = '#7a5a3a'; c.fillRect(1, 11, 3, 2);         // Korb
+      c.fillStyle = leaf; c.fillRect(0, 10, 5, 1); c.fillRect(1, 12, 1, 2);
+      c.fillStyle = fl; c.fillRect(1, 9, 1, 1); c.fillRect(3, 9, 1, 1); c.fillRect(2, 10, 1, 1); c.fillRect(0, 11, 1, 1);
+    });
+    // Glas der Laterne (kein Blinken)
+    ctx.fillStyle = night > 0.3 ? '#ffd98a' : '#8a7458'; ctx.fillRect(x - 2, -15, 3, 3);
+    ctx.fillStyle = night > 0.3 ? '#fff0c0' : '#a88a5a'; ctx.fillRect(x - 2, -15, 1, 1);
+  }
+
+  /** Rang 1+: Hühner picken vor einigen Häusern (nur aus der Zeit berechnet, nachts sitzen sie). */
+  private drawHens(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const n = henCount(this.rang);
+    if (!n) return;
+    const homes = this.props.filter(q => q.kind.startsWith('house_')).sort((u, v) => u.x - v.x);
+    if (!homes.length) return;
+    const t = this.g.time, night = 1 - daylight(dayPhase(t));
+    for (let i = 0; i < n; i++) {
+      const home = homes[Math.min(homes.length - 1, Math.floor((i + 0.5) * homes.length / n))];
+      const seed = hash01(home.x * 0.37 + i * 11);
+      const span = 8 + seed * 6;
+      const ph = t * (0.12 + seed * 0.06) + seed * 9;
+      const x = Math.round(home.x + (seed < 0.5 ? -1 : 1) * 6 + Math.sin(ph) * span);
+      if (x < x0 - 8 || x > x1 + 8) continue;
+      const dir = Math.cos(ph) >= 0 ? 1 : -1;
+      const brown = seed > 0.55;
+      const pose = night > 0.6 ? 'sit' : Math.floor(t * 0.9 + seed * 7) % 3 === 0 ? 'peck' : 'walk';
+      this.drawHen(ctx, x, pose, dir, brown);
+    }
+  }
+  private drawHen(ctx: CanvasRenderingContext2D, x: number, pose: string, dir: number, brown: boolean) {
+    const art = withOutline(HEN_ART[pose] ?? HEN_ART.walk), h = art.length, w = art[0].length;
+    stamp(ctx, `hen|${pose}|${dir}|${brown}`, x - Math.floor(w / 2), -h + 1, w, h, c => {
+      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+        const ch = art[y][dir > 0 ? xx : w - 1 - xx];
+        const col = ch === 'O' ? PLATZ_OUTLINE : ch === 'w' ? (brown ? '#b0764a' : '#ece4d6') : ch === 'd' ? (brown ? '#8a5436' : '#c8bcae') : ch === 'r' ? '#d0443e' : ch === 'b' ? '#f0b040' : ch === 'y' ? '#d89a3a' : ch === 'e' ? '#1a1226' : null;
+        if (col) { c.fillStyle = col; c.fillRect(xx, y, 1, 1); }
+      }
+    });
+  }
+
   /** Runde 13 (nur Optik): Bewohner strecken sich, schauen sich um, gähnen, winken, summen oder klopfen Staub ab.
    *  Fest per Hash je Bewohner und 4-s-Fenster, ohne Zufallszahlen. */
   private idleFidget(v: Villager): string {
@@ -856,8 +1277,14 @@ export class Village {
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
+    this.g.winter.renderDecor(ctx, x0, x1);
+    this.drawBuildingGlow(ctx, x0, x1);
     this.drawLanterns(ctx, t, x0, x1);
+    this.drawWayLamps(ctx, x0, x1);
+    this.drawHens(ctx, x0, x1);
     this.life.render(ctx, x0, x1);
+    this.g.urfest.render(ctx);
+    { const fx = this.forscherX(); if (fx !== null) this.g.expedition.reisen.render(ctx, fx - 52); }
     for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
     for (const v of this.villagers) {
       if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
@@ -872,23 +1299,29 @@ export class Village {
       if (job) drawSprite(ctx, 'villager_job', job, v.phase, v.x, -6 - lift, { flip: v.dir < 0 });
       else if (hasSheet('villager') && hasAnim('villager', anim)) drawSprite(ctx, 'villager', anim, v.phase, v.x, -6 - lift, { flip: v.dir < 0 });
       else this.drawVillager(ctx, v, moving, lift);
+      if (this.g.winter.on && !v.courier) this.g.winter.hat(ctx, job ? 'villager_job' : 'villager', job ?? anim, v.phase, v.x, -6 - lift, v.dir < 0, v.id ?? 0, true);
       if (!job) this.life.drawTool(ctx, v, -lift);
       if (v.carry && job !== 'carry' && !job?.startsWith('carry')) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));
     }
     this.drawChat(ctx, x0, x1);
     this.life.errands.draw(ctx, x0, x1);
+    this.well.draw(ctx, x0, x1);
+    this.g.runde.render(ctx);
     const sel = this.selected;
     if (sel && this.villagers.includes(sel) && sel.inside <= 0) {
       const x = Math.round(sel.x), y = -18 - Math.round(Math.abs(Math.sin(t * 3)) * 2) - this.life.lift(sel);
       ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x - 3, y - 1, 7, 2); ctx.fillRect(x - 2, y + 1, 5, 1); ctx.fillRect(x - 1, y + 2, 3, 1);
       ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 2, y - 1, 5, 1); ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y + 1, 1, 1);
     }
-    // Glühwürmchen um die Bäume
+    // Glühwürmchen um die Bäume (Runde 28: am Tag kaum zu sehen, abends mehr, dazu nachts welche über dem Weg)
     ctx.globalCompositeOperation = 'lighter';
-    for (const f of this.flies) {
-      const x = f.x0 + Math.sin(t * 0.7 + f.p) * f.r, y = f.y0 + Math.sin(t * 1.1 + f.p * 2) * 5;
+    const nightF = 1 - daylight(dayPhase(t));
+    const flyA = 0.15 + 0.85 * nightF;
+    const fl = this.flies.map(f => ({ x: f.x0 + Math.sin(t * 0.7 + f.p) * f.r, y: f.y0 + Math.sin(t * 1.1 + f.p * 2) * 5, a: flyA * (0.4 + 0.6 * Math.max(0, Math.sin(t * 1.4 + f.p * 3))), p: f.p }));
+    for (const [x, y, a] of pathFlies(x0, x1, nightF, t)) fl.push({ x, y, a, p: x * 0.37 });
+    for (const f of fl) {
+      const x = f.x, y = f.y, a = f.a;
       if (x < x0 || x > x1) continue;
-      const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2.3 + f.p * 3));
       if (hasSheet('firefly') && hasAnim('firefly', 'glow')) drawSprite(ctx, 'firefly', 'glow', t + f.p, x, y, { alpha: a });
       else {
         ctx.fillStyle = `rgba(200,255,140,${a})`; ctx.fillRect(x - 0.5, y - 0.5, 1.5, 1.5);
@@ -951,13 +1384,14 @@ export class Village {
   /** Zusätzliche Lichter (Welt-x, y relativ zum Boden, Radius). */
   lights(): [number, number, number][] {
     const out: [number, number, number][] = [];
+    this.g.winter.lights(out);
     const lan = this.L('lanterns');
-    if (lan) for (const [x, y] of this.lanternBulbs(0)) out.push([x, y, 18]);
+    if (lan) this.lanternBulbs(0).forEach(([x, y], i) => { if (i % 3 === 1) out.push([x, y, 13]); }); // Runde 28: nur jede 3. Birne als Licht, sonst ein greller Streifen über dem Weg
     const b = this.find('bakery');
     if (b && this.rushT > 0) out.push([b.x, -14, 90]);
     // Runde 11 (Polish): Laternen am Förderturm
     const sh = this.find('shaft');
-    if (sh && hasSheet('env_shaft')) { out.push([sh.x - 32, -24, 16]); out.push([sh.x + 32, -24, 16]); }
+    if (sh && hasSheet('env_shaft') && (this.g.intro?.propVis('shaft') ?? 1) >= 1) { out.push([sh.x - 32, -24, 16]); out.push([sh.x + 32, -24, 16]); }
     // Runde 11 (Polish): warmes Licht aus der Ruhmeshalle
     const hall = this.find('ruhmeshalle');
     if (hall) out.push([hall.x + hallParts(this.g.s).off, -14, 30]);
@@ -970,19 +1404,31 @@ export class Village {
       if (hv && houseGlow(hv) > 0.3) out.push([p.x, -10 - (p.floors ?? 0) * 8, 12 + (p.floors ?? 0) * 4]);
     }
     // Runde 15: Gebäude mit Funktion haben am Abend warmes Licht in den Fenstern
-    if (night > 0.3) for (const p of this.props) if (FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten') out.push([p.x, -16, 18]);
+    // Runde 29: Licht genau an den Fenstern der Sprites, dazu das Laternchen am Schild
+    const wg = windowGlow(daylight(dayPhase(this.g.time)));
+    if (wg > 0.3) for (const p of this.props) {
+      if (!FUNCTION_BUILDINGS.includes(p.kind) || p.kind === 'tiergarten') continue;
+      const src = this.lightSrc(p), L = src && bldLight(src[0], src[1]);
+      if (L) for (const [dx, dy, n] of L.spots) out.push([p.x + dx, src![2] + dy, 5 + Math.min(n, 14) * 0.5]);
+      else out.push([p.x, -16, 18]);
+      const [lx, ly] = this.signLamp(p);
+      out.push([lx, ly, 9]);
+    }
+    const ws = this.find('werkhof_stein'), wh = this.find('werkhof_holz');
+    if (ws || wh) this.werkplatz.lights(out, ws ? ws.x + ws.w / 2 : null, wh ? wh.x - wh.w / 2 : null);
+    for (const x of this.wayLamps()) out.push(this.rang >= 5 ? [x - 1, -14, 14] : [x, -6, 10]); // Runde 39: Wegleuchten
     this.life.lights(out);
     return out;
   }
 
   // ---------------- Lichterketten ----------------
-  private lanternBulbs(t: number): [number, number, string][] {
+  private lanternBulbs(_t: number): [number, number, string][] {
     const lvl = this.L('lanterns');
     if (!lvl) return [];
     // Ketten zwischen benachbarten Gebäuden, von der Mitte nach außen, 2 pro Stufe
-    const anchors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !p.kind.startsWith('tree') && p.kind !== 'plot' && p.kind !== 'bench' && p.kind !== 'fence').sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
+    const anchors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !(p.kind in WERKHOF) && !p.kind.startsWith('tree') && p.kind !== 'plot' && p.kind !== 'bench' && p.kind !== 'fence').sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
     const out: [number, number, string][] = [];
-    const cols = ['#ff8ad8', '#ffd36a', '#8af0ff', '#b98aff'];
+    const cols = BULB_COLS; // Runde 28: ruhige warme Farben, kein Farbwechsel
     let chains = 0;
     for (const side of [-1, 1]) {
       const list = anchors.filter(p => Math.sign(p.x) === side);
@@ -991,7 +1437,7 @@ export class Village {
         const n = Math.max(4, Math.round(Math.abs(b.x - a.x) / 6));
         for (let j = 1; j < n; j++) {
           const q = j / n, x = a.x + (b.x - a.x) * q, y = -22 + Math.sin(q * Math.PI) * 5;
-          out.push([x, y, cols[(j + chains + Math.floor(t * 2)) % cols.length]]);
+          out.push([x, y, cols[(j + chains) % cols.length]]);
         }
       }
     }
@@ -1009,7 +1455,11 @@ export class Village {
     ctx.globalCompositeOperation = 'lighter';
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
-    for (const [x, y, c] of bulbs) ctx.drawImage(bulbHalo(c), x - 4, y - 3, 8, 8);
+    // Runde 28: Schein atmet langsam statt zu wechseln, am Tag kaum, abends voll
+    const night = 1 - daylight(dayPhase(t));
+    const ga = ctx.globalAlpha;
+    bulbs.forEach(([x, y, c], i) => { ctx.globalAlpha = ga * (0.35 + 0.65 * night) * bulbBreath(t, i); ctx.drawImage(bulbHalo(c), x - 4, y - 3, 8, 8); });
+    ctx.globalAlpha = ga;
     ctx.imageSmoothingEnabled = sm;
     for (const [x, y, c] of bulbs) B.add(c, x - 0.5, y, 1, 1.5);
     B.flush(ctx);
@@ -1338,9 +1788,10 @@ export class Village {
     const gy = y - GROUND_Y;
     if (gy > 3) return null;
     let best: EnvProp | null = null, bd = 1e9;
-    for (const p of this.props) {
+    for (const q of this.props) {
+      const p = q.kind in WERKHOF ? this.find(WERKHOF[q.kind]) ?? q : q;
       if (!infoKind(p.kind) || (early && p.kind !== 'statue')) continue;
-      const half = Math.max(8, p.w / 2 - 2), d = Math.abs(p.x - x);
+      const half = Math.max(8, q.w / 2 - 2), d = Math.abs(q.x - x);
       if (d > half || gy < this.topY(p) - 2) continue;
       if (d < bd) { bd = d; best = p; }
     }
@@ -1361,8 +1812,31 @@ export class Village {
   }
 
   /** Was die Info-Blase zu einem Gebäude zeigt; live neu berechnet. */
+  /** Runde 34: Steinbruch und Sägewerk legen Stein/Holz in den Vorrat; ab und zu zeigt ein Schwebe-Text, was kam. */
+  private werke(dt: number) {
+    const g = this.g, s = g.s, T = s.village, r = werkRates(s);
+    for (const [kind, mat, rate] of [['steinbruch', 'stein', r.stein], ['saegewerk', 'holz', r.holz]] as const) {
+      if (rate <= 0) continue;
+      const acc = (T[kind + 'Acc'] || 0) + rate * dt, n = Math.floor(acc);
+      T[kind + 'Acc'] = acc - n;
+      if (n <= 0) continue;
+      s.mats[mat] = (s.mats[mat] || 0) + n;
+      T[kind + 'Made'] = (T[kind + 'Made'] || 0) + n;
+      if (g.headless) continue;
+      // gesammelt anzeigen (höchstens alle 6 s), damit es nicht flimmert
+      T[kind + 'Show'] = (T[kind + 'Show'] || 0) + n;
+      const now = g.time, last = this.werkShown[kind] ?? -99;
+      if (now - last < 6) continue;
+      const p = this.find(kind);
+      if (p) g.float(p.x, this.topY(p) - 4, `+${T[kind + 'Show']} ${mat === 'stein' ? 'Stein' : 'Holz'}`, mat === 'stein' ? '#d8d0e8' : '#e0a868', 7);
+      this.werkShown[kind] = now; T[kind + 'Show'] = 0;
+    }
+  }
+  private werkShown: Record<string, number> = {};
+
   info(p: EnvProp): { title: string; lines: string[]; timer?: { text: string; frac: number }; buttons?: InfoButton[] } | null {
     const g = this.g, s = g.s, vs = g.st.village, T = s.village;
+    if (p.kind === 'winterbaum' || p.kind === 'winterstand') return this.g.winter.info(p.kind);
     const lines: string[] = [];
     let timer: { text: string; frac: number } | undefined;
     const up = UPGRADE_BY_ID[p.kind];
@@ -1372,27 +1846,52 @@ export class Village {
     if (p.kind.startsWith('house_')) {
       const hs = g.houses.find(h => h.x === p.x);
       title = `Haus ${(p.n ?? 0) + 1}`;
-      lines.push(`${(p.floors ?? 0) + 1} Stockwerk${p.floors ? 'e' : ''} · ${hs && hs.used > 0 ? `${hs.used} Krümel schlafen hier` : 'gerade schläft niemand hier'}`);
+      lines.push(`${(p.realFloors ?? p.floors ?? 0) + 1} Stockwerk${(p.realFloors ?? p.floors) ? 'e' : ''} · ${hs && hs.used > 0 ? `${hs.used} Krümel schlafen hier` : 'gerade schläft niemand hier'}`);
       const people = this.villagers.filter(v => !v.courier && this.life.homeX(v) === p.x);
       if (people.length) lines.push(`Hier wohnen: ${people.slice(0, 3).map(v => this.life.nameOf(v) + (v.job ? ` (${v.job.name})` : '')).join(', ')}${people.length > 3 ? ' …' : ''}`);
       // Runde 10: Ausbaustufe und Stil (Stil per Klick wählbar, bleibt für immer)
       const i = p.n ?? 0, st = this.styleOf(i), own = s.home?.styles?.[i] !== undefined;
       lines.push(`${HOUSE_TIERS[Math.min(HOUSE_TIERS.length - 1, p.tier ?? 0)]} · Stil: ${HOUSE_STYLE_NAMES[st]}${own ? '' : ' (Zufall)'}`);
       return { title, lines, buttons: [
+        ...(this.g.onHouseView ? [{ label: 'Hineinschauen ⌂', act: () => this.g.onHouseView?.(i) }] : []),
         { label: '◀', act: () => this.setStyle(i, st - 1) },
         { label: 'Stil ▶', act: () => this.setStyle(i, st + 1) },
         ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),
       ] };
+    } else if (p.kind === 'shaft') {
+      // Runde 25: der Förderturm zeigte nur seinen Code-Namen
+      title = 'Förderturm'; lines.push('Hier fahren die Krümel in den Schacht hinunter. Der Förderkorb bringt sie bis ganz nach unten.');
     } else if (p.kind === 'statue') {
       const n = this.g.crewSize();
       title = 'Krümel-Statue';
       lines.push(`${fmt(n)} Krümel im Trupp`, 'Hier gibt es alle Arbeiter-Upgrades (links in der Leiste).');
       lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);
+    } else if (p.kind === 'urkruemel') {
+      const da = fixTraeume(s.kern.traum), tr = traeumeVon(s), misch = fixMischungen(s.kern.misch).length, SPRUCH = ['„Früher war das hier alles Teig.“', '„Habt ihr noch ein Stück Kuchen?“', '„Unter meinem Bart ist es warm.“', '„Grabt nur, ich passe hier oben auf.“', '„Wer hat die sieben Decken wieder hingelegt?“'];
+      title = 'Der Ur-Krümel';
+      lines.push(SPRUCH[Math.floor(g.time / 20) % SPRUCH.length], `${da.length} von ${TRAEUME.length} Träumen erfüllt`);
+      if (misch) lines.push(`${misch} von ${MISCHUNGEN.length} Mischungen geträumt`);
+      if (tr.length) lines.push(`Gerade: ${traumName(tr)}`);
+    } else if (p.kind === 'urandenken') {
+      const f = this.g.urfest;
+      title = f.on ? 'Festkuchen' : 'Andenken';
+      lines.push(f.on ? 'Fünf Kerzen, drei Schichten, null Rosinen.' : 'Für alle, die den Ur-Krümel geweckt haben.');
+      return { title, lines, buttons: [{ label: 'Unsere Reise', act: () => this.g.onReise?.() }, ...(f.on ? [] : [{ label: 'Noch einmal feiern', act: () => { f.start(); } }])] };
     } else if (p.kind === 'jukebox') {
       title = 'Musik-Box';
       const now = currentTrack();
       lines.push(now ? `Läuft: ${now}` : 'Gerade läuft keine Musik.', 'Stücke wählen, sperren oder mischen.');
       return { title, lines, buttons: [{ label: 'Öffnen ♪', act: () => this.g.onJukebox?.() }] };
+    } else if (p.kind === 'forscher') {
+      if (SLIM) {
+        const c = curioCount(s), h = s.helden?.length || 0;
+        return { title: 'Forscherhaus', lines: ['Hier steht, was ihr Seltsames findet, und hier wohnen die Helden.', [c ? `${c} ${c === 1 ? 'Kuriosität' : 'Kuriositäten'}` : '', h ? `${h} ${h === 1 ? 'Held' : 'Helden'}` : ''].filter(Boolean).join(' · ')], buttons: [{ label: 'Betreten', act: () => this.g.onForscher?.() }] };
+      }
+      const n = s.reise.kisten.length;
+      title = 'Forscherhaus';
+      if (n) lines.push(n === 1 ? 'Eine Kiste wartet!' : `${n} Kisten warten!`);
+      lines.push('Trupps losschicken und kuriose Funde ausstellen.');
+      return { title, lines, buttons: [{ label: 'Betreten', act: () => this.g.onForscher?.() }] };
     } else if (p.kind === 'friedhof') {
       title = 'Friedhof'; lines.push('Hier ruhen Krümel, die ein Monster erwischt hat. Die Friedhof-Upgrades stehen links.');
       if (this.g.s.monster?.revived) lines.push(`Schon ${fmt(this.g.s.monster.revived)}-mal ist ein Krümel wieder aufgestanden.`);
@@ -1404,7 +1903,11 @@ export class Village {
       lines.push(`Jede Stufe: dauerhaft +1 % Kernsplitter (jetzt +${Math.round((monKernMult(s) - 1) * 100)} %)`);
       return { title, lines, buttons: [{ label: 'Ziele ansehen', act: () => this.g.onDenkmal?.() }] };
     } else if (p.kind === 'tiergarten') {
-      title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
+      title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Klick auf den Tiergarten = hinein, dort Tiere streicheln (kurz mehr Erz). Die Tiergarten-Upgrades stehen links.');
+      // Runde 30 (Wunsch der Person): sichtbar machen, was die Tiere bringen
+      const zb = zooBonusText(s.zoo);
+      if (zb) lines.push(`Deine Tiere geben dir für immer: ${zb}`);
+      if (this.g.zoo.pets.length && this.g.onZooPark) return { title, lines, buttons: [{ label: 'Betreten ♥', act: () => this.g.onZooPark?.() }] };
     } else if (p.kind === 'plot') {
       title = 'Bauplatz'; lines.push('Hier kann als Nächstes gebaut werden: schau im Reiter Dorf.');
     } else if (p.kind === 'plot_locked') {
@@ -1430,6 +1933,15 @@ export class Village {
       if (p.kind === 'woodpile') lines.push(`${fmt(T.logs || 0)} Scheite gebracht`);
     } else if (up) {
       lines.push(`Stufe ${lvl} · ${up.effect(lvl)}`);
+      // Runde 52b: wann sich das Gebäude sichtbar verändert
+      if (STUFEN.has(p.kind) && lvl > 0) {
+        const nx = naechsteBauStufe(lvl, up.max ?? 10), st = this.bauStufeOf(p.kind);
+        lines.push(nx ? `Aussehen ${STUFE_NAME[st]} · ab Stufe ${nx} ${st === 1 ? 'groß ausgebaut' : 'ein Prachtbau'}` : 'Aussehen III · Prachtbau');
+      }
+      // Runde 30 (Wunsch der Person): sagen, wo bzw. wie man das Gebäude nutzt
+      const bh = BUILD_HELP[p.kind];
+      const use = bh?.nutzen.replace(/^Wirkt von allein\.\s*/, '').replace(/^Klick drauf zeigt.*$/, '').replace(/^Klick drauf: h/, 'H') ?? '';
+      if (use) lines.push(use);
     }
     // Zeitgeber: wann tut das Gebäude wieder etwas?
     const fest = this.life.fest;
@@ -1441,9 +1953,17 @@ export class Village {
       next('Nächste Zinsen', vs.bankEvery - (T.bank || 0), vs.bankEvery);
       lines.push(`etwa +${oreTxt(Math.min(s.ore * vs.bankPct, Math.max(1, s.oreRate) * vs.bankCapSec))}`);
     } else if (p.kind === 'cardshop' && vs.packEveryMin > 0) next('Nächstes Gratis-Pack', vs.packEveryMin * 60 - (T.pack || 0), vs.packEveryMin * 60);
-    else if (p.kind === 'wishwell' && vs.wishEveryMin > 0) {
-      next('Nächster Münzwurf', vs.wishEveryMin * 60 - (T.wish || 0), vs.wishEveryMin * 60);
-      if (T.wishes) lines.push(`${fmt(T.wishes)} Wünsche erfüllt (in diesem Lauf)`);
+    else if (p.kind === 'wishwell') {
+      lines.push(...this.well.info().lines);
+      if (this.well.nextIn() >= 0) next('Nächster Wunsch', this.well.nextIn(), this.well.everySec());
+      if (T.wishes) lines.push(`Schon erfüllt: ${fmt(T.wishes)}`);
+    } else if (p.kind === 'steinbruch' || p.kind === 'saegewerk') {
+      // Runde 34: Werke
+      const l = this.L(p.kind), stein = p.kind === 'steinbruch', on = werkOn(s, p.kind);
+      const rate = stein ? steinRate(l) : holzRate(l), mat = stein ? 'Stein' : 'Holz';
+      if (!on) lines.push(`angehalten: macht gerade kein ${mat} (sonst ${fmt(rate)} pro Minute)`);
+      lines.push(`du hast ${fmt(Math.floor(s.mats[stein ? 'stein' : 'holz'] || 0))} ${mat}`);
+      if (T[p.kind + 'Made']) lines.push(`${fmt(T[p.kind + 'Made'])} ${mat} gemacht (in diesem Lauf)`);
     } else if (p.kind === 'gluecksrad') {
       // Runde 15: Glücksrad
       const w = this.wheel, n = w.stock(), cap = w.cap(), left = w.nextIn();
@@ -1473,7 +1993,13 @@ export class Village {
       { label: '◀', act: () => this.browse(p, -1) },
       { label: '▶', act: () => this.browse(p, 1) },
     ] : undefined;
+    if (p.kind === 'wishwell') return { title, lines: lines.filter(Boolean), timer, buttons: [...this.well.info().buttons, ...(buttons ?? [])] };
+    if (p.kind === 'notice_board' && isUnlocked(this.g.s, 'daily')) return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: 'Bitten ansehen', act: () => this.g.onBoard?.() }, ...(buttons ?? [])] };
     if (p.kind === 'gluecksrad') return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: 'Zum Rad', act: () => this.g.onWheel?.() }, ...(buttons ?? [])] };
+    if ((p.kind === 'steinbruch' || p.kind === 'saegewerk') && up) {
+      const key = p.kind + 'Off', off = !!T[key];
+      return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: off ? 'Weiter arbeiten' : 'Anhalten', act: () => { if (off) delete T[key]; else T[key] = 1; } }, ...(buttons ?? [])] };
+    }
     return { title, lines: lines.filter(Boolean), timer, buttons };
   }
 
@@ -1635,12 +2161,7 @@ export class Village {
     if (own('deco_pumpkin') && ((h >>> 16) & 7) === 2) put('deco_pumpkin', -half - 3, -8);
     if (own('deco_lantern') && ((h >>> 18) & 3) === 3) put('deco_lantern', half + 3, -12);
     if (own('deco_birdhouse') && fl >= 1 && ((h >>> 20) & 3) === 0) put('deco_birdhouse', -half - 4, base - storey * fl);
-    if (own('deco_antenna') && ((h >>> 22) & 3) === 1) { put('deco_antenna', -4, roofTop - 2); return; }
-    if (((h >>> 7) & 3) === 3) { // Wetterfahne
-      ctx.fillStyle = '#8a7a9a'; ctx.fillRect(x, roofTop - 5, 1, 5);
-      const d = Math.sin(t * 0.4 + x) > 0 ? 1 : -1;
-      ctx.fillStyle = '#c8a86a'; ctx.fillRect(d > 0 ? x + 1 : x - 3, roofTop - 5, 3, 1);
-    }
+    // Runde 32 (Wunsch der Person): keine Antenne und keine Wetterfahne mehr auf dem Dach
     if (((h >>> 9) & 3) === 1) { // Schild an der Tür
       if (own('deco_sign')) put('deco_sign', -half - 4, -8);
       else { ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x - half - 4, -10, 5, 3); ctx.fillRect(x - half - 2, -7, 1, 7); }
@@ -1690,9 +2211,9 @@ export class Village {
    * Taubenschlag oder Doppel-Schornstein. So wird die Dach-Linie unruhig wie in einem echten Dorf.
    */
   roofExtra(p: EnvProp): number {
-    if (!p.kind.startsWith('house_') || (p.floors ?? 0) < 2) return 0;
-    const h = hashN((p.n ?? 0) * 7 + 3);
-    return [0, 1, 2, 0, 3, 4, 2, 1][h % 8];
+        // Runde 32: Dachaufbauten wirkten wie Kisten auf dem Dach, deshalb aus (Code bleibt für später)
+    void p;
+    return 0;
   }
   roofExtraH(p: EnvProp): number { return [0, 6, 13, 10, 9][this.roofExtra(p)]; }
   private drawRoofExtra(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
@@ -1763,25 +2284,17 @@ export class Village {
         ctx.fillRect(Math.round(cx - 1 + Math.sin(ph * 5 + k) * 2), Math.round(cy - 8 - ph * 12), 2, 2);
       }
     }
-    if (tier >= 4) { // Fahne auf dem Dach
-      const fx = x - side * 4, fy = top + 2;
-      const wave = Math.sin(t * 3 + x) > 0 ? 1 : 0;
-      ctx.fillStyle = ['#ff6a8a', '#6ad0ff', '#ffd36a'][h % 3];
-      ctx.fillRect(fx + 1, fy - 10 + wave, 5, 2); ctx.fillRect(fx + 1, fy - 8 + wave, 3, 1);
-    }
-    if (tier >= 5) { // goldene Spitze und bunte Lichterkette unter dem Dach
-      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x, top - 4, 1, 5); ctx.fillRect(x - 1, top - 5, 3, 2);
-      if (Math.sin(t * 2 + x) > 0.7) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 2, top - 5, 1, 1); ctx.fillRect(x + 2, top - 5, 1, 1); }
-      const cols = ['#ffd36a', '#ff8ad8', '#8af0ff'];
+    // Runde 32 (Wunsch der Person: komische Flaggen): keine Fahne und keine Goldspitze mehr auf dem Dach
+    if (tier >= 5) { // warme Lichterkette unter dem Dach, feste Farben (kein Blinken)
+      const cols = ['#ffd36a', '#ffb07a', '#ffe0a0'];
       for (let k = -half - 1, i = 0; k <= half + 1; k += 3, i++) {
-        const on = ((i + Math.floor(t * 2.5)) % 4) !== 0;
-        ctx.fillStyle = on ? cols[i % 3] : '#4a3a5a';
+        ctx.fillStyle = cols[i % 3];
         ctx.fillRect(x + k, eave + 1 + (i & 1), 1, 1);
       }
     }
   }
   /** Feste Teile der Haus-Ausbaustufen (ohne Bewegung). */
-  private tierStatic(ctx: CanvasRenderingContext2D, x: number, tier: number, fl: number, top: number, side: number, half: number, eave: number) {
+  private tierStatic(ctx: CanvasRenderingContext2D, x: number, tier: number, fl: number, _top: number, side: number, half: number, eave: number) {
     const cx = x + side * Math.min(7, half - 3), cy = eave - 5;
     ctx.fillStyle = '#4a2e36'; ctx.fillRect(cx - 2, cy - 5, 4, 6);
     ctx.fillStyle = '#7a4a52'; ctx.fillRect(cx - 3, cy - 6, 6, 2);
@@ -1797,17 +2310,51 @@ export class Village {
       for (let k = -17; k <= 17; k += 3) ctx.fillRect(x + k, -3, 1, 3);
       ctx.fillRect(x - 17, -2, 35, 1);
     }
-    if (tier >= 4) { // Fahnenmast, Balkon am obersten Stockwerk
-      const fx = x - side * 4, fy = top + 2;
-      ctx.fillStyle = '#9a8aaa'; ctx.fillRect(fx, fy - 10, 1, 10);
-      if (fl >= 1) {
-        const by = eave + 12, bx = side > 0 ? x - half - 5 : x + half - 1;
-        ctx.fillStyle = '#3a2a3a'; ctx.fillRect(bx, by, 7, 1);
-        ctx.fillStyle = '#d0b8a8';
-        ctx.fillRect(bx, by - 4, 7, 1);
-        for (let k = 0; k < 7; k += 2) ctx.fillRect(bx + k, by - 3, 1, 3);
-      }
+    if (tier >= 4) { // Balkon am obersten Stockwerk (Runde 32: ohne Fahnenmast)
+      if (fl >= 1) this.drawBalcony(ctx, side > 0 ? x - half - 5 : x + half - 1, eave + 12, side);
     }
+  }
+
+  /**
+   * Runde 53 (Stil: Balkon hing ohne Rand in der Luft): Holzbalkon mit dunklem Rand, Bohlen, Geländer mit Handlauf
+   * und zwei schrägen Streben bis an die Hauswand. bx = linke Kante (7 breit), by = Boden-Zeile, side wie drawTier.
+   */
+  private drawBalcony(ctx: CanvasRenderingContext2D, bx: number, by: number, side: number) {
+    const wall = side > 0 ? 1 : -1; // Hauswand liegt rechts (1) bzw. links (-1) vom Balkon
+    const px: [number, number, string][] = [];
+    const P = (dx: number, dy: number, c: string) => px.push([bx + dx, by + dy, c]);
+    // Handlauf, Pfosten, Boden aus Bohlen, Stirnbrett
+    for (let k = 0; k < 7; k++) P(k, -4, k === 0 || k === 6 ? '#8a5a3a' : '#d8a868');
+    for (let k = 0; k < 7; k += 2) for (let r = -3; r <= -1; r++) P(k, r, r === -3 ? '#b07a48' : '#8a5a3a');
+    for (let k = 0; k < 7; k++) { P(k, 0, k % 3 === 1 ? '#c08850' : '#a06a40'); P(k, 1, '#6a3e2a'); }
+    // Streben vom äußeren Ende schräg zur Wand
+    const ox = wall > 0 ? 1 : 5;
+    for (let r = 0; r < 4; r++) P(ox + wall * r, 2 + r, r === 0 ? '#7a4a30' : '#8a5a3a');
+    const own = new Set(px.map(([x, y]) => x * 4096 + y));
+    ctx.fillStyle = '#120c1c';
+    for (const [x, y] of px) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (own.has(nx * 4096 + ny)) continue;
+      // zur Hauswand hin kein Rand (der Balkon steckt in der Wand)
+      if ((wall > 0 && nx >= bx + 6 && dx > 0) || (wall < 0 && nx <= bx && dx < 0)) continue;
+      ctx.fillRect(nx, ny, 1, 1);
+    }
+    for (const [x, y, c] of px) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
+  }
+
+  /** Runde 36: Szenen-Platz zwischen zwei Häusern (von Hand gesetztes Pixel-Bild je Biom, einmal gemalt, dann gestempelt). */
+  private drawPlatz(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const id = p.scene as PlatzId | undefined;
+    if (!id) return;
+    const biome = this.g.surface?.biome?.id ?? 'tal';
+    const art = platzArt(id, biome), h = art.length, w = art[0].length;
+    stamp(ctx, `platz|${id}|${biome}`, Math.round(p.x) - Math.floor(w / 2), -h, w, h, c => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const ch = art[y][x];
+        const col = ch === 'O' ? PLATZ_OUTLINE : platzColor(ch, x, biome);
+        if (col) { c.fillStyle = col; c.fillRect(x, y, 1, 1); }
+      }
+    });
   }
 
   /** Runde 20: kleiner Hausgarten in der Lücke zwischen zwei Häusern (Zaun, Beet, Busch, mal Vogelbad oder Apfelbaum). */
@@ -1998,6 +2545,13 @@ const HOUSE_LOOK: Record<string, { w: number; base: number; storey: number; roof
   h: { w: 18, base: 15, storey: 13, roofH: 16, wall: '#3a2a5a', trim: '#24183a', roof: '#3a8a8a' },
 };
 
+/** Runde 32: wie viele Stockwerke ein Haus höchstens zeigt (fest je Haus: 1, 2 oder selten 3), damit keine Hochhaus-Türme entstehen. */
+export function showCap(n: number, kind = ''): number {
+  const c = [2, 1, 2, 3, 2, 1, 2][hashN(n * 5 + 2) % 7];
+  // schmale Stile (Türmchenhaus, Pilzhaus) höchstens 1 bzw. 2 Stockwerke
+  return kind.endsWith('_h') ? Math.min(1, c) : kind.endsWith('_e') ? Math.min(2, c) : c;
+}
+
 function hashN(n: number): number {
   let h = Math.imul(n + 1, 2654435761) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
@@ -2007,7 +2561,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'jukebox' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
+    || kind === 'statue' || kind === 'urkruemel' || kind === 'urandenken' || kind === 'jukebox' || kind === 'forscher' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
 }
 
 /**
@@ -2034,7 +2588,7 @@ export function hallParts(s: Parameters<typeof hallStage>[0]) {
 }
 
 /** Fester Zufall 0..1 je Zahl (für Varianten, die bei jedem Bild gleich bleiben). */
-function hash01(n: number): number {
+export function hash01(n: number): number {
   const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return v - Math.floor(v);
 }
@@ -2043,4 +2597,33 @@ function hash01(n: number): number {
 function hexA(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+}
+
+/**
+ * Runde 53 (Stil): Glanz-Stern über einem Ort, 5×5 mit dunklem Rand #120c1c, Licht oben links (Creme statt Weiß),
+ * Schatten unten rechts. sx/sy wie vorher (linke Kante, Mittelzeile - 1).
+ */
+const STAR_ROWS = ['..a..', '.aab.', 'aabbc', '.bbc.', '..c..'];
+function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16), f = (v: number) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
+  const r = f(n >> 16 & 255), g = f(n >> 8 & 255), b = f(n & 255);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+const starTone = new Map<string, string[]>();
+function drawGlanzStar(ctx: CanvasRenderingContext2D, sx: number, sy: number, col: string) {
+  let t = starTone.get(col);
+  if (!t) { t = [shade(col, 0.45), col, shade(col, -0.3)]; starTone.set(col, t); }
+  const y0 = sy - 1;
+  ctx.fillStyle = '#120c1c';
+  for (let r = 0; r < 5; r++) {
+    const row = STAR_ROWS[r], a = row.search(/[abc]/), b = row.length - 1 - [...row].reverse().join('').search(/[abc]/);
+    ctx.fillRect(sx + a - 1, y0 + r, b - a + 3, 1);
+  }
+  ctx.fillRect(sx + 1, y0 - 1, 3, 1); ctx.fillRect(sx + 1, y0 + 5, 3, 1);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+    const ch = STAR_ROWS[r][c];
+    if (ch === '.') continue;
+    ctx.fillStyle = t[ch === 'a' ? 0 : ch === 'b' ? 1 : 2];
+    ctx.fillRect(sx + c, y0 + r, 1, 1);
+  }
 }

@@ -2,7 +2,7 @@
 // Die Krümel graben den Käfig frei und knacken das Schloss von selbst (ein Klick hilft mit).
 // Befreite Tiere ziehen für immer in den Tiergarten beim Dorf: anschauen, streicheln, kleiner Bonus.
 // Tiere bleiben über den Kernbruch. Jede Art gibt einen kleinen dauerhaften Bonus, der mit
-// „Freundschaft“ (weitere befreite Tiere derselben Art) wächst. Grafik: vorerst Platzhalter (siehe ROADMAP.md).
+// „Freundschaft“ (weitere befreite Tiere derselben Art) wächst. Grafik: vorerst Platzhalter.
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
@@ -32,6 +32,8 @@ export interface AnimalDef {
   deep?: boolean;
   /** Runde 15: steckt nicht im Käfig, sondern im Bernstein oder als scheues Tier in einem Bau (zählt nicht für 100 %) */
   via?: 'amber' | 'burrow';
+  /** Runde 41: seltenes Tier aus einem Sternenkäfig (spätes Mid/Late, zählt nicht für 100 %) */
+  late?: boolean;
 }
 /** Runde 15: wie ein Tier im Untergrund festsitzt. */
 export type RescueKind = 'cage' | 'amber' | 'burrow';
@@ -55,6 +57,10 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'luchs', name: 'Kristall-Luchs', from: 132, rarity: 'epic', bonus: 'dmg', per: 0.05, col: ['#b0c8ff', '#6a6ab0', '#7ae8ff'], shape: 'long', desc: 'seine Pinselohren glitzern wie Kristall' },
   { id: 'drache', name: 'Glutdrachen-Baby', from: 145, rarity: 'legendary', bonus: 'dmg', per: 0.08, col: ['#ff7a4a', '#9a2a1a', '#ffe36a'], shape: 'big', desc: 'niest kleine Funken' },
   { id: 'fohlen', name: 'Sternenfohlen', from: 160, rarity: 'legendary', bonus: 'shard', per: 0.1, col: ['#e0d8ff', '#8a7ac8', '#ffd166'], shape: 'big', desc: 'hinterlässt Sternenstaub, wo es trabt' },
+  // Runde 41 (Wunsch der Person): seltene Tiere aus Sternenkäfigen, nur ab spätem Mid
+  { id: 'mondhase', name: 'Mondhäschen', from: 150, rarity: 'epic', bonus: 'xp', per: 0.04, col: ['#e0e8ff', '#7a86c0', '#ffe9a0'], shape: 'hop', desc: 'auf der Stirn schimmert ein kleiner Mond', late: true },
+  { id: 'nebelfuchs', name: 'Nebelfuchs', from: 185, rarity: 'epic', bonus: 'shard', per: 0.04, col: ['#b8a0e8', '#5a4890', '#f4ecff'], shape: 'long', desc: 'sein Schwanz zieht kleine Nebelfäden hinter sich her', late: true },
+  { id: 'goldeule', name: 'Goldfeder-Eule', from: 230, rarity: 'legendary', bonus: 'ore', per: 0.04, col: ['#ffd27a', '#a8742a', '#fff4c8'], shape: 'bird', desc: 'jede Nacht verliert sie eine goldene Feder', late: true },
   // Runde 12: je Kern-Schicht ein Tier (auch in den Käfigen der Wächter)
   { id: 'glutferkel', name: 'Glutferkel', from: 200, rarity: 'rare', bonus: 'ore', per: 0.02, col: ['#ff9a6a', '#a8402a', '#ffe36a'], shape: 'round', desc: 'wälzt sich am liebsten in warmer Asche', deep: true },
   { id: 'sternkatze', name: 'Sternenkätzchen', from: 250, rarity: 'epic', bonus: 'xp', per: 0.03, col: ['#3a3a7a', '#1e1a48', '#ffd25a'], shape: 'long', desc: 'im Fell funkeln kleine Sterne, nachts ist es wach', deep: true },
@@ -69,8 +75,16 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'libelle', name: 'Bernstein-Libelle', from: 84, rarity: 'rare', bonus: 'xp', per: 0.03, col: ['#ffb04a', '#a0581a', '#7ae8ff'], shape: 'bird', desc: 'hat Millionen Jahre geschlafen und ist putzmunter', via: 'amber' },
   { id: 'gecko', name: 'Urzeit-Gecko', from: 118, rarity: 'epic', bonus: 'ore', per: 0.04, col: ['#5ad0a0', '#1e7a5a', '#ffd25a'], shape: 'long', desc: 'klebt an jeder Wand, sogar an Wolken', via: 'amber' },
 ];
+const WEIBLICH = new Set(['maus', 'kroete', 'motte', 'schildkroete', 'goldeule', 'leerqualle', 'libelle']);
+const SAECHLICH = new Set(['panda', 'drache', 'fohlen', 'mondhase', 'glutferkel', 'sternkatze', 'phoenix', 'weltenhirsch', 'himmelswal', 'eichhorn']);
+/** „Noch ein Mooshase“, „Noch eine Höhlenmaus“. */
+export const tierEin = (a: AnimalDef) => `${WEIBLICH.has(a.id) ? 'eine' : 'ein'} ${a.name}`;
+/** „Ein goldener Mooshase“, „Eine goldene Höhlenmaus“, „Ein goldenes Pandabärchen“. */
+export const tierGolden = (a: AnimalDef) => `${WEIBLICH.has(a.id) ? 'Eine goldene' : SAECHLICH.has(a.id) ? 'Ein goldenes' : 'Ein goldener'} ${a.name}`;
+/** „Mooshase-Baby“; heißt das Tier schon Baby, Küken oder Kitz, bleibt der Name. */
+export const tierBaby = (a: AnimalDef) => (/-(Baby|Küken|Kitz)$/.test(a.name) ? a.name : `${a.name}-Baby`);
 /** Tiere für den Spielfortschritt „alle Tiere“ (ohne Kern-Schichten und ohne die Runde-15-Tiere aus Bau/Bernstein). */
-export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep && !a.via);
+export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep && !a.via && !a.late);
 
 // ---------------- Runde 12: kleine Tiergarten-Momente ----------------
 /** Nachtaktive Tiere: schlafen tagsüber, sind nachts wach (alle anderen schlafen nachts). */
@@ -131,12 +145,47 @@ export interface ZooState {
   /** Runde 15: erfüllte Wünsche (Pflege-Punkte) je Art und insgesamt */
   care: Record<string, number>;
   wishes: number;
+  /** Runde 28 (nur Optik): erwachsen gewordene Babys je Art und Wachs-Zeit (s) des ältesten Babys. Zählt nicht für Freundschaft. */
+  grown: Record<string, number>;
+  growT: Record<string, number>;
 }
-export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0, care: {}, wishes: 0 });
+export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0, care: {}, wishes: 0, grown: {}, growT: {} });
+
+/** Runde 28: so lange (Spielzeit, s) braucht ein Tierbaby, bis es erwachsen ist. */
+export const GROW_SEC = 40 * 60;
+
+/** Noch kleine Babys einer Art. */
+export function babiesLeft(z: ZooState, id: string): number {
+  return Math.max(0, (z.babies[id] || 0) - (z.grown?.[id] || 0));
+}
+
+/** Wie weit das älteste Baby einer Art gewachsen ist (0..1). */
+export function growProgress(z: ZooState, id: string): number {
+  return babiesLeft(z, id) > 0 ? Math.min(1, (z.growT?.[id] || 0) / GROW_SEC) : 0;
+}
+
+/** Lässt Babys wachsen; gibt die Arten zurück, bei denen eins erwachsen wurde. Ändert keine Spielwerte. */
+export function stepGrow(z: ZooState, dt: number): string[] {
+  const out: string[] = [];
+  z.grown ??= {}; z.growT ??= {};
+  for (const id of Object.keys(z.babies)) {
+    if (babiesLeft(z, id) <= 0) { delete z.growT[id]; continue; }
+    const t = (z.growT[id] || 0) + dt;
+    if (t >= GROW_SEC) { z.growT[id] = t - GROW_SEC; z.grown[id] = (z.grown[id] || 0) + 1; out.push(id); if (babiesLeft(z, id) <= 0) delete z.growT[id]; }
+    else z.growT[id] = t;
+  }
+  return out;
+}
 
 function readCounts(o: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (ANIMAL_BY_ID[k] && Number(v) > 0) out[k] = Math.floor(Number(v));
+  return out;
+}
+
+function readTimes(o: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (ANIMAL_BY_ID[k] && Number(v) > 0) out[k] = Math.min(GROW_SEC, Number(v));
   return out;
 }
 
@@ -156,6 +205,8 @@ export function readZoo(data: unknown): ZooState {
     helped: Number(z.helped) || 0,
     care: readCounts(z.care),
     wishes: Math.max(0, Math.floor(Number(z.wishes) || 0)),
+    grown: readCounts(z.grown),
+    growT: readTimes(z.growT),
   };
 }
 
@@ -213,6 +264,9 @@ export function animalsAt(depth: number, via: RescueKind = 'cage'): AnimalDef[] 
 export function rollAnimal(depth: number, have: Record<string, number>, rare = false, r: () => number = Math.random, via: RescueKind = 'cage'): AnimalDef {
   let pool = animalsAt(depth, via);
   if (!pool.length) pool = animalsAt(depth);
+  // Runde 41: Sternenkäfig-Tiere nur selten (seltene Käfige immer, wenn es eins gibt)
+  const lates = pool.filter(a => a.late);
+  if (lates.length) pool = rare || r() < LATE_CHANCE ? lates : pool.filter(a => !a.late);
   if (!pool.length) return ANIMALS[0];
   // Runde 12: Tiere der aktuellen Kern-Schicht kommen dort deutlich öfter (Tiere je Zone)
   const w = pool.map(a => RARITY_WEIGHT[a.rarity] * (rare && a.rarity !== 'common' ? 3 : 1) * (have[a.id] ? 1 : 2.5) * (a.deep && depth - a.from < DEEP_HOME ? DEEP_HOME_BOOST : 1));
@@ -220,6 +274,9 @@ export function rollAnimal(depth: number, have: Record<string, number>, rare = f
   for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return pool[i]; }
   return pool[pool.length - 1];
 }
+
+/** Runde 41: Chance je normalem Käfig (ab der Tiefe des ersten Sternenkäfig-Tiers) auf einen Sternenkäfig. */
+export const LATE_CHANCE = 0.1;
 
 /** Runde 12: Tiere einer Kern-Schicht kommen in den ersten so vielen Metern ab ihrer Schicht so viel öfter. */
 export const DEEP_HOME = 120;
@@ -329,6 +386,29 @@ export function zooBonus(z: ZooState | undefined): Record<ZooBonus, number> {
   if (!z) return out;
   for (const a of ANIMALS) out[a.bonus] += a.per * friendLevel(friendPoints(z, a.id));
   return out;
+}
+
+/**
+ * Runde 30 (Wunsch der Person: man wusste nicht, dass Tiere etwas bringen): Bonus einer Art in Worten,
+ * z. B. „Erz +4 %“ (mindestens Stufe 1, damit auch ein neues Tier zeigt, was es gibt).
+ */
+export function animalBonusText(z: ZooState | undefined, id: string): string {
+  const a = ANIMAL_BY_ID[id];
+  if (!a) return '';
+  return `${BONUS_NAME[a.bonus]} +${pct(a.per * Math.max(1, friendLevel(friendPoints(z, id))))}`;
+}
+/** Alle Tier-Boni zusammen in Worten („Erz +6 % · Tempo +3 %“), leer ohne Tiere. */
+export function zooBonusText(z: ZooState | undefined): string {
+  const b = zooBonus(z);
+  return (Object.keys(BONUS_NAME) as ZooBonus[]).filter(k => b[k] > 0).map(k => `${BONUS_NAME[k]} +${pct(b[k])}`).join(' · ');
+}
+
+/** Runde 38: kurz fürs Schild im Dorf: größter Tier-Bonus und wie viele es noch gibt („Erz +6 % (+2)“). */
+export function zooBonusShort(z: ZooState | undefined): string {
+  const b = zooBonus(z);
+  const ks = (Object.keys(BONUS_NAME) as ZooBonus[]).filter(k => b[k] > 0).sort((x, y) => b[y] - b[x]);
+  if (!ks.length) return '';
+  return `${BONUS_NAME[ks[0]]} +${pct(b[ks[0]])}${ks.length > 1 ? ` (+${ks.length - 1})` : ''}`;
 }
 
 export function zooStats(s: GameState, L: (id: string) => number): ZooStats {

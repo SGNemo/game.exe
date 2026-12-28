@@ -4,7 +4,7 @@
 import { oreTxt } from '../coins';
 import { wardensBeaten } from './monsters';
 import type { GameState } from '../state';
-import { CARDS } from './cards';
+import { CARDS, CORE_CARDS } from './cards';
 import { SETS, setOwned } from './sets';
 import { RELICS } from './treasure';
 import { BUILDINGS } from './village';
@@ -13,7 +13,7 @@ import { fmt } from '../format';
 import { shinyCards, shinySets, totalStars } from './fusion';
 import { albumTotal } from './zones';
 import { STORIES } from './stories';
-import { CURIOS } from './curios';
+import { CURIO_MAIN, dateCount, mainCount } from './curios';
 import { WONDERS, wonderGolds, wonderKinds } from './wonders';
 
 export type AchCat = 'abbau' | 'tiefe' | 'kruemel' | 'plinko' | 'glueck' | 'packs' | 'dorf' | 'monster' | 'kern' | 'spieler' | 'geheim';
@@ -157,13 +157,13 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('packs', 'packs', ['Raschel raschel', 'Pack-Fan', 'Pack-Süchtig', 'Pack-Profi', 'Pack-Legende', 'Pack-Universum'],
     g => `Öffne ${fmt(g)} Packs`, c => c.s.packsOpened, [1, 10, 50, 200, 500, 1000]),
   ...series('cards', 'packs', ['Sammelalbum', 'Halbes Album', 'Dickes Album', 'Fast komplett', 'Alle Karten!'],
-    g => `Besitze ${g} verschiedene Karten`, c => count(c.s.cards), [5, 12, 20, 30, CARDS.length]),
+    g => `Besitze ${g} verschiedene Karten`, c => count(c.s.cards), [5, 12, 20, 30, CORE_CARDS.length]),
   ...series('epic', 'packs', 'Episch!', g => `Besitze ${g} epische Karte${g > 1 ? 'n' : ''}`, c => cardsOf(c.s, 'epic'), [1, 5, 10], { minTier: 1 }),
   ...series('legend', 'packs', ['Legendär!', 'Legenden-Trio', 'Ruhmeshalle'], g => `Besitze ${g} legendäre Karte${g > 1 ? 'n' : ''}`, c => cardsOf(c.s, 'legendary'), [1, 3, 6], { minTier: 2 }),
   ...series('sets', 'packs', ['Set komplett', 'Set-Sammler', 'Set-Meister'], g => `Vervollständige ${g} Karten-Set${g > 1 ? 's' : ''}`, c => setsDone(c.s), [1, 3, SETS.length], { minTier: 1 }),
   ...series('cardlvl', 'packs', 'Aufgelevelt', g => `Bring eine Karte auf Level ${g}`, c => Math.max(0, ...Object.values(c.s.cards)), [3, 5, 8, 10]),
   // Runde 7: Karten-Fusion und Erz-Album
-  ...series('fuse', 'packs', ['Erste Fusion', 'Glitzer-Regal', 'Shiny-Galerie', 'Alles glänzt'], g => `Besitze ${g} Shiny-Karte${g > 1 ? 'n' : ''}`, c => shinyCards(c.s.fused), [1, 10, 25, CARDS.length], { minTier: 1 }),
+  ...series('fuse', 'packs', ['Erste Fusion', 'Glitzer-Regal', 'Shiny-Galerie', 'Alles glänzt'], g => `Besitze ${g} Shiny-Karte${g > 1 ? 'n' : ''}`, c => shinyCards(c.s.fused), [1, 10, 25, CORE_CARDS.length], { minTier: 1 }),
   ...series('stars', 'packs', 'Sternenstaub', g => `Sammle ${g} Shiny-Sterne`, c => totalStars(c.s.fused), [10, 50, 120]),
   ...series('shinyset', 'packs', ['Glänzendes Set', 'Glanz-Kollektion'], g => `Mach ${g} Karten-Set${g > 1 ? 's' : ''} ganz zu Shinys`, c => shinySets(c.s.fused), [1, 4], { minTier: 2 }),
   ...series('sticker', 'abbau', ['Sticker-Fan', 'Klebe-Profi', 'Sticker-Sammler', 'Album-Held'], g => `Sammle ${g} Sticker im Erz-Album`, c => albumTotal(c.s.zoneOre, c.s.zoneGiga).have, [3, 12, 30, 48]),
@@ -200,7 +200,9 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('zoo_help', 'dorf', ['Tierische Hilfe', 'Fleißige Pfoten', 'Zoo-Belegschaft'], g => `Tiere helfen ${g}-mal mit`, c => c.s.zoo?.helped || 0, [1, 50, 500]),
   one('curio_1', 'geheim', 'Moment mal …', 'Finde eine Kuriosität', 1, c => Object.keys(c.s.curio?.found || {}).length, 1, true),
   one('curio_2', 'geheim', 'Kenn ich doch irgendwoher', 'Finde 5 Kuriositäten', 2, c => Object.keys(c.s.curio?.found || {}).length, 5, true),
-  one('curio_3', 'geheim', 'Kurator des Kuriosen', `Finde alle ${CURIOS.length} Kuriositäten`, 4, c => Object.keys(c.s.curio?.found || {}).length, CURIOS.length, true),
+  one('curio_3', 'geheim', 'Kurator des Kuriosen', `Finde alle ${CURIO_MAIN.length} Kuriositäten`, 4, c => mainCount(c.s), CURIO_MAIN.length, true),
+  // Runde 38: Kalender-Funde (nur an bestimmten Tagen)
+  one('curio_kal', 'geheim', 'Rot im Kalender', 'Finde eine Kuriosität, die nur an einem besonderen Tag kommt', 1, c => dateCount(c.s), 1, true),
   one('wonder_gold', 'geheim', 'Alles Gold, was glänzt', 'Lege ein goldenes Wunder frei', 3, c => wonderGolds(c.s).size, 1, true),
   one('zoo_shiny', 'geheim', 'Es glitzert!', 'Finde ein goldenes Shiny-Tier', 3, c => Object.values(c.s.zoo?.shiny || {}).reduce((a, b) => a + b, 0), 1, true),
 
@@ -208,11 +210,11 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('kern', 'kern', ['KERNBRUCH!', 'Kern-Kenner', 'Kern-Profi', 'Kern-Meister', 'Kern-Legende'],
     g => `Mach ${g} Kernbrüche`, c => c.s.kern.count, [1, 3, 10, 25, 50], { minTier: 2 }),
   ...series('kshards', 'kern', 'Kernsplitter-Sammler', g => `Sammle insgesamt ${fmt(g)} Kernsplitter`, c => c.s.kern.total, [10, 100, 1000, 10000], { minTier: 1 }),
-  // Runde 8: Lauf-Herausforderungen und Tagesaufgaben
+  // Schwere Lauf-Themen (früher Herausforderungen) und Bitten vom Dorfbrett (früher Tagesaufgaben)
   ...series('chal', 'kern', ['Regel-Probe', 'Herausforderer', 'Regel-Meister', 'Unbeugsam'],
-    g => `Schaffe ${g} Stufe${g > 1 ? 'n' : ''} bei Lauf-Herausforderungen`, c => Object.values(c.s.chal?.best || {}).reduce((a, b) => a + b, 0), [1, 6, 18, 30], { minTier: 1 }),
+    g => `Schaffe ${g} Stufe${g > 1 ? 'n' : ''} mit schweren Lauf-Themen`, c => Object.values(c.s.chal?.best || {}).reduce((a, b) => a + b, 0), [1, 6, 18, 30], { minTier: 1 }),
   ...series('daily', 'spieler', ['Tagwerk', 'Fleißig', 'Gewohnheitstier', 'Alltagsheld'],
-    g => `Schaffe ${g} Tagesaufgabe${g > 1 ? 'n' : ''}`, c => c.s.daily?.doneTotal || 0, [1, 15, 60, 200]),
+    g => `Erfülle ${g} Bitte${g > 1 ? 'n' : ''} vom Dorfbrett`, c => c.s.daily?.doneTotal || 0, [1, 15, 60, 200]),
 
   // ---- Spieler ----
   ...series('plvl', 'spieler', ['Neuling', 'Auf dem Weg', 'Erfahren', 'Profi', 'Experte', 'Großmeister', 'Krümelkönig'],

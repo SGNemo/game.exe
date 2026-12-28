@@ -29,18 +29,23 @@ export const SHOP_LEVEL: Record<string, number> = {
   schatzball: 9, sternpeg: 11, kometball: 13, blitzpeg: 14,
   // Runde 16: Ketten-, Dreh- und Glocken-Nägel
   kettenpeg: 15, drehpeg: 16, glockpeg: 18,
+  // Runde 39: Zielfach
+  zielfach: 12,
+  laternekugel: 19, igelkugel: 21,
   // Feld
   oreveins: 2, veins: 4, coinblk: 4, field: 5, goldblk: 6,
   hoehlenkunde: 6, newore: 7, beben: 7, bombblk: 8,
   broeckeln: 8, shardblk: 9, zonenerz: 9, ereignisdauer: 10, geschichten: 11,
   meteor: 10, sprengmeister: 11,
+  zuendschnur: 12, wuenschelrute: 13, kugelglocke: 14, gesteinskunde: 15, doppellunte: 15, adernetz: 15, // Runde 39 (dazu Tiefe 62/75/95 m)
   // Dorf (erst nach der Dorf-Freischaltung)
   house: 1, campfire: 6, well: 6, beds: 7, floors: 7, lanterns: 7,
   tavern: 8, storehouse: 8, stall: 9, bakery: 9, smithy: 10,
   houselvl: 10, belltower: 11, library: 11, windmill: 12,
   bank: 13, cardshop: 14, observatory: 16,
-  greenhouse: 14, wishwell: 15, townhall: 17,
+  greenhouse: 14, wishwell: 11, townhall: 17,
   gluecksrad: 13, radspeicher: 14, radgold: 15,
+  steinbruch: 12, saegewerk: 13, steinmetz: 13, foerster: 14, // Runde 34
   // Bauen
   portal: 1, // hängt an der Freischaltung „großes Feld“
   axt: 1, leiterbau: 1, markieren: 6, brueckenbau: 6, gaertner: 8, zimmerei: 9, trampolin: 11,

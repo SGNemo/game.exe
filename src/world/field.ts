@@ -1,11 +1,16 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
+import { DEMO, demoHard } from '../data/demo';
+import { deckeAt, SLIM, slimHp } from '../data/schlank';
+import { rhythmHp } from '../data/rhythm';
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
 import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
-import { findGroups, formIsFree, pickShape, FORM_MIN } from './oreforms';
+import { fixKnolle, GEODE_H, GEODE_W, geodeCells, geodeHash, type GeodeArt, type Knolle } from '../data/geode';
+import { findGroups, formIsFree, pickShape, FORM_MIN, SHAPES } from './oreforms';
+import { nestGrow, rawSpecialSum, specialBoost, specialScale } from '../data/specialcap';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -26,10 +31,12 @@ export function zoneIndex(depth: number): number { return Math.max(0, ROCK_ORDER
 export function zoneOreAt(depth: number): ZoneOre { return ZONES[zoneIndex(depth)].ore; }
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'amber' | 'burrow' | 'curio' | 'rubble' | 'crust' | BlockKind;
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'amber' | 'burrow' | 'curio' | 'urdruse' | 'rubble' | 'crust' | BlockKind;
 /** Sonderblöcke kommen in kleinen Nestern (natürlicher Zufall): Nest-Größe min..max je Art. */
 // Runde 11c: Sonderblöcke kleiner, oft auch einzeln (Menge über die Chancen gleich)
 const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 2], bomb: [1, 3], shard: [1, 2], laser: [1, 1], coin: [1, 3], treasure: [1, 1] };
+/** Runde 49: diese Blöcke darf eine Riesen-Geode überdecken (alles Wertvolle bleibt). */
+const GEODE_OVER = new Set<string>(['zaeh', 'urgestein', 'coin', 'bomb']);
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
 export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
@@ -58,14 +65,19 @@ export interface FieldSave {
   vein?: string[];   // Erz-Ader pro Zelle ('' = Gestein)
   torches?: number[];
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
+  kb?: number;       // Runde 45: tiefster Kern beim Erzeugen (Härte-Verlauf, data/rhythm.ts)
   span?: number;     // so viele Meter ist die Ebene tief (ältere Stände: = rows)
   solid?: number[];  // unabbaubarer Fels (Zellen-Index)
   build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
   marks?: number[];  // markierte Blöcke
   exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
+  ort?: { id: string; cave: string; hp: number }; // Runde 48: Gegend der Stollenkarte
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
+  geode?: Knolle;    // Runde 49: Riesen-Geode (data/geode.ts)
   shp?: number[];    // Runde 19: gesetzte Erz-Formen als Paare [Zelle, Form-Nummer, …] (nur diese verbinden sich)
   edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
+  spb?: number;      // Runde 36: wie viel stärker Ding-Sonderblöcke wirken (gedeckelter Anteil, data/specialcap.ts)
+  pk?: number;       // Runde 30: meiste zählende Blöcke dieser Ebene (für die Ebenen-Leiste „noch X %“)
 }
 
 /** Expedition im Feld: Seitenstollen links/rechts hinter einer Schlucht (Spalten am inneren Rand). */
@@ -86,6 +98,10 @@ export interface WingSave {
 }
 /** Schlucht-Breite in Spalten (siehe data/expedition.ts CHASM_W) */
 export const CHASM = 2;
+/** Runde 31: freistehende Fels-Inseln unter so vielen Zellen werden an Wand/Boden/Fels angebunden oder entfernt */
+export const ISLAND_MIN = 6;
+/** höchstens so viele Zellen Fels als Brücke zur Wand/zum Boden */
+export const ISLAND_LINK = 2;
 /** Seitenstollen sind etwas härter */
 export const WING_HP_MULT = 1.3;
 
@@ -106,16 +122,23 @@ export const VALUE_GROWTH = 1.03;
 /**
  * Härte-Wachstum pro Meter je Zone (Balancing Runde 3): tiefere Zonen werden pro Meter schneller härter.
  * So kann die Stärke, die tiefere Upgrade-Stufen freischalten, nicht davonlaufen (vorher: Schneeball ab ~75 m).
- * Grenzen wie oreAt: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte, Obsidian, Magma.
+ * Grenzen wie oreAt: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte (ab Runde 51 bei 66 m geteilt), Obsidian, Magma.
  */
-export const HP_ZONE_DEPTH = [0, 10, 24, 40, 80, 130];
+export const HP_ZONE_DEPTH = [0, 10, 24, 40, 66, 80, 130, 160];
 export const HP_ZONE_GROWTH: number[] = (() => {
   const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
   if (env) return String(env).split(',').map(Number);
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
   // Runde 9 (Early länger): bis 40 m 1,2 je Meter (vorher 1,14/1,16/1,18), dafür 40-80 m sanfter (1,182 statt 1,22),
   // sodass die Härte bei 80 m genau wie vorher ist. Mid und Late bleiben unverändert.
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.182, 1.19, 1.2];
+  // Runde 39b (Wunsch der Person: Wand bei 56 m weg): 40-80 m nur 1,15 je Meter (die letzten Reihen einer Ebene waren
+  // ~5× härter als die ersten, dort stand alles still), dafür 80-130 m 1,225; ab 130 m etwas härter als vorher (×1,4).
+  // Runde 42: ab 130 m 1,17 statt 1,2 je Meter (Wand bei ~138 m vor dem 1. Kernbruch, Spielweise faul bis 117 min).
+  // Runde 43: ab 160 m (erst nach dem 1. Kernbruch erreichbar) 1,13 statt 1,17 je Meter: Wände von 50–85 min nach dem
+  // 5.–7. Kernbruch, die Kern-Kraft wuchs langsamer als die Härte (jeder Kernbruch legt den Kern 15–20 m tiefer).
+  // Runde 51: im ersten Lauf dauerten die drei Ebenen von 37 bis 67 m je 40–55 min, die danach nur noch 10. Jetzt 40-66 m
+  // 1,128 (vorher 1,15), 66-80 m 1,235 und 80-130 m 1,2129, sodass die Härte ab 130 m genau wie vorher ist.
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.128, 1.235, 1.2129, 1.17, 1.11];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
@@ -163,9 +186,17 @@ export interface SpecialChances {
   goal?: string; pockets?: { wasser: number; gas: number }; ultraExtra?: number;
   /** Runde 17: Areal-Arten links/rechts hinter den Schluchten (data/areale.ts), je Lauf neu */
   areas?: [string, string];
+  /** Runde 45: tiefster Kern bisher (Härte-Verlauf späterer Läufe, data/rhythm.ts) */
+  best?: number;
+  /** Runde 48: Gegend der Stollenkarte (data/stollenkarte.ts): Höhlen-Aussehen und Härte der ganzen Ebene */
+  ort?: { id: string; cave: string; hp: number };
 }
 
 export class Field {
+  /** Runde 48: Gegend der Stollenkarte (fehlt = keine) */
+  ort: { id: string; cave: string; hp: number } | undefined;
+  /** Runde 36: Ding-Sonderblöcke wirken so viel stärker, wie ihr Anteil beim Erzeugen gedeckelt wurde. */
+  spBoost = 1;
   hp: number[] = [];
   maxHp: number[] = [];
   special: Special[] = [];
@@ -182,6 +213,9 @@ export class Field {
   shape: Int32Array = new Int32Array(0);
   private shapeNext = 0;
   forms: { cells: number[]; open: boolean }[] = [];
+  /** Runde 49: Riesen-Geode dieser Ebene (data/geode.ts) und ihre Nummer in `forms` (-1 = offen oder keine) */
+  knolle?: Knolle;
+  knolleForm = -1;
   /** Erz-Bild hat sich geändert: Formen beim nächsten Zugriff neu bestimmen */
   formDirty = true;
   flash: number[] = [];
@@ -199,6 +233,8 @@ export class Field {
   /** Zufalls-Saat für die Optik */
   seed = 0;
   alive = 0;
+  /** Runde 30: höchste Zahl zählender Blöcke dieser Ebene (nur Anzeige: Ebenen-Leiste „noch X %“). */
+  peak = 0;
   appear = 1; // 0..1 Aufbau von unten nach oben
   /** Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen */
   wing: WingSave = { wl: 0, wr: 0, loot: 1, open: [false, false], bRow: [-1, -1], bProg: [0, 0], caches: [], scanned: [] };
@@ -207,9 +243,15 @@ export class Field {
    * „Größeres Feld“ gibt mehr Blöcke (Loot, AoE), macht aber keine Tiefen-Sprünge (Balancing Runde 3).
    */
   span: number;
+  /** Runde 45: tiefster Kern bisher beim Erzeugen (bestimmt den Härte-Verlauf, data/rhythm.ts) */
+  best = 0;
+  /** Härte in dieser Tiefe, in diesem Lauf */
+  hpOf(depth: number): number { if (DEMO) depth += demoHard.m; return hpAt(depth) * (SLIM ? slimHp(depth) : rhythmHp(depth, this.best, hpAt)); }
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
+    this.best = save ? save.kb ?? 0 : chances?.best ?? 0;
+    this.ort = save ? save.ort : chances?.ort;
     this.seed = save ? save.seed ?? (depth0 * 7919 + 17) % 100000 : Math.floor(Math.random() * 100000);
     const n = cols * rows;
     this.shape = new Int32Array(n).fill(-1);
@@ -237,7 +279,9 @@ export class Field {
         cs: Array.isArray(e.cs) && Array.isArray(e.cs[0]) && Array.isArray(e.cs[1]) ? [e.cs[0].map(v => v | 0), e.cs[1].map(v => v | 0)] : undefined,
         ar: Array.isArray(e.ar) && AREAL_BY_ID[e.ar[0]] && AREAL_BY_ID[e.ar[1]] ? [e.ar[0], e.ar[1]] : undefined };
     }
+    if (save?.spb && save.spb > 1 && isFinite(save.spb)) this.spBoost = save.spb;
     if (!save && chances) {
+      this.spBoost = specialBoost(rawSpecialSum(chances));
       this.placeSpecials(chances, () => true);
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
@@ -250,10 +294,12 @@ export class Field {
         const dd = Math.max(-(w - CHASM - 3), Math.min(w - CHASM - 3, d));
         this.makeWings(w + dd, w - dd, chances, () => true);
       }
-      if (chances.structure?.rock) this.shapeEdges(() => true);
+      if (chances.structure?.rock) { this.shapeEdges(() => true); this.tidyIslands(() => true); }
+      this.sealEnclosed(() => true);
       this.placeCaches(chances.caches || 0, () => true);
       if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells, this.goalSide(chances.goal));
       if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
+      if (SLIM) this.paintDecke(() => true);
     }
     this.syncPockets();
     for (let i = 0; i < n; i++) {
@@ -263,8 +309,11 @@ export class Field {
     }
     if (!save) for (const i of this.caveCells) this.hp[i] = -1;
     this.caveCells = [];
+    if (save?.geode) this.knolle = fixKnolle(save.geode, cols, rows);
     this.buildForms();
     this.countAlive();
+    // alter Spielstand ohne pk: abgebaute zählende Zellen dazurechnen (Höhlen zählen dann kurz mit, nur Anzeige)
+    if (save) this.peak = Math.max(this.alive, save.pk ?? this.alive + this.minedCount());
     this.refreshExposed();
     if (!save) this.appear = 0;
   }
@@ -277,9 +326,13 @@ export class Field {
     const cells: number[] = [];
     for (let i = 0; i < this.special.length; i++) if (ok(i)) cells.push(i);
     if (!cells.length) return;
+    // Runde 36: Ding-Sonderblöcke zusammen gedeckelt (data/specialcap.ts), dafür in größeren Nestern
+    const raw = rawSpecialSum(c), scale = specialScale(raw), grow = nestGrow(raw);
     for (const k of ['treasure', 'gold', 'bomb', 'laser', 'coin', 'shard'] as const) {
-      const [a, b] = SPECIAL_NEST[k];
-      const exp = (cells.length * c[k]) / ((a + b) / 2);
+      const capped = k !== 'treasure';
+      const [a0, b0] = SPECIAL_NEST[k];
+      const a = capped ? Math.round(a0 * grow) : a0, b = capped ? Math.round(b0 * grow) : b0;
+      const exp = (cells.length * c[k] * (capped ? scale : 1)) / ((a + b) / 2);
       const nests = Math.floor(exp) + (Math.random() < exp - Math.floor(exp) ? 1 : 0);
       for (let n = 0; n < nests; n++) {
         const start = cells[Math.floor(Math.random() * cells.length)];
@@ -363,7 +416,49 @@ export class Field {
       this.forms.push({ cells, open: keepOpen });
       for (const c of cells) this.form[c] = id;
     }
+    // Runde 49: die geschlossene Riesen-Geode ist eine große Form (gleiche Regeln: erst freigraben, dann bricht sie am Stück)
+    this.knolleForm = -1;
+    const kn = this.knolle && !this.knolle.auf ? this.knolleCells().filter(c => this.hp[c] > 0 && !this.solid[c]) : [];
+    if (kn.length) {
+      const old = wasForm.length === n ? wasForm[kn[0]] : -1;
+      this.knolleForm = this.forms.length;
+      this.forms.push({ cells: kn, open: old >= 0 && was[old]?.open === true });
+      for (const c of kn) this.form[c] = this.knolleForm;
+    }
     for (let id = 0; id < this.forms.length; id++) if (!this.forms[id].open) this.forms[id].open = this.formFree(id);
+  }
+  /** Alle Zellen der Riesen-Geode (auch schon abgebaute) */
+  knolleCells(): number[] { return this.knolle ? geodeCells(this.knolle.x, this.knolle.y).map(([x, y]) => this.at(x, y)) : []; }
+  /**
+   * Riesen-Geode in ein frisches Feld setzen: im Hauptfeld neben dem Schacht, wo am wenigsten im Weg ist. Ohne rnd(),
+   * der Platz kommt aus der Saat. Gibt false zurück, wenn kein Platz frei ist (dann eben in einer späteren Ebene).
+   */
+  plantGeode(art: GeodeArt): boolean {
+    const form = geodeCells(0, 0);
+    let best = Infinity, bx = 0, by = 0;
+    for (let y = 3; y + GEODE_H < this.rows; y++) for (let x = 1; x + GEODE_W < this.cols; x++) {
+      let cost = geodeHash(this.seed, y * 211 + x) * 7 + Math.max(0, 6 - y) + Math.abs(x + 4 - Math.floor(this.cols / 2)) * 0.12;
+      for (const [dx, dy] of form) {
+        if (cost >= best) break; // wird nur teurer
+        const cx = x + dx, cy = y + dy, i = this.at(cx, cy), sp = this.special[i];
+        if (this.inShaft(cx) || this.sideOf(i) || this.isChasm(i) || this.edge[i] || this.link[i] >= 0 || this.build[i] || this.pocketLock[i]
+          || (sp && !GEODE_OVER.has(sp))) { cost = Infinity; break; }
+        if (this.solid[i] || !(this.hp[i] > 0)) cost += 0.9;
+        else if (sp || this.shape[i] >= 0) cost += 0.35;
+      }
+      if (cost < best) { best = cost; bx = x; by = y; }
+    }
+    if (!Number.isFinite(best)) return false;
+    this.knolle = { x: bx, y: by, art, seed: this.seed, picks: [] };
+    for (const i of this.knolleCells()) {
+      this.solid[i] = false; this.special[i] = ''; this.vein[i] = ''; this.shape[i] = -1; this.density[i] = 1;
+      this.maxHp[i] = this.hp[i] = this.calcMax(i);
+    }
+    this.formDirty = true;
+    this.buildForms();
+    this.countAlive();
+    this.refreshExposed();
+    return true;
   }
   /** Form der Zelle (-1 = keine) */
   formOf(i: number): number {
@@ -394,6 +489,31 @@ export class Field {
       if (closed && closed >= this.alive) for (let id = 0; id < this.forms.length; id++) if (!this.forms[id].open) { this.forms[id].open = true; this.formsFreed.push(id); }
     }
   }
+  /**
+   * Runde 47: Eine geschlossene Form kann quer im Schacht liegen (Bot: 2 h fest bei 12 m). Freigraben ging dann nicht,
+   * weil man nur an die Form selbst herankam. Kommt vom Eingang aus kein einziger abbaubarer Block mehr in Reichweite,
+   * gehen die Formen auf, an denen man steht. Gibt true zurück, wenn sich etwas geöffnet hat.
+   */
+  openBlockingForms(): boolean {
+    if (this.formDirty) this.buildForms();
+    const seen = new Uint8Array(this.cols * this.rows), q: number[] = [], hit = new Set<number>();
+    /** true = hier kann man graben */
+    const look = (i: number): boolean => {
+      if (seen[i]) return false;
+      seen[i] = 1;
+      if (this.isOpen(i)) { q.push(i); return false; }
+      if (!this.isAlive(i) || this.solid[i]) return false;
+      if (!this.isLocked(i)) return true;
+      if (this.formClosed(i) && !this.kindLocked(i)) hit.add(this.form[i]);
+      return false;
+    };
+    for (let x = 0; x < this.cols; x++) {
+      if (this.inShaft(x) ? look(x) : this.isEntry(x) && this.isOpen(x) && look(x)) return false;
+    }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (look(j)) return false;
+    for (const id of hit) { this.forms[id].open = true; this.formsFreed.push(id); }
+    return hit.size > 0;
+  }
   /** Form löst sich auf (sie zersplittert): gibt ihre lebenden Zellen zurück, die danach einzeln brechen */
   dissolveForm(id: number): number[] {
     const fm = this.forms[id];
@@ -417,6 +537,22 @@ export class Field {
     this.countAlive();
   }
   /** Härte, wie ein Krümel sie empfindet: zähe Blöcke schrecken nicht ab (sie sind nur langwierig). */
+  /** Schlanke Fassung: Nummer der Steindecke in dieser Zelle (-1 = keine, nur im Hauptfeld). */
+  decke(i: number): number { return SLIM && !this.solid[i] && (!this.wing.wl || this.sideOf(i) === 0) ? deckeAt(this.depth(i)) : -1; }
+  /** Decke in dieser Reihe (-1 = keine), ohne nach den Zellen zu sehen. */
+  deckeReihe(y: number): number { return deckeAt(this.rowDepth(y)); }
+  /** Schlanke Fassung: eine Decke ist eine geschlossene Schicht, ohne Löcher, Adern und Sonderblöcke. */
+  private paintDecke(ok: (i: number) => boolean) {
+    const band = (i: number) => deckeAt(this.depth(i)) >= 0 && (!this.wing.wl || this.sideOf(i) === 0);
+    for (let i = 0; i < this.special.length; i++) {
+      const l = this.link[i];
+      if (l >= 0 && (band(i) || band(l)) && (ok(i) || ok(l))) { this.special[l] = ''; for (let j = 0; j < this.link.length; j++) if (this.link[j] === l) this.link[j] = -1; }
+      if (!ok(i) || !band(i) || this.edge[i]) continue;
+      this.special[i] = ''; this.vein[i] = ''; this.density[i] = 1; this.shape[i] = -1; this.solid[i] = false; this.build[i] = 0;
+    }
+    this.caveCells = this.caveCells.filter(i => !(band(i) && ok(i)));
+    this.formDirty = true;
+  }
   effHp(i: number): number { const a = this.anchor(i), k = this.kindOf(a); return k ? this.maxHp[a] / BLOCK_KINDS[k].reachDiv : this.maxHp[a]; }
   /** Werkzeug gekauft / Schlüssel bekommen: neue offene Arten setzen. Gibt true zurück, wenn sich etwas geändert hat. */
   setOpenKinds(open: Set<string>): boolean {
@@ -427,14 +563,15 @@ export class Field {
     return true;
   }
 
-  private calcMax(i: number): number {
+  private calcMax(i: number): number { return this.calcBase(i) * (this.ort?.hp ?? 1); }
+  private calcBase(i: number): number {
     if (this.solid[i]) return Infinity;
-    if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
+    if (this.special[i] === 'tree') return this.hpOf(this.depth0) * TREE_HP;
     const kind = this.special[i];
-    if (isBlockKind(kind)) return hpAt(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.sideOf(i) ? WING_HP_MULT : 1);
+    if (isBlockKind(kind)) return this.hpOf(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.sideOf(i) ? WING_HP_MULT : 1);
     const a = this.link[i];
     const j = a >= 0 ? a : i;
-    const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? hpAt(this.depth0) * rowRamp(this.y(j), this.rows) : hpAt(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
+    const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? this.hpOf(this.depth0) * rowRamp(this.y(j), this.rows) : this.hpOf(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
       * (this.sideOf(j) ? WING_HP_MULT : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
@@ -484,11 +621,13 @@ export class Field {
         const w = Math.max(...sh.cells.map(c => c[0])), h = Math.max(...sh.cells.map(c => c[1]));
         const ox = x - (w >> 1), oy = y - (h >> 1);
         // große Formen sind außen etwas ärmer (Erz je Feld bleibt wie vorher)
-        const sid = this.shapeNext++;
+        // Runde 21 (Wunsch der Person „eher seltener verbunden“): kleine Formen liegen oft nur lose nebeneinander
+        const rare = SHAPES.find(q => q.id === sh.id)?.rare;
+        const sid = rare || Math.random() < 0.4 ? this.shapeNext++ : -1;
         sh.cells.forEach(([cx, cy], k) => {
           const i = this.at(ox + cx, oy + cy);
           put(i, k >= 4 && (k & 1) ? d - 1 : d);
-          if (i >= 0 && this.vein[i] === ore) this.shape[i] = sid;
+          if (sid >= 0 && i >= 0 && this.vein[i] === ore) this.shape[i] = sid;
         });
       } else if (shape < 0.18) {
         // Runde 11c: Einzelfund, nur ein oder zwei Erz-Blöcke mitten im Gestein
@@ -514,8 +653,17 @@ export class Field {
       } else {
         // Ader: schlägt in der Kluft-Richtung des Feldes durchs Gestein, leicht gewunden, manchmal mit Abzweig
         // Runde 20 (Wunsch der Person: Erz verbunden, natürlich): die ganze Ader ist eine Form (feine Ader-Zeichnung, bricht am Stück)
-        const sid = this.shapeNext++;
-        const putS = (i: number, dd: number) => { put(i, dd); if (i >= 0 && this.vein[i] === ore) this.shape[i] = sid; };
+        // Runde 21 (Wunsch der Person „natürlicher, seltener verbunden, auch mal einzelne nebeneinander“):
+        // nur ein Teil der Adern ist verbunden, und auch die reißen ab und zu ab (lose Blöcke, neues Stück)
+        let sid = Math.random() < 0.3 ? this.shapeNext++ : -1;
+        const putS = (i: number, dd: number) => {
+          put(i, dd);
+          if (sid < 0 || i < 0 || this.vein[i] !== ore) return;
+          const r = Math.random();
+          if (r < 0.12) return; // dieser Block bleibt lose
+          if (r < 0.22) sid = this.shapeNext++; // Ader reißt ab, ab hier ein neues Stück
+          this.shape[i] = sid;
+        };
         const len = 4 + Math.floor(Math.random() * (d === 2 ? 4 : 8));
         const walk = (x0: number, y0: number, ang: number, n: number, dd: number) => {
           let xx = x0, yy = y0, ex = 0, ey = 0;
@@ -569,6 +717,91 @@ export class Field {
     return n;
   }
 
+  /** Runde 39b (Wand bei 56 m): Blöcke, die nach dem Erzeugen ganz in Fels eingeschlossen sind, waren unerreichbar,
+   *  zählten aber für „Ebene geschafft“. Erst das Sicherheitsnetz nach 30 min Stillstand machte sie zu Fels.
+   *  Jetzt werden sie gleich beim Erzeugen Fels (gleicher Weg wie sealUnreachable). Gibt die Anzahl zurück. */
+  sealEnclosed(ok: (i: number) => boolean): number {
+    const W = this.cols, N = W * this.rows;
+    const pass = (i: number) => !this.solid[i] || this.isChasm(i);
+    const seen = new Uint8Array(N), q: number[] = [];
+    for (let x = 0; x < W && x < N; x++) if (pass(x)) { seen[x] = 1; q.push(x); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
+    let n = 0;
+    for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i] && ok(i)) {
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; n++;
+    }
+    this.sealedAtGen += n;
+    return n;
+  }
+  /** Runde 41: Beim Verbreitern (ungerade Zahl neuer Spalten) rutscht die Mitte um eine Spalte; alter Fels
+   *  neben dem alten Hauptschacht lag dann im neuen. Er wird frei: alte Zellen werden offen (Rückgabe),
+   *  neue normale Blöcke. Der Förderkorb kommt so immer bis ganz unten. */
+  private clearShaft(fresh: boolean[]): number[] {
+    const mid = Math.floor(this.cols / 2), opened: number[] = [];
+    for (let y = 0; y < this.rows; y++) for (let x = mid - 2; x <= mid + 2; x++) {
+      const i = this.at(x, y);
+      if (i < 0 || !this.solid[i] || this.isChasm(i)) continue;
+      this.solid[i] = false; this.edge[i] = 0; this.special[i] = ''; this.vein[i] = '';
+      if (!fresh[i]) { this.hp[i] = Infinity; opened.push(i); }
+    }
+    return opened;
+  }
+  /** Runde 41 (Wand bei 56/67 m kam wieder): Blöcke, an die Krümel auch durch Graben nicht herankommen, weil nur
+   *  Schlucht, Fels oder gesperrte Blöcke (Werkzeug fehlt, Taschen) dazwischen liegen. Oft ein Stück Seitenstollen,
+   *  das an die Schlucht grenzt, aber durch Fels von der Brücke getrennt ist. Solche Blöcke zählten für die Ebene,
+   *  die Ebene endete erst mit dem Einsturz nach 45 min. Weg = von oben durch alles Nicht-Feste, das nicht gesperrt
+   *  ist (geschlossene Erz-Formen zählen als Weg, sie öffnen sich beim Freigraben). Seitenstollen ohne fertige Brücke
+   *  bleiben unberührt. Gibt die Anzahl versiegelter Zellen zurück. */
+  sealStuck(): number {
+    const W = this.cols, N = W * this.rows;
+    const pass = (i: number) => !this.solid[i] && !this.kindLocked(i);
+    const seen = new Uint8Array(N), q: number[] = [];
+    for (let x = 0; x < W && x < N; x++) if (pass(x)) { seen[x] = 1; q.push(x); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
+    const keep = new Uint8Array(N);
+    for (const c of this.wing.goal?.cells || []) if (c >= 0 && c < N) keep[c] = 1;
+    // Runde 42: ein Expeditions-Ziel, das nur an der Schlucht lag (Bot "oft" 104 min fest bei 114 m), bekommt
+    // einen Gang durch den Fels zum nächsten erreichbaren Feld, statt die Ebene für immer offen zu halten.
+    const lost = (this.wing.goal?.cells || []).filter(c => c >= 0 && c < N && !seen[c] && this.hp[c] > 0 && !this.solid[c] && this.wing.open[this.sideOf(c) < 0 ? 0 : 1]);
+    if (lost.length && this.tunnelTo(lost, seen) > 0) return this.sealStuck();
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      if (seen[i] || keep[i] || this.solid[i] || !(this.hp[i] > 0) || !this.counts(i)) continue;
+      const sd = this.sideOf(i);
+      if (sd !== 0 && !this.wing.open[sd < 0 ? 0 : 1]) continue;
+      // Runde 49: auch Riesenbrocken (2x2) versiegeln, ein eingeklemmter hielt die Ebene 46 min offen (Bot, 78 m)
+      if (this.link[i] >= 0) for (const c of this.cellsOf(i)) this.link[c] = -1;
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.maxHp[i] = Infinity; n++;
+    }
+    if (n) { this.formDirty = true; this.refreshExposed(); this.countAlive(); }
+    return n;
+  }
+  /** Runde 42: kürzester Weg von `from` durch Fels (keine Schlucht, keine Areal-Außenlinie) zu einer Zelle aus `seen`; der Fels darauf wird zu normalen Blöcken. */
+  private tunnelTo(from: number[], seen: Uint8Array): number {
+    const N = this.cols * this.rows, prev = new Int32Array(N).fill(-2), q: number[] = [];
+    for (const c of from) { prev[c] = -1; q.push(c); }
+    const hpRef = Math.min(...from.map(c => this.maxHp[c]).filter(v => isFinite(v) && v > 0), Infinity);
+    let end = -1;
+    for (let h = 0; h < q.length && end < 0; h++) for (const j of this.neighbors(q[h])) {
+      if (prev[j] !== -2) continue;
+      if (seen[j]) { prev[j] = q[h]; end = j; break; }
+      const rock = this.solid[j] && !this.isChasm(j) && !this.arealLine(j);
+      if (!rock && (this.solid[j] || this.kindLocked(j))) continue;
+      prev[j] = q[h]; q.push(j);
+    }
+    if (end < 0) return 0;
+    let n = 0;
+    for (let i = prev[end]; i >= 0; i = prev[i]) if (this.solid[i]) {
+      this.solid[i] = false; this.edge[i] = 0; this.vein[i] = ''; this.special[i] = '';
+      if (isFinite(hpRef)) { this.maxHp[i] = hpRef; this.hp[i] = hpRef; } else if (!isFinite(this.maxHp[i])) this.hp[i] = 0;
+      n++;
+    }
+    if (n) { this.formDirty = true; this.refreshExposed(); this.countAlive(); }
+    return n;
+  }
+  /** Zähler für Tests/Bot: so viele Zellen hat sealEnclosed versiegelt. */
+  sealedAtGen = 0;
+
   /** Sicherheitsnetz: die letzten zählenden Blöcke werden zu Fels (die Ebene gilt dann als geschafft). */
   collapseRest(): number {
     let n = 0;
@@ -583,7 +816,16 @@ export class Field {
     let n = 0;
     for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i] && this.counts(i)) n++;
     this.alive = n;
+    if (n > this.peak) this.peak = n;
   }
+  /** Abgebaute Zellen, die zur Ebene zählen würden (Schätzung für alte Spielstände). */
+  private minedCount(): number {
+    let n = 0;
+    for (let i = 0; i < this.hp.length; i++) if (this.hp[i] <= 0 && !this.solid[i] && !this.build[i] && this.counts(i)) n++;
+    return n;
+  }
+  /** Runde 30: Anteil der Ebene, der noch fehlt (0..1), für die Ebenen-Leiste. */
+  get leftShare(): number { return this.peak > 0 ? Math.min(1, this.alive / this.peak) : 0; }
 
   // ---------------- Expedition: Seitenstollen und Schluchten ----------------
   /** Spalte x: 0 = Hauptfeld, -1/1 = Seitenstollen links/rechts, -2/2 = Schlucht links/rechts. */
@@ -641,6 +883,8 @@ export class Field {
   /** Areal-Art (data/areale.ts) der Seite s (-1/1) */
   arealOf(s: number) { const a = this.wing.ar; return a && (s === -1 || s === 1) ? AREAL_BY_ID[a[s < 0 ? 0 : 1]] : undefined; }
   /** Höhlen-Art (Id) für die Optik einer Zelle im Areal, sonst '' */
+  /** Runde 48: Seitenhöhle, nach der die ganze Ebene aussieht ('' = keine) */
+  get ortCave(): string { return this.ort?.cave ?? ''; }
   arealCave(x: number, y: number): string { const sd = this.side(x, y); return this.arealOf(sd)?.cave ?? ''; }
   /** Seite, auf der ein Ziel landen soll: dort, wo die Areal-Art es bevorzugt (sonst zufällig) */
   private goalSide(kind: string): -1 | 1 | undefined {
@@ -757,7 +1001,9 @@ export class Field {
     w.open[side] = true; w.bRow[side] = y; w.bProg[side] = 0;
     this.countAlive();
     this.refreshExposed();
+    this.sealStuck();
   }
+
 
   /** Begehbar: abgebaut (oder Höhle) und kein Fels. */
   isOpen(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] <= 0 && !this.solid[i]; }
@@ -778,8 +1024,9 @@ export class Field {
     /** Reihe, in der die Schicht von (x0, y0) an Spalte x liegt */
     const follow = (x0: number, y0: number, x: number) => Math.round(y0 + strataShift(g, this.xc(x0), y0) - strataShift(g, this.xc(x), y0));
     if (st.rock && H >= 8) {
+      const vein0 = this.vein.slice(); // Runde 22: Erz entfernter Mini-Felsen zurückgeben
       // Felsinseln: flache Klumpen entlang der Schichten (wie harte Bänke im Gestein), die man umgraben muss
-      const islands = Math.round((W * H) / 110);
+      const islands = Math.round((W * H) / 85);
       for (let n = 0; n < islands; n++) {
         const x0 = Math.floor(rr() * W), y0 = 2 + Math.floor(rr() * (H - 2));
         const len = 3 + Math.floor(rr() * 7);
@@ -791,6 +1038,18 @@ export class Field {
           if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
           if (rr() < 0.7) x = clampN(x + dir, 0, W - 1); else dy += rr() < 0.5 ? -1 : 1;
           dy = clampN(dy, -1, 1);
+        }
+      }
+      // Runde 22 (Wunsch der Person: mehr unzerstörbarer Fels, mit dem etwas passiert): große Felsbrocken,
+      // 3-6 breit und 2-3 hoch, oben flach (Platz für Dinge obendrauf), Ecken unten abgerundet
+      const boulders = Math.round((W * H) / 170);
+      for (let n = 0; n < boulders; n++) {
+        const bw = 3 + Math.floor(rr() * 4), bh = 2 + (rr() < 0.4 ? 1 : 0);
+        const x0 = Math.floor(rr() * Math.max(1, W - bw)), y0 = 3 + Math.floor(rr() * Math.max(1, H - 4 - bh));
+        for (let dy = 0; dy < bh; dy++) for (let dx = 0; dx < bw; dx++) {
+          if (dy === bh - 1 && (dx === 0 || dx === bw - 1) && rr() < 0.7) continue;
+          const i = this.at(x0 + dx, y0 + dy);
+          if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
         }
       }
       // Felsbänder mit engen Gängen: harte Schicht, die der Neigung folgt, mit 1-2 schmalen Lücken
@@ -810,6 +1069,37 @@ export class Field {
           if (yy < 3 || yy > H - 2) continue;
           for (let t = 0; t < thick; t++) { const i = this.at(x, yy + t); if (free(i)) { this.solid[i] = true; this.vein[i] = ''; } }
         }
+      }
+      // Runde 22: Felsvorsprünge an der Seitenwand (hängen an der Wand statt frei zu schweben)
+      const ledges = 1 + Math.floor(H / 8);
+      for (let n = 0; n < ledges; n++) {
+        const y = 3 + Math.floor(rr() * Math.max(1, H - 5)), left = rr() < 0.5;
+        let x = left ? 0 : W - 1;
+        while (x >= 0 && x < W && this.side(x, y) !== 0) x += left ? 1 : -1;
+        if (x < 0 || x >= W) continue;
+        const len = 3 + Math.floor(rr() * 4), thick = rr() < 0.4 ? 2 : 1;
+        for (let t = 0; t < thick; t++) for (let k = 0; k < len - t * 2; k++) {
+          const i = this.at(x + (left ? k : -k), y + t);
+          if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
+        }
+      }
+      // Runde 22: winzige frei schwebende Felsstücke (unter 4 Zellen, ohne Halt an Wand/Rand/anderem Fels) wieder entfernen
+      const seen = new Uint8Array(W * H);
+      for (let s0 = 0; s0 < W * H; s0++) {
+        if (seen[s0] || !this.solid[s0] || !ok(s0) || this.edge[s0] || this.isChasm(s0)) continue;
+        const comp = [s0];
+        seen[s0] = 1;
+        let anchored = false;
+        for (let h = 0; h < comp.length; h++) {
+          const i = comp[h], x = this.x(i), y = this.y(i);
+          if (x === 0 || x === W - 1 || y === H - 1 || this.side(x, y) !== 0) anchored = true;
+          for (const j of this.neighbors(i)) {
+            if (!this.solid[j] || seen[j]) continue;
+            if (!ok(j) || this.edge[j] || this.isChasm(j)) { anchored = true; continue; }
+            seen[j] = 1; comp.push(j);
+          }
+        }
+        if (!anchored && comp.length < 4) for (const i of comp) { this.solid[i] = false; this.vein[i] = vein0[i]; }
       }
     }
     // Höhlen: offene Taschen im Feld, erst durch Graben erreichbar. Unregelmäßig und eher breit als hoch
@@ -878,6 +1168,56 @@ export class Field {
       this.solid[i] = true; this.edge[i] = 1; this.special[i] = ''; this.vein[i] = ''; this.build[i] = 0;
     }
     this.fixReach();
+  }
+
+  /**
+   * Runde 31 (Bewertung: in ausgegrabenen Höhlen schweben Mini-Inseln aus Fels): kleine Fels-Stücke ohne Halt
+   * (kein Feldrand, Boden, Buchten-Fels, Schlucht oder alter Fels) bekommen eine kurze Fels-Brücke zur Wand/zum Boden
+   * bzw. zu verankertem Fels, sonst werden sie zu normalen Blöcken. Brücken nur durch leere Steinblöcke (kein Erz,
+   * kein Sonderblock, nicht im Hauptschacht), danach wird die Erreichbarkeit geprüft und Übriggebliebenes entfernt.
+   */
+  tidyIslands(ok: (i: number) => boolean, link = true) {
+    const W = this.cols, H = this.rows, N = W * H, mid = Math.floor(W / 2);
+    const rock = (i: number) => this.solid[i] && !this.isChasm(i);
+    const fixed = (i: number) => !ok(i) || !!this.edge[i] || this.arealLine(i);
+    const border = (i: number) => { const x = this.x(i); return x === 0 || x === W - 1 || this.y(i) === H - 1; };
+    // verankert: Fels, der (über Fels) an Rand, Buchten, Schlucht, Areal-Linie oder altem Fels hängt
+    const anch = new Uint8Array(N), q: number[] = [];
+    for (let i = 0; i < N; i++) if (this.solid[i] && (this.isChasm(i) || fixed(i) || border(i))) { anch[i] = 1; q.push(i); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!anch[j] && rock(j)) { anch[j] = 1; q.push(j); }
+    const fill = (i: number) => ok(i) && !this.solid[i] && !this.special[i] && !this.vein[i] && this.link[i] < 0 && this.y(i) >= 2
+      && Math.abs(this.x(i) - mid) > 2 && !this.caveCells.includes(i) && !this.isChasm(i);
+    const seen = new Uint8Array(N);
+    let filled = false;
+    for (let s0 = 0; s0 < N; s0++) {
+      if (seen[s0] || anch[s0] || !rock(s0)) continue;
+      const comp = [s0]; seen[s0] = 1;
+      for (let h = 0; h < comp.length; h++) for (const j of this.neighbors(comp[h])) if (!seen[j] && rock(j) && !anch[j]) { seen[j] = 1; comp.push(j); }
+      if (comp.length >= ISLAND_MIN) continue;
+      let path: number[] | null = null;
+      if (link) {
+        // kürzeste Brücke (Breitensuche über leere Steinblöcke), unten zuerst, damit es eher wie ein Pfeiler aussieht
+        const from = new Map<number, number>(), front: number[] = [];
+        for (const c of comp) for (const j of [this.at(this.x(c), this.y(c) + 1), ...this.neighbors(c)])
+          if (j >= 0 && !from.has(j) && fill(j)) { from.set(j, -1); front.push(j); }
+        let depth = 1, hit = -1;
+        while (front.length && depth <= ISLAND_LINK && hit < 0) {
+          const next: number[] = [];
+          for (const i of front) {
+            if (border(i) || this.neighbors(i).some(j => anch[j])) { hit = i; break; }
+            for (const j of this.neighbors(i)) if (!from.has(j) && fill(j)) { from.set(j, i); next.push(j); }
+          }
+          front.length = 0; front.push(...next); depth++;
+        }
+        if (hit >= 0) { path = []; for (let i = hit; i >= 0; i = from.get(i)!) path.push(i); }
+      }
+      if (path) {
+        for (const i of path) { this.solid[i] = true; this.build[i] = 0; }
+        for (const i of [...comp, ...path]) anch[i] = 1;
+        filled = true;
+      } else for (const i of comp) { this.solid[i] = false; this.vein[i] = ''; }
+    }
+    if (filled) { this.fixReach(); this.tidyIslands(ok, false); }
   }
 
   /** Jede Nicht-Fels-Zelle muss von oben erreichbar sein; sonst Fels an ihrem Rand entfernen. */
@@ -955,43 +1295,57 @@ export class Field {
    * Gestein einer Zelle mit weichem Übergang (nur Optik): an Zonen-Grenzen greift das Gestein der
    * Nachbar-Zone in welligen Zungen ein paar Meter hinüber, statt einer geraden Linie.
    */
-  rock(i: number): Rock { this.ensureGeo(); return this.rockOf[i] ?? oreAt(this.depth(i)); }
+  rock(i: number): Rock {
+    this.ensureGeo();
+    const r = this.rockOf[i];
+    if (r) return r;
+    if (!(i >= 0 && i < this.tintOf.length)) return oreAt(this.depth(i));
+    this.calcGeo(i);
+    return this.rockOf[i]!;
+  }
   /** Helligkeit eines Gesteins-Blocks nach Schicht (nur Optik, -0,14 … +0,1). */
-  tint(i: number): number { this.ensureGeo(); return this.tintOf[i] || 0; }
+  tint(i: number): number { this.rock(i); return this.tintOf[i] || 0; }
   /** Geologie dieses Feldes (Schichten, Verwerfung, Linsen, Kluft-Richtung) aus der Saat. */
   get geo(): Geo { return geoFor(this.seed); }
   /** Spalte relativ zur Feld-Mitte (bleibt beim Vergrößern ungefähr gleich). */
   xc(x: number): number { return x - Math.floor(this.cols / 2); }
-  private rockOf: Rock[] = [];
+  private rockOf: (Rock | undefined)[] = [];
   private tintOf: Float32Array = new Float32Array(0);
   private geoKey: number[] = [];
   /**
    * Gestein und Helligkeit je Zelle (Runde 11): Zonen-Grenzen folgen den schrägen, welligen Schichten,
    * dazu Linsen aus Nachbar-Gestein und helle/dunkle Bänder. Wird gemerkt, bis das Feld wächst.
+   * Runde 45 (Leistung): je Zelle erst gerechnet, wenn sie gebraucht wird (sonst ein Hänger bei jedem Wachsen).
    */
   private ensureGeo() {
     // schneller Vergleich ohne Text (wird für jeden Block in jedem Bild gefragt)
     const k = this.geoKey;
     if (k[0] === this.cols && k[1] === this.rows && k[2] === this.seed && k[3] === this.depth0 && k[4] === this.span) return;
     this.geoKey = [this.cols, this.rows, this.seed, this.depth0, this.span];
-    const g = this.geo, n = this.cols * this.rows, mPerRow = this.span / this.rows;
+    const n = this.cols * this.rows;
     this.rockOf = new Array(n);
     this.tintOf = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = this.x(i), y = this.y(i), xc = this.xc(x);
-      // Runde 11b: Übergang folgt den Schichten und greift in weichen Zungen und Flecken über (Rauschen)
-      const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow) + softNoise(xc, this.depth(i), ZONE_NOISE_SEED) * 4.2, -6, 6);
-      let rock = oreAt(Math.max(0, this.depth(i) + Math.round(off) + rockGrain(x, y, this.seed)));
-      const l = lensAt(g, xc, y);
-      if (l && l.step) {
-        // Linse aus dem Gestein direkt über oder unter der Zone dieser Tiefe (nie zwei Zonen weit weg)
-        const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l.step;
-        if (k >= 0 && k < ROCK_ORDER.length) rock = ROCK_ORDER[k];
-      }
-      this.rockOf[i] = rock;
-      if (l && !l.step) { this.tintOf[i] = 0.13; continue; }
-      this.tintOf[i] = bandTint(g, xc, y, this.seed);
+  }
+  private calcGeo(i: number) {
+    if (SLIM && deckeAt(this.depth(i)) >= 0) { // Steindecke: eine geschlossene Schicht aus dem Gestein zwei Zonen tiefer
+      this.rockOf[i] = ROCK_ORDER[Math.min(ROCK_ORDER.length - 1, ROCK_ORDER.indexOf(oreAt(this.depth(i))) + 2)];
+      this.tintOf[i] = 0;
+      return;
     }
+    const g = this.geo, mPerRow = this.span / this.rows;
+    const x = this.x(i), y = this.y(i), xc = this.xc(x);
+    // Runde 11b: Übergang folgt den Schichten und greift in weichen Zungen und Flecken über (Rauschen)
+    const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow) + softNoise(xc, this.depth(i), ZONE_NOISE_SEED) * 4.2, -6, 6);
+    let rock = oreAt(Math.max(0, this.depth(i) + Math.round(off) + rockGrain(x, y, this.seed)));
+    const l = lensAt(g, xc, y);
+    if (l && l.step) {
+      // Linse aus dem Gestein direkt über oder unter der Zone dieser Tiefe (nie zwei Zonen weit weg)
+      const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l.step;
+      if (k >= 0 && k < ROCK_ORDER.length) rock = ROCK_ORDER[k];
+    }
+    this.rockOf[i] = rock;
+    if (l && !l.step) { this.tintOf[i] = 0.13; return; }
+    this.tintOf[i] = bandTint(g, xc, y, this.seed);
   }
   /** Loot eines (ganzen) Blocks inkl. Dichte; Giga-Blöcke geben ×8. */
   value(i: number) {
@@ -1004,12 +1358,20 @@ export class Field {
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
   at(x: number, y: number) { return x < 0 || y < 0 || x >= this.cols || y >= this.rows ? -1 : y * this.cols + x; }
 
-  neighbors(i: number): number[] {
+  private nbs: (readonly number[])[] = [];
+  private nbCols = -1;
+  private nbRows = -1;
+  /** Nachbarn links, rechts, oben, unten. Runde 45: je Feldgröße einmal gerechnet und geteilt (nicht verändern!). */
+  neighbors(i: number): readonly number[] {
+    if (this.nbCols !== this.cols || this.nbRows !== this.rows) { this.nbCols = this.cols; this.nbRows = this.rows; this.nbs = []; }
+    return this.nbs[i] ?? (this.nbs[i] = this.calcNeighbors(i));
+  }
+  private calcNeighbors(i: number): number[] {
     const x = this.x(i), y = this.y(i), out: number[] = [];
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      const j = this.at(x + dx, y + dy);
-      if (j >= 0) out.push(j);
-    }
+    let j = this.at(x - 1, y); if (j >= 0) out.push(j);
+    j = this.at(x + 1, y); if (j >= 0) out.push(j);
+    j = this.at(x, y - 1); if (j >= 0) out.push(j);
+    j = this.at(x, y + 1); if (j >= 0) out.push(j);
     return out;
   }
 
@@ -1106,7 +1468,9 @@ export class Field {
     if (!this.isOpen(i) || this.build[i] || this.link[i] >= 0) return false;
     this.hp[i] = hp; this.maxHp[i] = hp;
     this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
-    this.alive++;
+    // Runde 45 (Wand bei 226/232/245 m): Lava-Kruste und Geröll fallen auch in Seitenstollen ohne Brücke. Dort zählt
+    // nichts zur Ebene; zählten sie hier trotzdem hoch, blieb am Ende ein Rest stehen, den es gar nicht gibt.
+    if (this.counts(i)) { this.alive++; if (this.alive > this.peak) this.peak = this.alive; }
     this.formDirty = true;
     this.exposed[i] = this.calcExposed(i);
     for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
@@ -1141,6 +1505,7 @@ export class Field {
     const addL = Math.floor((cols - this.cols) / 2);
     const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, edge: this.edge, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
+    if (this.knolle) this.knolle.x += addL;
     const oldShape = this.shape;
     this.shape = new Int32Array(cols * rows).fill(-1);
     for (let oi = 0; oi < oldShape.length; oi++) if (oldShape[oi] >= 0) { const ni = remap(oi); if (ni >= 0 && ni < this.shape.length && (oi % old.cols) + addL < cols) this.shape[ni] = oldShape[oi]; }
@@ -1188,7 +1553,10 @@ export class Field {
     if (this.wing.wl) this.paintChasm(i => fresh[i]);
     else if (chances.blocks) this.fixReach();
     if (this.wing.ar) this.closeAreale(i => fresh[i]);
-    if (chances.structure?.rock) this.shapeEdges(i => fresh[i]);
+    if (chances.structure?.rock) { this.shapeEdges(i => fresh[i]); this.tidyIslands(i => fresh[i]); }
+    if (SLIM) this.paintDecke(i => fresh[i]);
+    const opened = this.clearShaft(fresh);
+    this.sealEnclosed(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
@@ -1196,6 +1564,7 @@ export class Field {
       else if (!this.solid[i] && this.hp[i] > 0 && !Number.isFinite(this.hp[i])) this.hp[i] = this.maxHp[i];
     }
     for (const i of this.caveCells) this.hp[i] = -1;
+    for (const i of opened) this.hp[i] = -1;
     this.caveCells = [];
     // Taschen dürfen nach dem Wachsen nichts abschneiden, sonst fallen die ungesicherten weg
     if (this.wing.pockets?.length && !reachOk(this, new Set(this.wing.pockets.filter(p => !p.secured).flatMap(p => p.cells))))
@@ -1219,7 +1588,7 @@ export class Field {
 
   toSave(): FieldSave {
     return {
-      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span,
+      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span, kb: this.best || undefined,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
       density: this.density, vein: this.vein, link: this.link, torches: this.torches,
       solid: this.solid.flatMap((v, i) => (v ? [i] : [])),
@@ -1229,6 +1598,10 @@ export class Field {
       seed: this.seed,
       edge: this.edge.some(v => v) ? [...this.edge].flatMap((v, i) => (v ? [i] : [])) : undefined,
       shp: this.shape.some(v => v >= 0) ? [...this.shape].flatMap((v, i) => (v >= 0 ? [i, v] : [])) : undefined,
+      spb: this.spBoost > 1 ? Math.round(this.spBoost * 1000) / 1000 : undefined,
+      pk: this.peak || undefined,
+      geode: this.knolle,
+      ort: this.ort,
     };
   }
 }

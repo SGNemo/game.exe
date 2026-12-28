@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_REQ, BUILDINGS, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, SLOTS, villageStats, wishRoll } from '../src/data/village';
+import { BUILD_REQ, BUILDINGS, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, SLOTS, villageStats } from '../src/data/village';
 import { biomeChoices, surfaceBiome, SURFACE_BIOMES } from '../src/data/surface';
 import { UPGRADE_BY_ID } from '../src/data/upgrades';
 import { SHOP_LEVEL } from '../src/data/shop';
@@ -14,7 +14,7 @@ describe('Dorf Runde 10', () => {
       expect(SLOTS).toContain(id);
       expect(UPGRADE_BY_ID[id]?.max, id).toBeGreaterThan(0);
       expect(BUILD_REQ[id], id).toBeTruthy();
-      expect(SHOP_LEVEL[id], id).toBeGreaterThanOrEqual(13);
+      expect(SHOP_LEVEL[id], id).toBeGreaterThanOrEqual(11);
     }
   });
   it('Häuser ausbauen hat eine Stufe je Namen', () => {
@@ -33,14 +33,6 @@ describe('Dorf Runde 10', () => {
     const v = villageStats(lv({ greenhouse: UPGRADE_BY_ID.greenhouse.max! }));
     expect(v.festPower).toBeLessThanOrEqual(1.3 + 1e-9);
     expect(v.festGapMult).toBeGreaterThanOrEqual(0.75);
-  });
-  it('Wunschbrunnen: meist Erz, selten ein Pack', () => {
-    const n = 1000, c: Record<string, number> = {};
-    for (let i = 0; i < n; i++) { const k = wishRoll(i / n, 3).kind; c[k] = (c[k] || 0) + 1; }
-    expect(c.pack).toBe(50);
-    expect(c.ore).toBeGreaterThan(500);
-    expect(villageStats(lv({ wishwell: 1 })).wishEveryMin).toBe(20);
-    expect(villageStats(lv({})).wishEveryMin).toBe(0);
   });
   it('Biom wählen: nur besuchte Biome, sonst weiterziehen', () => {
     expect(biomeChoices({ kern: { count: 0 } } as never)).toEqual([0]);

@@ -597,6 +597,10 @@ def add_round12(sheets):
     imgs["kleinplanet"] = kleinplanet()
     imgs["dauerplatte"] = dauerplatte()
     imgs["teil3c"] = teil3c()
+    # Runde 38: neue Kuriositäten (eigene Datei)
+    from sprites_kurios38 import SPARK, r38_imgs
+    imgs.update(r38_imgs())
+    SPARK_AT.update(SPARK)
     fr, an = [], {}
     for name, img in imgs.items():
         a = len(fr)

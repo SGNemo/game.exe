@@ -122,7 +122,8 @@ def kind_skin(base_sheet, sid):
 
 def add_kind_skins(sheets):
     kinds = [n for n in sheets if n.startswith("krumel_") and not n.endswith("_shiny")
-             and "_skin_" not in n and n not in ("krumel_geist",)]
+             and "_skin_" not in n and n not in ("krumel_geist",)
+             and not n.startswith("krumel_held_")]  # Runde 38: Helden tragen keine Skins
     for kname in kinds:
         for sid in SKIN_COLS:
             name = f"{kname}_skin_{sid}"

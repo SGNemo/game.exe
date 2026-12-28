@@ -1,11 +1,18 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { DEMO } from '../data/demo';
+import { handLate } from '../data/hand';
+import { ORB_CROWD, ORB_R } from './crowd';
+import { CalmLane } from '../data/calmtoast';
+import { Buendel, istWichtig, routineArt } from '../data/meldruhe';
+import { SLIM } from '../data/schlank';
+import { boosted, CAPPED_SPECIALS } from '../data/specialcap';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import {
   addXp, blockXp, krumelLevel, krumelLvlMult, krumelXpFor, levelPacks, POWER_BY_ID, POWERS, powerValue, RANKS, rankOf,
-  SPECIAL_XP, xpNeed, type PowerKind,
+  SPECIAL_XP, xpNeed, type PowerKind, PU_HAND,
 } from '../data/rewards';
 import { isUnlocked } from '../data/unlocks';
 import { addFame, FAME_LEVELS, FAME_REASONS, fameDig, fameKey } from '../data/fame';
@@ -17,20 +24,37 @@ import { BLOCK, GROUND_Y } from './field';
 import { FC } from './fc';
 import type { Game, Krumel } from './game';
 import { glow } from './glow';
+import { ringPixels } from './pixelfx';
+import { peekOk, peekSpot } from './orecalm';
 
 const rnd = Math.random;
 const MAX_ORBS = 140;
+/** Sekunden, die das Rang-Abzeichen nach einem Aufstieg über dem Krümel bleibt. */
+const BADGE_SEC = 8;
+const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 
 interface Orb { x: number; y: number; vx: number; vy: number; t: number; n: number; big: boolean }
+/** Letzte Sekunden eines Powerups: Dauer, Farbe des warmen Scheins. */
+const END_SEC = 6, END_RGB = '255,150,70', END_COLOR = '#ff9646';
+/** Ende eines Powerups ohne Blinken: `warm` 0→1 (weich), `breath` langsames Atmen (alle 1,5 s), `show` blendet nur die letzte Sekunde aus. */
+export function powerEnd(life: number): { warm: number; breath: number; show: number } {
+  if (life >= END_SEC) return { warm: 0, breath: 0, show: 1 };
+  const u = Math.min(1, (END_SEC - life) / 1.5);
+  return { warm: u * u * (3 - 2 * u), breath: 0.5 - 0.5 * Math.cos((life / 1.5) * Math.PI * 2), show: 0.3 + 0.7 * Math.max(0, Math.min(1, life)) };
+}
+
 interface Power { kind: PowerKind; x: number; y: number; life: number; max: number; mega: boolean; ph: number; pop: number }
 interface Active { t: number; max: number; value: number; mega: boolean }
-interface KData { xp: number; lvl: number; slot: number; team: number }
+/** badge = Spielzeit, bis zu der das Rang-Abzeichen nach einem Aufstieg über dem Kopf steht (nur Optik). */
+interface KData { xp: number; lvl: number; slot: number; team: number; badge?: number }
 interface Heart { x: number; y: number; life: number }
 interface Burst { x: number; y: number; t: number; sheet: string; anim: string; scale: number; dur: number }
 /** Eine Meldung für die Meldungs-Spur. life = Sekunden sichtbar (ohne Angabe 3,6). */
 /** Anlass zum Feiern (nur Anzeige). step = Stufe des Meilensteins (0 = erste). */
 export interface Celebrate { kind: 'level' | 'feat'; lvl?: number; step?: number; last?: boolean }
-export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number }
+/** quiet: nur in den Verlauf, nicht in die Meldungs-Spur (ruhiger Anfang, Runde 39). */
+/** quiet = nur Verlauf; keep = immer in der Spur (große Funde, Jackpots, Freischaltungen), sonst entscheidet `CalmLane`. */
+export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean; keep?: boolean; /** Routine-Art für die Sammel-Meldung (data/meldruhe.ts) */ art?: string; /** Aussehen in der Spur */ look?: 'wichtig' | 'leise'; /** Runde 52: Klick auf die Meldung (z. B. Kamera hin) */ go?: () => void }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
 const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: number) => string }[] = [
@@ -72,7 +96,19 @@ export class Rewards {
   constructor(private g: Game) {}
 
   onToast(fn: (t: Toast) => void) { this.toastFns.push(fn); }
-  toast(t: Toast) { for (const fn of this.toastFns) fn(t); }
+  private calm = new CalmLane();
+  private buendel = new Buendel();
+  toast(t: Toast) {
+    // 25.12.: ab Lauf 2 der schlanken Fassung Routine still und gesammelt, Wichtiges immer sichtbar
+    if (SLIM && this.g.s.kern.count > 0 && !t.quiet && !t.go && !t.look) {
+      const art = routineArt(t.text, t.art);
+      if (istWichtig(t.text) || (t.keep && !art)) t = { ...t, keep: true, look: 'wichtig' };
+      else if (art) { this.buendel.add(art, this.g.s.totals.playSec); t = { ...t, quiet: true }; }
+    }
+    // Runde 46: häufige/gleiche Meldungen nur in den Verlauf (Kritiker: 18-25 Meldungen in 20 s nach dem Laden)
+    if (!t.quiet && !this.calm.pass(t.text, performance.now() / 1000, t.keep)) t = { ...t, quiet: true };
+    for (const fn of this.toastFns) fn(t);
+  }
   /** Runde 8: Meldung, wenn ein Krümel in die Ruhmeshalle kommt (erst, wenn die Halle freigeschaltet ist). */
   fameToast(name: string, why: keyof typeof FAME_REASONS) {
     if (!isUnlocked(this.g.s, 'ruhm')) return;
@@ -136,6 +172,7 @@ export class Rewards {
     k.party = Math.max(k.party, 1);
     if (r > before) {
       const rank = RANKS[r];
+      d.badge = g.time + BADGE_SEC;
       g.float(k.x, k.y - 18, `${rank.name.toUpperCase()}!`, rank.color, 9);
       g.ring(k.x, k.y, rank.color, 26);
       this.burst(k.x, k.y - 4, 'fx_levelup', 'burst', 0.6);
@@ -165,7 +202,9 @@ export class Rewards {
     const g = this.g, f = g.field, rs = g.st.rewards;
     const depth = f.depth(i);
     const kind = giga ? 'giga' : special;
-    let xp = blockXp(depth) * (SPECIAL_XP[kind] || 1) * this.xpMult();
+    // Runde 36: gedeckelte Ding-Sonderblöcke geben entsprechend mehr XP (im Schnitt gleich)
+    const spx = SPECIAL_XP[kind] || 1;
+    let xp = blockXp(depth) * (!giga && (CAPPED_SPECIALS as readonly string[]).includes(kind) ? boosted(spx, f.spBoost) : spx) * this.xpMult();
     // Glücksfund: ein Block platzt mit viel XP und Erz
     const lucky = rnd() < rs.luckyBlock + (this.boost('luck') || 0);
     if (lucky) {
@@ -205,6 +244,14 @@ export class Rewards {
     // Runde 6: Spieler-XP gibt es ab Spielstart (Level schalten den Laden Stück für Stück frei)
     // bei vielen Kugeln: XP direkt verbuchen, sonst eine bis drei Kugeln
     if (this.orbs.length >= MAX_ORBS) { this.pendingXp += xp; return; }
+    // Runde 31: Blöcke außerhalb des Bildes schicken keine Kugeln quer durchs Dorf in den Himmel, die XP kommen direkt an
+    if (!this.g.headless && !this.g.onScreen(x, y)) { this.pendingXp += xp; return; }
+    // Runde 53: im Gedränge nicht noch mehr Kugeln, eine der frischen nimmt die XP mit (nichts geht verloren)
+    if (!this.g.headless && this.g.crowdOn) {
+      let near = 0, last: Orb | null = null;
+      for (const o of this.orbs) if (o.t < 0.6 && Math.abs(o.x - x) < ORB_R && Math.abs(o.y - y) < ORB_R) { near++; last = o; }
+      if (last && near >= ORB_CROWD) { last.n += xp; last.big ||= big; return; }
+    }
     const n = big ? Math.min(6, 2 + Math.floor(xp / 10)) : 1;
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 50;
@@ -232,9 +279,11 @@ export class Rewards {
     if (packs) g.emitPack();
     g.luck.onLevelUp();
     const news = shopNews(s, lvl);
-    const sub = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : (news.length ? 'Neu im Laden!' : `nächstes Level bei ${oreTxt(xpNeed(lvl), 'XP')}`);
+    // Runde 47 (Erster Eindruck): Level und „Neu im Laden“ in einer Meldung statt zwei gleichzeitig
+    const newsTxt = news.length ? 'Neu im Laden: ' + news.slice(0, 3).join(' · ') + (news.length > 3 ? ` · +${news.length - 3}` : '') : '';
+    const packTxt = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : '';
+    const sub = [packTxt, newsTxt].filter(Boolean).join(' · ') || `nächstes Level bei ${oreTxt(xpNeed(lvl), 'XP')}`;
     g.banner = { text: `LEVEL ${lvl}!`, sub, life: 3.2, color: '#7aff9a' };
-    if (news.length) this.toast({ text: 'Neu im Laden', sub: news.slice(0, 4).join(' · ') + (news.length > 4 ? ` · +${news.length - 4}` : ''), color: '#ffd36a', icon: 'feat' });
     const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH / 2);
     g.confetti(cx, cy, 90);
     this.burst(cx, cy, 'fx_levelup', 'burst', 3 / Math.max(0.5, g.zoom));
@@ -275,12 +324,12 @@ export class Rewards {
   private collect(p: Power, by: Krumel | null) {
     const g = this.g, rs = g.st.rewards, def = POWER_BY_ID[p.kind];
     const strength = rs.puPower * (p.mega ? 2 : 1);
-    const dur = rs.puDur;
+    const dur = rs.puDur * (by ? 1 : PU_HAND * handLate(g.s.kern.count));
     const a = this.active.get(p.kind);
     const value = powerValue(p.kind, strength);
     if (a) {
       // gleiches Powerup nochmal: verlängern (bis dreifache Dauer) und das stärkere behalten
-      a.t = Math.min(dur * 3, a.t + dur);
+      a.t = Math.max(a.t, Math.min(rs.puDur * 4 * (by ? 1 : handLate(g.s.kern.count)), a.t + dur));
       a.max = Math.max(a.max, a.t);
       a.value = Math.max(a.value, value);
       a.mega ||= p.mega;
@@ -310,6 +359,10 @@ export class Rewards {
   // ---------------- Takt ----------------
   update(dt: number) {
     const g = this.g, s = g.s, rs = g.st.rewards;
+    if (SLIM && s.kern.count > 0) {
+      const sub = this.buendel.take(s.totals.playSec);
+      if (sub) this.toast({ text: 'Unterwegs', sub, color: '#b9a8d8', life: 4, look: 'leise', keep: true }); // einmal je 10 min, nie verschluckt
+    }
     // XP-Kugeln: kurz herausspringen, dann zur XP-Leiste fliegen
     if (this.pendingXp) { this.gainXp(this.pendingXp); this.pendingXp = 0; }
     if (this.orbs.length) {
@@ -331,7 +384,7 @@ export class Rewards {
     this.pulse = Math.max(0, this.pulse - dt * 3);
 
     // Ebene geschafft: Bonus-XP
-    const layers = s.totals.layers;
+    const layers = DEMO ? s.run.layers : s.totals.layers; // Demo: nachgewachsene Ebenen zählen nicht
     if (this.lastLayers >= 0 && layers > this.lastLayers) this.gainXp(xpNeed(s.xp.lvl) * 0.08 * this.xpMult());
     this.lastLayers = layers;
 
@@ -452,18 +505,25 @@ export class Rewards {
       } else if (vein && f.density[i] >= 1) {
         // Erz-Block: kleine Plinko-Kugel, die rausspitzt (dicke Adern größer und heller)
         const big = f.density[i] === 2;
+        const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
+        // Runde 51: nicht mehr auf jedem Erz-Block an derselben Stelle (Punkt-Raster), `?guck=0` = alt
+        let px = 4, py = -4;
+        if (g.peekCalm) {
+          if (!peekOk(f.density[i], hh, g.oreBodies.glows(f, i, hh))) continue;
+          [px, py] = peekSpot(hh);
+        }
         const s = Math.sin(ph);
         ctx.globalAlpha = big ? 0.9 : 0.6 + 0.12 * s; // immer da, atmet nur leicht (kein Ein-/Ausblinken)
-        if (hasAnim('loot', 'ball')) drawSprite(ctx, 'loot', 'ball', t, x + 4, y - 4, { smooth: true, scale: big ? 1 : 0.7 });
+        if (hasAnim('loot', 'ball')) drawSprite(ctx, 'loot', 'ball', t, x + px, y + py, { smooth: true, scale: big ? 1 : 0.7 });
         else {
           const r = big ? 2.5 : 1.8;
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(x + 4, y - 4, r + 0.6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + px, y + py, r + 0.6, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffd166';
-          ctx.beginPath(); ctx.arc(x + 4, y - 4, r, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + px, y + py, r, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
-        if (big) glow(ctx, x + 4, y - 4, 8, '255,209,102', 0.28 + 0.06 * s);
+        if (big) glow(ctx, x + px, y + py, 8, '255,209,102', 0.28 + 0.06 * s);
       }
     }
     // versteckte Schätze schimmern ab und zu durchs Gestein
@@ -494,36 +554,47 @@ export class Rewards {
 
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, t = g.time, z = g.zoom;
-    // Powerups: schweben, leuchten, blinken kurz vor dem Verschwinden
+    // Powerups: schweben und leuchten; kurz vor dem Ende warmer, langsam atmender Schein (kein Blinken)
     for (const p of this.powers) {
       if (!g.inView(p.x, p.y, 30)) continue;
       const def = POWER_BY_ID[p.kind];
-      if (p.life < 6 && Math.floor(p.life * 6) % 2 === 0) continue;
+      const end = powerEnd(p.life);
       const bob = Math.sin(t * 3 + p.ph) * 2;
       const sc = (p.mega ? 1.4 : 1) * (1 + p.pop * 1.2);
-      glow(ctx, p.x, p.y + bob, (p.mega ? 26 : 18) + 3 * Math.sin(t * 5 + p.ph), def.rgb, 0.7);
-      if (p.mega) glow(ctx, p.x, p.y + bob, 30, '255,255,255', 0.12 + 0.08 * Math.sin(t * 8));
+      glow(ctx, p.x, p.y + bob, (p.mega ? 26 : 18) + 3 * Math.sin(t * 5 + p.ph), def.rgb, 0.7 * (1 - 0.75 * end.warm) * end.show);
+      if (end.warm > 0) glow(ctx, p.x, p.y + bob, (p.mega ? 34 : 25) + 4 * end.breath, END_RGB, end.warm * (0.35 + 0.5 * end.breath) * end.show);
+      if (p.mega) glow(ctx, p.x, p.y + bob, 30, '255,255,255', (0.12 + 0.08 * Math.sin(t * 8)) * end.show);
+      ctx.globalAlpha = end.show;
       if (hasAnim('powerup', p.kind)) drawSprite(ctx, 'powerup', p.kind, t, p.x, p.y + bob, { smooth: true, scale: sc });
       else this.drawPowerIcon(ctx, p.kind, p.x, p.y + bob, sc);
-      // Restzeit als kleiner Bogen
-      ctx.strokeStyle = def.color;
-      ctx.globalAlpha = 0.7;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y + bob, 11 * sc, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * p.life) / p.max);
-      ctx.stroke();
+      // Restzeit als Ring aus Pixeln: dunkle Rinne, farbig ist, was noch übrig ist (ab oben im Uhrzeigersinn)
+      const rx = Math.round(p.x), ry = Math.round(p.y + bob), left = p.life / p.max;
+      const ring = ringPixels(11 * sc);
+      ctx.fillStyle = '#120c1c'; ctx.globalAlpha = 0.6 * end.show; ctx.beginPath();
+      for (const [x, y] of ring) ctx.rect(rx + x, ry + y, 1, 1);
+      ctx.fill();
+      if (end.warm > 0) { // gleich vorbei: der ganze Ring glimmt warm auf und ab
+        ctx.fillStyle = END_COLOR; ctx.globalAlpha = end.warm * (0.25 + 0.6 * end.breath) * end.show; ctx.beginPath();
+        for (const [x, y] of ring) ctx.rect(rx + x, ry + y, 1, 1);
+        ctx.fill();
+      }
+      ctx.fillStyle = def.color; ctx.globalAlpha = 0.85 * end.show; ctx.beginPath();
+      for (const [x, y] of ring) if ((Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1 < left) ctx.rect(rx + x, ry + y, 1, 1);
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
     // XP-Kugeln
     for (const o of this.orbs) {
       if (!g.inView(o.x, o.y, 8)) continue;
-      glow(ctx, o.x, o.y, o.big ? 9 : 6, '122,255,154', 0.5);
-      if (hasAnim('xp', 'orb')) drawSprite(ctx, 'xp', 'orb', t + o.n, o.x, o.y, { smooth: true, scale: o.big ? 1 : 0.7 });
+      glow(ctx, o.x, o.y, o.big ? 8 : 5, '122,255,154', 0.3);
+      // Runde 31: klare Pixel (kein weich gezeichnetes Bild), kleine Kugeln als 3er-Pixel
+      if (o.big && hasAnim('xp', 'orb')) drawSprite(ctx, 'xp', 'orb', t + o.n, Math.round(o.x), Math.round(o.y));
       else {
-        ctx.fillStyle = '#d8ffe0';
-        ctx.fillRect(o.x - 1.5, o.y - 1.5, 3, 3);
+        const ox = Math.round(o.x), oy = Math.round(o.y);
         ctx.fillStyle = '#3ad86a';
-        ctx.fillRect(o.x - 0.5, o.y - 0.5, 1, 1);
+        ctx.fillRect(ox - 1, oy - 1, 3, 3);
+        ctx.fillStyle = '#d8ffe0';
+        ctx.fillRect(ox - 1, oy - 1, 1, 1);
       }
     }
     // Effekt-Animationen
@@ -537,7 +608,8 @@ export class Rewards {
       this.drawHeart(ctx, h.x, h.y);
     }
     ctx.globalAlpha = 1;
-    // Rang-Abzeichen über erfahrenen Krümeln (nur wenn nah genug)
+    // Rang-Abzeichen (0.10.92, Wunsch der Person: nicht mehr über jedem Krümel): nur kurz nach einem Aufstieg
+    // und beim Krümel, dem die Kamera gerade folgt
     if (z >= 2) {
       for (const k of g.krumel) {
         if (k.mode === 'sleep' || !g.inView(k.x, k.y, 12)) continue;
@@ -545,8 +617,11 @@ export class Rewards {
         if (!d) continue;
         const r = rankOf(d.lvl);
         if (r < 0) continue;
+        const fade = k === g.follow ? 1 : clamp(((d.badge ?? 0) - g.time) / 1.5, 0, 1);
+        if (fade <= 0) continue;
         const rank = RANKS[r];
         const y = k.y - 14 + Math.sin(t * 2 + k.x) * 0.5;
+        ctx.globalAlpha = fade;
         if (hasAnim('rank_badge', rank.anim)) drawSprite(ctx, 'rank_badge', rank.anim, t, k.x, y, { smooth: true, scale: 0.75 });
         else if (hasSheet('rank_badge')) drawSprite(ctx, 'rank_badge', 'lvl', t, k.x, y, { smooth: true, scale: 0.75, frame: r });
         else {
@@ -555,14 +630,22 @@ export class Rewards {
           ctx.fillStyle = r === 4 ? `hsl(${(t * 120) % 360},90%,70%)` : rank.color;
           ctx.fillRect(k.x - 1.5, y - 1.5, 3, 3);
         }
+        ctx.globalAlpha = 1;
       }
     }
   }
 
   private drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number) {
-    const px = [[-2, -1], [-1, -2], [1, -2], [2, -1], [-2, 0], [-1, 0], [0, -1], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2], [-1, -1], [1, -1]];
+    // Leistung: ein Pfad statt 16 fillRect je Herz, nur im Bild
+    if (!this.g.inView(x, y, 4)) return;
+    if (!heartPath) {
+      heartPath = new Path2D();
+      for (const [dx, dy] of HEART_PX) heartPath.rect(dx * 0.8, dy * 0.8, 0.9, 0.9);
+    }
     ctx.fillStyle = '#ff6a9a';
-    for (const [dx, dy] of px) ctx.fillRect(Math.round(x) + dx * 0.8, Math.round(y) + dy * 0.8, 0.9, 0.9);
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.fill(heartPath);
+    ctx.translate(-Math.round(x), -Math.round(y));
   }
 
   /** Ersatz-Icon, bis die Grafik da ist: Kreis in der Powerup-Farbe mit Symbol. */
@@ -585,3 +668,6 @@ export class Rewards {
     ctx.fillText(sym[kind], x, y + 0.5);
   }
 }
+
+const HEART_PX = [[-2, -1], [-1, -2], [1, -2], [2, -1], [-2, 0], [-1, 0], [0, -1], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2], [-1, -1], [1, -1]];
+let heartPath: Path2D | null = null;

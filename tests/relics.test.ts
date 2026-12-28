@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeRelics, relicPixels, RELIC_IDS, kindWeight, layoutFor, mulberry } from '../src/world/relics';
+import { embedPixels, placeRelics, relicPixels, RELIC_IDS, kindWeight, layoutFor, mulberry } from '../src/world/relics';
 
 describe('Mehrblock-Funde (Runde 20)', () => {
   const base = (seed: number, depth0: number, ok: (i: number) => boolean = () => true) => ({
@@ -41,5 +41,27 @@ describe('Mehrblock-Funde (Runde 20)', () => {
       }
       expect(filled).toBeGreaterThan(30);
     }
+  });
+});
+
+describe('Funde in der Rückwand eingebettet (Runde 21)', () => {
+  it('Fund sitzt in einer Steinplatte: Fund bleibt sichtbar, Platte drumherum, Ecken frei, wenige Funde je Feld', () => {
+    const cols = 40, rows = 28;
+    const list = placeRelics({ cols, rows, seed: 5, depth0: 100, depthOf: y => 100 + y, ok: () => true });
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.length).toBeLessThanOrEqual(5);
+    const r = list[0];
+    const raw = relicPixels(r, cols);
+    const P = 9, e = embedPixels(raw.px, raw.W, raw.H, r.v, P);
+    expect(e.W).toBe(raw.W + 2 * P);
+    let body = 0, slab = 0;
+    for (let y = 0; y < raw.H; y++) for (let x = 0; x < raw.W; x++) if (raw.px[(y * raw.W + x) * 4 + 3] === 255) {
+      body++;
+      expect(e.px[((y + P) * e.W + x + P) * 4 + 3]).toBe(255);
+    }
+    for (let k = 0; k < e.W * e.H; k++) if (e.px[k * 4 + 3] > 0 && e.px[k * 4 + 3] < 255) slab++;
+    expect(slab).toBeGreaterThan(body * 0.5);
+    expect(e.px[3]).toBe(0);
+    expect(embedPixels(raw.px, raw.W, raw.H, r.v, P).px).toEqual(e.px);
   });
 });

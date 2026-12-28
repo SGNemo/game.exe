@@ -1,3 +1,4 @@
+import { DAY_LEN } from '../world/sky';
 // Runde 20 (Wunsch der Person): kleines Intro beim allerersten Start. Bühne = echte Spielwelt (world/intro.ts),
 // hier nur die Hülle: Kino-Balken oben/unten, Knopf „Überspringen“ oben rechts, Sprechblase über dem Krümel.
 // Am Ende (oder beim Überspringen) bekommt der Spieler genau diesen Krümel als ersten Arbeiter; das Start-Tutorial
@@ -10,14 +11,22 @@ import type { Game } from '../world/game';
 
 /** Intro zeigen? Nur bei einem ganz neuen Spielstand (alte Stände und der Bot nie). */
 export function wantsIntro(s: GameState, isNew: boolean): boolean {
-  if (!isNew) return false;
+  // Auch ein gespeicherter, aber noch unberührter Stand (Seite mitten im Intro neu geladen) bekommt das Intro wieder,
+  // sonst startet man ohne Krümel und ohne Intro.
+  const untouched = (s.totals.playSec || 0) < 1;
+  if (!isNew && !untouched) return false;
   if (new URLSearchParams(location.search).get('intro') === '0') return false;
   return !s.tips?.intro && !(s.upgrades.more > 0) && (s.totals.playSec || 0) < 1;
 }
 
+/** Tagesstelle-Versatz fürs Intro: Spielzeit 324 s = Abenddämmerung (dayPhase 0,90). */
+const INTRO_DUSK = 0.54;
+
 export function startIntro(game: Game, refit: () => void): Intro {
   const intro = new Intro(game);
   game.intro = intro;
+  // Runde 26 (Wunsch der Person: gemütlich, dunkel): Intro in der Abenddämmerung, danach sanft Nacht
+  game.time = Math.max(game.time, INTRO_DUSK * DAY_LEN);
   const root = document.createElement('div');
   root.id = 'intro';
   root.innerHTML = `<div class="ibar top"></div><div class="ibar bot"></div><div class="ifade"></div>

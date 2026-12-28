@@ -12,7 +12,7 @@ const R = 56, W = 128, H = 136, CX = 64, CY = 72;
 const TAU = Math.PI * 2;
 
 /** Bilder der Felder: Los-Bilder (24×24), sonst kleine eigene Zeichen. */
-const ICON: Partial<Record<WheelKind, string>> = { ore: 'ore', orebig: 'orebig', rain: 'ball', shards: 'shard', key: 'key', coins: 'coin', pack: 'pack', jackpot: 'jackpot' };
+const ICON: Partial<Record<WheelKind, string>> = { ore: 'ore', orebig: 'orebig', rain: 'ball', shards: 'shard', key: 'key', coins: 'muenze', pack: 'pack', jackpot: 'jackpot' };
 const GLYPH: Partial<Record<WheelKind, string[]>> = {
   again: ['..####..', '.#....#.', '#......#', '#....###', '#.....#.', '.#......', '..####..'],
   double: ['#...#.####', '.#.#.....#', '..#...###.', '.#.#.#....', '#...#.####'],
@@ -102,7 +102,9 @@ export function openWheel(game: Game) {
     for (let i = 0; i < n; i++) {
       const a = w.rot + (i + 0.5) / n * TAU, ix = Math.round(CX + Math.sin(a) * 37), iy = Math.round(CY - Math.cos(a) * 37);
       const k = segs[i].kind, ic = ICON[k];
-      if (ic && hasAnim('scratch_symbols', ic)) drawSprite(ctx, 'scratch_symbols', ic, t, ix, iy);
+      // Runde 53: eigene Rad-Bilder zuerst (fein gemalt, Münzen/Schlüssel größer als die Los-Bilder)
+      if (hasAnim('rad_zeichen', k)) drawSprite(ctx, 'rad_zeichen', k, t, ix, iy);
+      else if (ic && hasAnim('scratch_symbols', ic)) drawSprite(ctx, 'scratch_symbols', ic, t, ix, iy);
       else if (GLYPH[k]) glyph(ctx, GLYPH[k]!, ix, iy);
     }
     // Zeiger oben
@@ -121,7 +123,7 @@ export function openWheel(game: Game) {
       legendKey = key;
       const seen = new Set<string>();
       legend.innerHTML = segs.filter(s => !seen.has(s.kind) && seen.add(s.kind)).map(s =>
-        `<div class="whl"><i style="background:${s.color}"></i><b>${esc(s.name)}</b><small>${esc(prizeText(s.kind, l, x2 && s.kind !== 'double' && s.kind !== 'again'))}</small></div>`).join('');
+        `<div class="whl"><i style="background:${s.face}"></i><b>${esc(s.name)}</b><small>${esc(prizeText(s.kind, l, x2 && s.kind !== 'double' && s.kind !== 'again'))}</small></div>`).join('');
     }
     raf = requestAnimationFrame(frame);
   };

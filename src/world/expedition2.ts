@@ -6,6 +6,7 @@
 // - Wasser- und Gastaschen: gesperrt, bis Krümel eine Pumpe/einen Lüfter gebaut haben. Nie ein Hindernis für die Ebene.
 // Knappe Materialien als Tor: Holz, Zahnräder und Leuchtkristalle (aus Kristallhöhlen, selten aus tiefen Fundstellen).
 // Grafik: Sprites aus Sheet 'expedition2', solange es fehlt Platzhalter.
+import { SLIM } from '../data/schlank';
 import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -14,11 +15,12 @@ import {
   CABLE_COGS, CABLE_CRYSTAL, CABLE_WOOD, CAMP_COGS, CAMP_WOOD, DEEP_COGS, DEEP_CRYSTAL, GOAL_BY_ID, SECURE_TIME,
   cableLoot, cableMult, campRest, campShare, deepEvery, goalReward, pickGoal, pocketCost, pocketReward, pocketsFor, secureTimeMult, ultraExtra,
 } from '../data/expedition';
-import { MAX_RANK, RANKS, RUF, goalRuf, progressQuests, questText, rankOf, rankPerks, rewardText, rollQuest, type Quest, type QuestKind } from '../data/expquest';
+import { MAX_RANK, RANKS, RUF, goalRuf, rankOf, rankPerks } from '../data/expquest';
 import { BLOCK, type Field } from './field';
 import type { Pocket } from './expgen';
 import { glow, glowPx } from './glow';
 import { campBedRest, campBedShare, campBench, campFood, campWarm, } from '../data/camp';
+import { campNiche } from './minedeco';
 import { GROUND_Y } from './field';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import type { Game } from './game';
@@ -29,8 +31,8 @@ export const CAMP_HOUSE = -2;
 
 type Kr = Game['krumel'][number];
 /** Runde 13: Station in der Lagerhöhle */
-interface CampSpot { kind: 'tents' | 'bed' | 'cook' | 'bench'; x: number; lvl: number }
-interface CampLayout { x0: number; x1: number; spots: CampSpot[]; ropes: number[] }
+export interface CampSpot { kind: 'tents' | 'bed' | 'cook' | 'bench'; x: number; lvl: number }
+export interface CampLayout { x0: number; x1: number; spots: CampSpot[]; ropes: number[] }
 interface Need { x: number; y: number; holz: number; zahnrad: number; kristall: number; label: string }
 
 export class ExpeditionPlus {
@@ -45,13 +47,12 @@ export class ExpeditionPlus {
   private gondolaDir = 1;
   private needs: Need[] = [];
   private buildMsgT = 0;
-  private questT = 0;
   private perkRuf = -1;
   private perkCache = rankPerks(0);
 
   constructor(private g: Game) {}
 
-  // ---------------- Forscher-Ruf, Rang, Aufträge (Expedition 3) ----------------
+  // ---------------- Forscher-Ruf, Rang (Expedition 3) ----------------
   /** Rang-Vorteile (gecacht, ändern sich nur mit dem Ruf) */
   perks() {
     const ruf = this.g.s.expRank?.ruf || 0;
@@ -63,6 +64,7 @@ export class ExpeditionPlus {
   addRuf(n: number, x?: number, y?: number) {
     const g = this.g, e = g.s.expRank;
     if (!e || n <= 0) return;
+    if (SLIM) { e.ruf += n; return; } // dort gibt es kein Forscherhaus
     const before = rankOf(e.ruf);
     e.ruf += n;
     if (x !== undefined && y !== undefined) g.float(x, y - 30, `+${n} Ruf`, '#f0c8ff', 7);
@@ -75,44 +77,6 @@ export class ExpeditionPlus {
       g.ring(cx, -10, '#f0c8ff', 50);
       sfx('epic');
       g.emit('stats');
-    }
-  }
-
-  /** Ereignis für Aufträge melden; fertige Aufträge zahlen sofort aus. */
-  note(kind: QuestKind, arg?: string, x?: number, y?: number) {
-    const g = this.g, e = g.s.expRank;
-    if (!e?.quests.length) return;
-    for (const q of progressQuests(e, kind, arg)) this.payQuest(q, x, y);
-  }
-
-  private payQuest(q: Quest, x?: number, y?: number) {
-    const g = this.g, s = g.s, e = s.expRank, r = q.reward;
-    e.done++;
-    if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
-    if (r.zahnrad) s.mats.zahnrad = (s.mats.zahnrad || 0) + r.zahnrad;
-    if (r.kristall) s.mats.kristall = (s.mats.kristall || 0) + r.kristall;
-    if (r.packs) { s.packs += r.packs; g.emitPack(); }
-    g.rewards.toast({ text: 'Auftrag erledigt: ' + questText(q), sub: `+${q.ruf} Ruf · ${rewardText(r)}`, color: '#f0c8ff' });
-    if (x !== undefined && y !== undefined) { g.confetti(x, y, 50); g.ring(x, y, '#f0c8ff', 28); }
-    sfx('win');
-    this.addRuf(q.ruf);
-    this.questT = 4; // kurz durchatmen, dann kommt der nächste Auftrag
-    g.emit('stats');
-  }
-
-  /** Freie Auftrags-Plätze auffüllen */
-  fillQuests() {
-    const g = this.g, s = g.s, e = s.expRank, ex = g.st.expedition;
-    if (!e || !isUnlocked(s, 'expedition')) return;
-    const ctx = {
-      depth: Math.max(s.run?.maxDepth || 0, g.field ? g.field.depth0 : 0),
-      wing: ex.wing > 0, scanner: ex.scanner > 0, goals: ex.goal > 0,
-    };
-    const slots = this.perks().slots;
-    while (e.quests.length < slots) {
-      const q = rollQuest(ctx, e.done, e.quests);
-      if (!q) break;
-      e.quests.push(q);
     }
   }
 
@@ -208,6 +172,8 @@ export class ExpeditionPlus {
   }
 
   /** Runde 13: Ausbau-Stufen der Lager-Stationen */
+  /** Gesamt-Ausbau der Lagerhöhle (0..12), für die Deko */
+  campLevel() { const u = this.campUp(); return Math.min(3, u.fire) + Math.min(3, u.cook) + Math.min(3, u.bed) + Math.min(3, u.bench); }
   campUp() {
     const e = this.g.st.expedition;
     return { fire: e.campLvFire, cook: e.campLvCook, bed: e.campLvBed, bench: e.campLvBench };
@@ -230,7 +196,6 @@ export class ExpeditionPlus {
       if (k.mode === 'sleep') k.rest -= dt * faster;
     }
     this.campUsed = used;
-    if ((this.questT -= dt) <= 0) { this.questT = 2; this.fillQuests(); }
     if (f.appear < 1) return;
     this.fxT -= dt;
     this.buildMsgT -= dt;
@@ -343,7 +308,6 @@ export class ExpeditionPlus {
       color: water ? '#7ac8ff' : '#a0f070',
     });
     this.addRuf(RUF.pocket, x, y);
-    this.note('secure', undefined, x, y);
     g.emit('field');
   }
 
@@ -402,10 +366,8 @@ export class ExpeditionPlus {
     g.sparkle(x, y, 24);
     g.shake = Math.max(g.shake, 5);
     sfx(first ? 'epic' : 'relic');
-    g.banner = { text: (first ? 'Neu entdeckt: ' : '') + def.name + '!', sub: parts.join(' · '), life: 3.6, color: def.color };
+    g.banner = { text: (first ? 'Neu entdeckt: ' : '') + def.name + '!', sub: parts.join(' · '), life: 3.6, color: def.color, keep: first };
     this.addRuf(goalRuf(kind), x, y);
-    this.note('goal', kind, x, y);
-    this.note('anygoal', undefined, x, y);
     g.emit('stats');
   }
 
@@ -599,7 +561,9 @@ export class ExpeditionPlus {
       if (up.cook) right.push(['cook', up.cook]);
       for (const [kind, lvl] of right) { const [rx, re] = place(edgeR + 4, 1, 32); st.push({ kind, x: rx, lvl }); edgeR = re; }
     }
-    const lay: CampLayout = { x0: Math.min(x0, edgeL - 6), x1: Math.max(x1, edgeR + 6), spots: st, ropes };
+    // Runde 29: mit dem Ausbau wird die Höhle an beiden Enden etwas breiter (Nischen für Kisten, Lore, Wäsche …)
+    const E = any ? campNiche(this.campLevel()) : 0;
+    const lay: CampLayout = { x0: Math.max(f.left + 2, Math.min(x0, edgeL - 6) - E), x1: Math.min(f.left + f.width - 2, Math.max(x1, edgeR + 6) + E), spots: st, ropes };
     this.campLay = { key, lay };
     return lay;
   }
@@ -631,6 +595,8 @@ export class ExpeditionPlus {
         ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 3, TOP + 4, 8, 2); ctx.fillStyle = '#5a3420';
       }
     }
+    const T = this.campLevel(), deco = g.mineDeco;
+    deco.renderCampBack(ctx, lay, T, TOP, FLOOR);
     // Seile, die durch die Höhle laufen, wieder drüber
     ctx.fillStyle = 'rgba(160,122,82,0.9)';
     for (const r of lay.ropes) if (r > lay.x0 && r < lay.x1 && (r < f.shaftX0 || r > f.shaftX1)) ctx.fillRect(Math.round(r), TOP, 1, FLOOR - TOP);
@@ -639,6 +605,7 @@ export class ExpeditionPlus {
     ctx.fillStyle = '#a8703f'; ctx.fillRect(lay.x0, cy + 4, lay.x1 - lay.x0, 1);
     ctx.fillStyle = '#3a2214';
     for (let x = lay.x0 + 6; x < lay.x1; x += 9) ctx.fillRect(x, cy + 5, 1, 2);
+    deco.renderCampMid(ctx, lay, T, TOP, FLOOR);
     // Zelte: im Schacht (wie bisher) oder in der Höhle links
     const tents = lay.spots.find(s => s.kind === 'tents');
     const tentX = tents ? [tents.x - 9, tents.x + 9] : [cx - 10, cx + 12];
@@ -662,6 +629,7 @@ export class ExpeditionPlus {
     this.campCrew(ctx, lay, cx, FLOOR);
     // Stationen
     for (const sp of lay.spots) if (sp.kind !== 'tents' && own) drawSprite(ctx, 'camp', `${sp.kind}_${sp.lvl}`, t + sp.x * 0.01, sp.x, SY);
+    deco.renderCampCrew(ctx, lay, T, TOP, FLOOR);
     // sanftes, ruhiges Licht (kein Pulsieren)
     glowPx(ctx, cx + 1, FLOOR - 6, 22 + 8 * up.fire, 'warm', 0.4 + 0.08 * up.fire);
     for (const sp of lay.spots) {
@@ -714,10 +682,20 @@ export class ExpeditionPlus {
     if (!ex.cable || !g.s.exp.cableBuilt || !f.wing.wl) return;
     const x0 = f.left + BLOCK, x1 = f.left + f.width - BLOCK, y = -20;
     if (!g.inView((x0 + x1) / 2, y, f.width / 2)) return;
+    // Runde 22: das Seil läuft durch festes Erdreich, allein sah es wie ein Strich übers Bild aus.
+    // Darum ein schmaler, dunkler Seil-Stollen dahinter (mit hellerer Unterkante und Stützbalken), dann wirkt es gewollt.
+    ctx.fillStyle = 'rgba(12,7,18,0.55)';
+    ctx.fillRect(x0 - 3, y - 9, x1 - x0 + 6, 16);
+    ctx.fillStyle = 'rgba(12,7,18,0.35)';
+    ctx.fillRect(x0 - 3, y - 10, x1 - x0 + 6, 1);
+    ctx.fillStyle = 'rgba(150,110,80,0.35)';
+    ctx.fillRect(x0 - 3, y + 7, x1 - x0 + 6, 1);
+    ctx.fillStyle = 'rgba(90,52,32,0.8)';
+    for (let bx = x0 + 3 * BLOCK; bx < x1 - BLOCK; bx += 4 * BLOCK) ctx.fillRect(Math.round(bx), y - 9, 2, 16);
     // Masten an beiden Enden und Seil mit leichtem Durchhang
     ctx.fillStyle = '#5a3420';
     ctx.fillRect(x0 - 1, y - 4, 3, 14); ctx.fillRect(x1 - 1, y - 4, 3, 14);
-    ctx.strokeStyle = 'rgba(200,184,160,0.85)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(170,140,110,0.9)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x0, y - 3); ctx.quadraticCurveTo((x0 + x1) / 2, y + 4, x1, y - 3); ctx.stroke();
     const q = this.gondola, gx = x0 + (x1 - x0) * q, gy = y - 3 + 7 * 4 * q * (1 - q) * 0.5 + 0.5;
     if (hasAnim('expedition2', 'cable_car')) drawSprite(ctx, 'expedition2', 'cable_car', t, gx, gy + 6);
@@ -735,8 +713,11 @@ export class ExpeditionPlus {
       const [cx, cy] = this.campCenter(), up = this.campUp();
       out.push([cx, cy, 26 + 6 * up.fire]);
       // Runde 13: Stationen der Lagerhöhle leuchten mit
-      for (const sp of this.campLayout()?.spots ?? []) if (sp.kind !== 'tents') out.push([sp.x, cy, 16]);
+      const lay = this.campLayout();
+      for (const sp of lay?.spots ?? []) if (sp.kind !== 'tents') out.push([sp.x, cy, 16]);
+      if (lay) g.mineDeco.campLights(out, lay, this.campLevel(), GROUND_Y + 30, -2);
     }
+    g.mineDeco.shaftLights(out);
     for (const c of this.ultraFound) if (f.isAlive(c)) { const [x, y] = f.center(c); out.push([x, y, 16]); }
   }
 }
